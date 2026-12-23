@@ -1,4 +1,5 @@
 pub mod anim;
+pub mod blueprint;
 pub mod config;
 pub mod entrees;
 pub mod journal;

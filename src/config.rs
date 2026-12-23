@@ -1,4 +1,4 @@
-use crate::{anim::{position, ANIMS}, entrees::{profil, Bouton}, signaux::genre, palette::{Couleur, Palette, MARQUES, ROLES}, usb::Cote};
+use crate::{anim::position, blueprint::{anim_d_origine, Blueprint}, entrees::{profil, Bouton}, signaux::genre, palette::{Couleur, Palette, MARQUES, ROLES}, usb::Cote};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, env, fs, io, path::PathBuf};
 
@@ -8,6 +8,12 @@ pub enum Cotes {
     Deux,
     Gauche,
     Droite,
+}
+
+impl Cotes {
+    pub fn contient(self, c: Cote) -> bool {
+        matches!((self, c), (Self::Deux, _) | (Self::Gauche, Cote::Gauche) | (Self::Droite, Cote::Droite))
+    }
 }
 
 /// Une image de l'animation. Une LED absente (null) laisse voir l'effet du dessous.
@@ -100,6 +106,8 @@ pub struct Config {
     pub regles: Vec<Regle>,
     #[serde(default)]
     pub animations: Vec<Animation>,
+    #[serde(default)]
+    pub blueprints: Vec<Blueprint>,
     /// « auto » = celui du vaisseau, sinon un code de constructeur.
     #[serde(default = "auto")]
     pub constructeur: String,
@@ -143,6 +151,10 @@ fn led_seule(z: &str) -> Option<u8> {
     z.strip_prefix("led:")?.parse().ok().filter(|l| *l < 20)
 }
 
+pub fn zone_connue(z: &str) -> bool {
+    ZONES.iter().any(|x| x.0 == z) || led_seule(z).is_some()
+}
+
 pub fn leds(zones: &[String], appuyes: &[u8]) -> Vec<u8> {
     let mut v: Vec<u8> = Vec::new();
     for z in zones {
@@ -160,6 +172,20 @@ pub fn leds(zones: &[String], appuyes: &[u8]) -> Vec<u8> {
     });
     v.dedup();
     v
+}
+
+pub fn dossier() -> PathBuf {
+    PathBuf::from(env::var("HOME").unwrap_or_default()).join(".config/starled")
+}
+
+/// Emplacements habituels du jeu sous Wine, sinon le premier de la liste.
+fn trouver_jeu() -> PathBuf {
+    let ici = PathBuf::from(env::var("HOME").unwrap_or_default());
+    let l: Vec<_> = ["Games/star-citizen", "Jeux/StarCitizen/star-citizen", "Jeux/star-citizen", ".wine", "star-citizen"]
+        .iter()
+        .map(|p| ici.join(p).join("drive_c/Program Files/Roberts Space Industries/StarCitizen/LIVE"))
+        .collect();
+    l.iter().find(|p| p.is_dir()).unwrap_or(&l[0]).clone()
 }
 
 impl Config {
@@ -201,6 +227,10 @@ impl Config {
         self.animations.iter().find(|a| a.id == id)
     }
 
+    pub fn anim_connue(&self, a: &str) -> bool {
+        anim_d_origine(a) || self.animation(a).is_some()
+    }
+
     pub fn verifier(&self) -> Result<(), String> {
         if !(0.0..=1.0).contains(&self.luminosite) || !(1.0..=600.0).contains(&self.autodestruction_s) {
             return Err("réglage général hors limites".into());
@@ -234,6 +264,15 @@ impl Config {
                 return e("durée d'étape hors limites");
             }
         }
+        if self.blueprints.len() > 60 {
+            return Err("trop de blueprints".into());
+        }
+        for (i, b) in self.blueprints.iter().enumerate() {
+            if b.id.is_empty() || self.blueprints[..i].iter().any(|x| x.id == b.id) {
+                return Err(format!("blueprint « {} » : identifiant vide ou en double", b.nom));
+            }
+            b.verifier(&|a| self.anim_connue(a))?;
+        }
         for r in &self.regles {
             let e = |m: &str| Err(format!("« {} » : {m}", r.nom));
             if !matches!(genre(&r.quand), Some('e' | 'p')) {
@@ -245,10 +284,10 @@ impl Config {
             if !r.valeur.is_empty() && genre(&r.valeur) != Some('v') {
                 return e("valeur inconnue");
             }
-            if !ANIMS.iter().any(|a| a.0 == r.anim) && self.animation(&r.anim).is_none() {
+            if !self.anim_connue(&r.anim) {
                 return e("animation inconnue");
             }
-            if r.zones.is_empty() || r.zones.iter().any(|z| !ZONES.iter().any(|x| x.0 == z) && led_seule(z).is_none()) {
+            if r.zones.is_empty() || !r.zones.iter().all(|z| zone_connue(z)) {
                 return e("zone inconnue ou absente");
             }
             if r.couleurs.is_empty() || r.couleurs.len() > 6 {
@@ -262,12 +301,7 @@ impl Config {
     }
 
     pub fn defaut() -> Self {
-        let dossier_jeu: PathBuf = env::var("SOLR_JEU").map_or_else(
-            |_| PathBuf::from(env::var("HOME").unwrap_or_default()).join(
-                "Jeux/StarCitizen/star-citizen/drive_c/Program Files/Roberts Space Industries/StarCitizen/LIVE",
-            ),
-            PathBuf::from,
-        );
+        let dossier_jeu: PathBuf = env::var("STARLED_JEU").map_or_else(|_| trouver_jeu(), PathBuf::from);
         let mut tir = vec![(Cote::Droite, 1)];
         tir.extend(profil(&dossier_jeu, &[
             "v_attack1", "v_attack1_group1", "v_attack_all", "v_attack_group1", "v_attack_group2",
@@ -294,6 +328,7 @@ impl Config {
             touches,
             regles: regles(),
             animations: Vec::new(),
+            blueprints: Vec::new(),
             constructeur: auto(),
             palettes: BTreeMap::new(),
             teinte: teinte(),
@@ -302,10 +337,23 @@ impl Config {
     }
 
     pub fn chemin() -> PathBuf {
-        env::var("SOLR_CONFIG").map_or_else(
-            |_| PathBuf::from(env::var("HOME").unwrap_or_default()).join(".config/solr-telemetrie/effets.json"),
-            PathBuf::from,
-        )
+        env::var("STARLED_CONFIG").map_or_else(|_| dossier().join("effets.json"), PathBuf::from)
+    }
+
+    /// Réglages de l'époque où l'outil s'appelait solr-telemetrie : copiés, l'ancien dossier reste.
+    pub fn reprendre_anciens() -> io::Result<()> {
+        let (neuf, vieux) = (dossier(), dossier().with_file_name("solr-telemetrie"));
+        if env::var_os("STARLED_CONFIG").is_some() || neuf.exists() || !vieux.is_dir() {
+            return Ok(());
+        }
+        fs::create_dir_all(&neuf)?;
+        fs::set_permissions(&neuf, fs::metadata(&vieux)?.permissions())?;
+        for f in ["effets.json", "phrase"] {
+            if vieux.join(f).exists() {
+                fs::copy(vieux.join(f), neuf.join(f))?;
+            }
+        }
+        Ok(())
     }
 
     /// Fichier illisible : on le garde de côté et on repart des réglages d'origine.

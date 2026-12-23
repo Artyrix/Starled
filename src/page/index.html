@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Starled</title>
+<meta name="viewport" content="width=device-width"><link rel="icon" href="/icone.svg"><link rel="stylesheet" href="/style.css"></head><body>
+<header><h1><img src="/icone.svg" alt="" width="28" height="28">Starled</h1><nav id="nav"></nav><div id="st" role="status"></div><button class="nu" id="undo" title="Ctrl+Z">Annuler</button><button class="nu" id="quit" title="Éteint l’outil, les LED reviennent au bleu">Arrêter l’outil</button></header>
+<div class="corps">
+<main id="Effets"><section class="col"><h2>En direct</h2><div class="sticks" id="v1"></div><div class="actifs"></div></section>
+<section><div class="l cat" id="cat"></div><div id="rs"></div><div class="l bas"><button id="plus">Nouvel effet</button><button id="av" aria-label="Page précédente">‹</button><button id="ap" aria-label="Page suivante">›</button></div></section>
+<section class="form" id="ed"></section></main>
+<main id="Blueprints"><section class="col"><h2>Mes blueprints</h2><div id="bps"></div><select id="bpneuf" aria-label="Nouveau blueprint"></select><div class="l" id="bpfic"></div></section>
+<section id="toile" tabindex="0" aria-label="Plan du blueprint"><div id="monde"><svg id="fils" width="1" height="1"></svg><div id="noeuds"></div></div><div id="cadre" hidden></div><div class="l" id="bpbarre"></div><div id="bpaide"></div></section>
+<section class="col" id="bpdroite"><div class="sticks" id="v5"></div><div id="bpinfo"></div></section></main>
+<main id="Animations"><section class="col"><h2>Mes animations</h2><div id="ans" style="flex:1;min-height:0;overflow:hidden"></div><select id="neuve" aria-label="Nouvelle animation"></select></section>
+<section class="col"><div class="l" id="barre"></div><div class="sticks peint" id="v2" style="margin-top:8px"></div><div id="frise"></div><div class="l bas" id="etapes"></div></section>
+<section class="outils" id="outils"></section></main>
+<main id="Constructeurs"><section><h2>Cockpits de Star Citizen</h2><div id="mqs"></div></section><section class="col"><h2 id="mqn"></h2><div class="sticks" id="v4"></div></section><section id="mqr"></section></main>
+<main id="Test"><section class="col"><h2>En direct</h2><div class="sticks" id="v3"></div><div class="actifs"></div></section><section id="essais"></section></main>
+<main id="Réglages"><section id="g1"></section><section class="col" id="g2"></section></main>
+</div>
+<input type="file" id="fic" accept=".json" hidden><input type="file" id="bpimp" accept=".json" hidden><datalist id="vars"></datalist>
+<script src="/blueprint.js"></script><script src="/app.js"></script></body></html>

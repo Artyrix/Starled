@@ -13,5 +13,5 @@ ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 nice -n 19 cargo test -j4 --release
 nice -n 19 cargo build -j4 --release
 mkdir -p "builds/v$ver"
-cp target/release/solr-telemetrie "builds/v$ver/solr-telemetrie-$ver"
-echo "builds/v$ver/solr-telemetrie-$ver"
+cp target/release/starled "builds/v$ver/starled-$ver"
+echo "builds/v$ver/starled-$ver"

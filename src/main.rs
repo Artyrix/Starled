@@ -1,5 +1,5 @@
 use sc_telemetry_client::{stream, ConnectionStatus, Passphrase};
-use solr_telemetrie::{
+use starled::{
     config::Config,
     entrees, journal,
     moteur::Moteur,
@@ -22,21 +22,24 @@ use tokio::{
     sync::{mpsc, watch},
 };
 
-const AIDE: &str = "solr-telemetrie : LED des SOL-R selon ce qui se passe en jeu (outil non officiel)
+const AIDE: &str = "Starled : LED des SOL-R selon ce qui se passe en jeu (outil non officiel)
 
-  solr-telemetrie           suit le jeu et sert la page de réglage http://127.0.0.1:8490
-  solr-telemetrie ouvrir    pareil, et ouvre la page
-  solr-telemetrie test      pareil, sur la page de test
-  solr-telemetrie demo      joue tous les effets actifs, sans le jeu
-  solr-telemetrie sticks    vérifie l'accès aux deux sticks
+  starled           suit le jeu et sert la page de réglage http://127.0.0.1:8490
+  starled ouvrir    pareil, et ouvre la page
+  starled test      pareil, sur la page de test
+  starled demo      joue tous les effets actifs, sans le jeu
+  starled sticks    vérifie l'accès aux deux sticks
 
-Phrase secrète : ~/.config/solr-telemetrie/phrase (Options du jeu > Comms, FOIP, VR).
+Phrase secrète : ~/.config/starled/phrase (Options du jeu > Comms, FOIP, VR).
 Tout reste sur ce PC : rien n'est envoyé ailleurs, aucune action n'est faite en jeu.";
 
 const COTES: [Cote; 2] = [Cote::Gauche, Cote::Droite];
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() {
+    if let Err(e) = Config::reprendre_anciens() {
+        eprintln!("anciens réglages non repris : {e}");
+    }
     let a: Vec<String> = env::args().skip(1).collect();
     let r = match a.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => suivre(None).await,
@@ -72,7 +75,7 @@ fn sticks() -> Result<(), String> {
 fn ouvrir_sticks() -> [Arc<Cible>; 2] {
     COTES.map(|c| {
         let cible = Arc::new(Cible::default());
-        if env::var_os("SOLR_SANS_LED").is_none() {
+        if env::var_os("STARLED_SANS_LED").is_none() {
             let x = cible.clone();
             thread::spawn(move || usb::boucle(c, x));
         }
@@ -107,7 +110,7 @@ fn fond() -> Image {
 }
 
 fn pour_led(i: [Image; 2], force: f32) -> [Image; 2] {
-    i.map(|i| i.into_iter().map(|(l, c)| (l, solr_telemetrie::palette::pour_led(c, force))).collect())
+    i.map(|i| i.into_iter().map(|(l, c)| (l, starled::palette::pour_led(c, force))).collect())
 }
 
 fn montrer(c: &[Arc<Cible>; 2], i: [Image; 2]) {
@@ -117,10 +120,10 @@ fn montrer(c: &[Arc<Cible>; 2], i: [Image; 2]) {
 }
 
 fn phrase() -> Result<Passphrase, String> {
-    let p = env::var("SOLR_PHRASE_FICHIER").unwrap_or_else(|_| {
-        format!("{}/.config/solr-telemetrie/phrase", env::var("HOME").unwrap_or_default())
+    let p = env::var("STARLED_PHRASE_FICHIER").unwrap_or_else(|_| {
+        format!("{}/.config/starled/phrase", env::var("HOME").unwrap_or_default())
     });
-    let t = fs::read_to_string(&p).map_err(|e| format!("{p} : {e}"))?;
+    let t = fs::read_to_string(&p).map_err(|_| format!("Phrase secrète manquante : copie celle des options du jeu dans {p}"))?;
     Passphrase::parse(&t)
         .map_err(|e| format!("phrase secrète invalide : {e}"))?
         .ok_or_else(|| format!("{p} est vide"))
@@ -133,7 +136,7 @@ async fn est_nous(port: u16) -> bool {
         s.write_all(format!("GET /qui HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n").as_bytes()).await?;
         let mut r = Vec::new();
         s.take(1000).read_to_end(&mut r).await?;
-        std::io::Result::Ok(r.ends_with(b"solr-telemetrie"))
+        std::io::Result::Ok(r.ends_with(b"starled"))
     };
     matches!(tokio::time::timeout(Duration::from_secs(1), essai).await, Ok(Ok(true)))
 }
@@ -150,7 +153,7 @@ fn ouvrir_page(port: u16, ancre: &str) {
 }
 
 async fn suivre(page: Option<&str>) -> Result<(), String> {
-    let fixe: Option<u16> = env::var("SOLR_PORT").ok().and_then(|p| p.parse().ok());
+    let fixe: Option<u16> = env::var("STARLED_PORT").ok().and_then(|p| p.parse().ok());
     let mut trouve = None;
     for port in fixe.map_or(8490..=8499, |p| p..=p) {
         match TcpListener::bind(("127.0.0.1", port)).await {
@@ -187,7 +190,7 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
     let dossier = m.cfg.dossier_jeu.clone();
     thread::spawn(move || journal::boucle(dossier, jtx));
 
-    let addr = env::var("SOLR_ADRESSE").unwrap_or_else(|_| "127.0.0.1:2942".into());
+    let addr = env::var("STARLED_ADRESSE").unwrap_or_else(|_| "127.0.0.1:2942".into());
     let (tx, mut rx) = stream::channels();
     let (phrase, mut erreur) = match phrase() {
         Ok(p) => (Some(p), String::new()),
@@ -208,8 +211,8 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
     let mut relie = false;
     let mut dernier = serde_json::Value::Null;
     let mut appuis = 0u64;
-    // SOLR_JOURNAL=1 : note chaque changement d'état, pour comprendre ce que le jeu envoie.
-    let suivi = env::var_os("SOLR_JOURNAL").is_some();
+    // STARLED_JOURNAL=1 : note chaque changement d'état, pour comprendre ce que le jeu envoie.
+    let suivi = env::var_os("STARLED_JOURNAL").is_some();
     let mut avant = std::collections::HashSet::new();
     let origine = Instant::now();
     let mut simu: Option<(Box<Simu>, Instant)> = None;
@@ -252,7 +255,7 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
                 Ordre::Essai(Some(r)) => m.essayer(*r, Instant::now()),
                 Ordre::Essai(None) => m.arreter_essai(),
                 Ordre::Convertir(r, tx) => {
-                    let a = solr_telemetrie::moteur::decouper(&m.resoudre(*r), &m.cfg.palette(m.marque()));
+                    let a = starled::moteur::decouper(&m.resoudre(*r), &m.cfg.palette(m.marque()));
                     let _ = tx.send(serde_json::to_string(&a).unwrap_or_default());
                 }
                 Ordre::Etape(e) => m.apercu(e.map(|e| *e), Instant::now()),
@@ -261,6 +264,9 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
                     simu = x.map(|x| (x, Instant::now()));
                 }
                 Ordre::Evt(id) => if simu.is_some() { evenement(&mut m, &id) },
+                Ordre::Suivre(s) => m.suivre(s.map(|s| *s), Instant::now()),
+                Ordre::Lancer(b, Some((n, s))) => m.declencher(&b, n, s),
+                Ordre::Lancer(b, None) => m.relancer(&b),
                 Ordre::Quitter => break,
             },
             _ = tic.tick() => {
@@ -291,7 +297,7 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
             let h = |i: &Image| i.values().map(|[r, v, b]| format!("{r:02x}{v:02x}{b:02x}")).collect::<Vec<_>>();
             let t = serde_json::json!({
                 "g": h(&img[0]), "d": h(&img[1]), "etats": e, "bouton": dernier, "relie": relie, "simu": simu.is_some(),
-                "vaisseau": m.s.vaisseau, "marque": m.marque(), "erreur": erreur,
+                "vaisseau": m.s.vaisseau, "marque": m.marque(), "erreur": erreur, "bp": m.observation,
                 "sticks": cibles.each_ref().map(|c| c.erreur.lock().unwrap().clone()),
             }).to_string();
             ftx.send_if_modified(|v| { let n = *v != t; if n { *v = t } n });
@@ -351,7 +357,7 @@ fn journaliser(e: &str, m: &Moteur) {
         "degat_coque" => println!("Coque touchée : {}", v("coque")),
         "degat_bouclier" => println!("Bouclier touché : {}", v("bouclier")),
         _ => {
-            if let Some(c) = solr_telemetrie::signaux::CATALOGUE.iter().find(|c| c.0 == e) {
+            if let Some(c) = starled::signaux::CATALOGUE.iter().find(|c| c.0 == e) {
                 println!("{}", c.2);
             }
         }

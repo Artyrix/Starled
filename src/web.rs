@@ -1,5 +1,5 @@
 //! Page de réglage, servie sur ce PC seulement (127.0.0.1).
-use crate::{anim::{position, ANIMS}, config::{Config, Etape, Regle, PAGES, TOUCHES, ZONES}, palette::{MARQUES, ROLES}, signaux::CATALOGUE};
+use crate::{blueprint::{Blueprint, GENRES}, moteur::Suivi, anim::{position, ANIMS}, config::{Config, Etape, Regle, PAGES, TOUCHES, ZONES}, palette::{MARQUES, ROLES}, signaux::CATALOGUE};
 use crate::simu::Simu;
 use serde_json::json;
 use std::{io, sync::Arc, time::Duration};
@@ -20,8 +20,15 @@ pub enum Ordre {
     Simu(Option<Box<Simu>>),
     /// Évènement simulé que la télémétrie ne porte pas dans son état.
     Evt(String),
+    /// Blueprint ouvert dans l'éditeur.
+    Suivre(Option<Box<Suivi>>),
+    /// (blueprint, bloc, sortie) ; sans bloc, remet le blueprint à zéro.
+    Lancer(String, Option<(u32, String)>),
     Quitter,
 }
+
+static MODELES: std::sync::LazyLock<Vec<Blueprint>> =
+    std::sync::LazyLock::new(|| serde_json::from_str(include_str!("modeles.json")).expect("modeles.json"));
 
 pub struct Partage {
     pub ordres: mpsc::UnboundedSender<Ordre>,
@@ -29,7 +36,14 @@ pub struct Partage {
     pub port: u16,
 }
 
-const PAGE: &str = include_str!("page.html");
+const FICHIERS: &[(&str, &str, &[u8])] = &[
+    ("/", "text/html; charset=utf-8", include_bytes!("page/index.html")),
+    ("/style.css", "text/css; charset=utf-8", include_bytes!("page/style.css")),
+    ("/app.js", "text/javascript; charset=utf-8", include_bytes!("page/app.js")),
+    ("/blueprint.js", "text/javascript; charset=utf-8", include_bytes!("page/blueprint.js")),
+    ("/icone.svg", "image/svg+xml", include_bytes!("page/icone.svg")),
+    ("/electrolize.ttf", "font/ttf", include_bytes!("page/Electrolize-Regular.ttf")),
+];
 const MAX: usize = 8 << 20;
 
 pub async fn servir(l: TcpListener, p: Arc<Partage>) {
@@ -49,19 +63,20 @@ pub async fn servir(l: TcpListener, p: Arc<Partage>) {
 fn catalogue() -> String {
     json!({
         "signaux": CATALOGUE.iter().map(|c| json!([c.0, c.1, c.2])).collect::<Vec<_>>(),
-        "anims": ANIMS, "zones": ZONES, "pages": PAGES, "touches": TOUCHES, "marques": *MARQUES, "roles": ROLES,
+        "anims": ANIMS, "zones": ZONES, "pages": PAGES, "touches": TOUCHES, "marques": *MARQUES, "roles": ROLES, "genres": GENRES, "modeles": *MODELES, "version": env!("CARGO_PKG_VERSION"),
         "positions": (0u8..20).map(position).collect::<Vec<_>>(),
     })
     .to_string()
 }
 
-async fn repondre(s: &mut TcpStream, code: &str, typ: &str, corps: &str) -> io::Result<()> {
+async fn repondre(s: &mut TcpStream, code: &str, typ: &str, corps: impl AsRef<[u8]>) -> io::Result<()> {
+    let corps = corps.as_ref();
     let e = format!(
-        "HTTP/1.1 {code}\r\nContent-Type: {typ}; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {code}\r\nContent-Type: {typ}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n",
         corps.len()
     );
     s.write_all(e.as_bytes()).await?;
-    s.write_all(corps.as_bytes()).await
+    s.write_all(corps).await
 }
 
 async fn requete(s: &mut TcpStream) -> io::Result<Option<(String, String, Vec<u8>)>> {
@@ -111,25 +126,24 @@ async fn client(mut s: TcpStream, p: Arc<Partage>) -> io::Result<()> {
     // Un autre site ouvert dans le navigateur ne doit pas pouvoir nous parler.
     let hote = a("host").unwrap_or_default();
     if hote != format!("127.0.0.1:{}", p.port) && hote != format!("localhost:{}", p.port) {
-        return repondre(&mut s, "403 Forbidden", "text/plain", "hôte refusé").await;
+        return repondre(&mut s, "403 Forbidden", "text/plain; charset=utf-8", "hôte refusé").await;
     }
     let mut m = ligne.split(' ');
     let (verbe, chemin) = (m.next().unwrap_or(""), m.next().unwrap_or(""));
-    if verbe != "GET" && a("x-solr").is_none() {
-        return repondre(&mut s, "403 Forbidden", "text/plain", "origine refusée").await;
+    if verbe != "GET" && a("x-starled").is_none() {
+        return repondre(&mut s, "403 Forbidden", "text/plain; charset=utf-8", "origine refusée").await;
     }
     const J: &str = "application/json";
     match (verbe, chemin) {
-        ("GET", "/") => repondre(&mut s, "200 OK", "text/html", PAGE).await,
-        ("GET", "/qui") => repondre(&mut s, "200 OK", "text/plain", "solr-telemetrie").await,
-        ("GET", "/catalogue") => repondre(&mut s, "200 OK", J, &catalogue()).await,
+        ("GET", "/qui") => repondre(&mut s, "200 OK", "text/plain; charset=utf-8", "starled").await,
+        ("GET", "/catalogue") => repondre(&mut s, "200 OK", J, catalogue()).await,
         ("GET", "/defaut") => {
-            repondre(&mut s, "200 OK", J, &serde_json::to_string(&Config::defaut())?).await
+            repondre(&mut s, "200 OK", J, serde_json::to_string(&Config::defaut())?).await
         }
         ("GET", "/config") => {
             let (tx, rx) = oneshot::channel();
             let _ = p.ordres.send(Ordre::Lire(tx));
-            repondre(&mut s, "200 OK", J, &rx.await.unwrap_or_default()).await
+            repondre(&mut s, "200 OK", J, rx.await.unwrap_or_default()).await
         }
         ("GET", "/flux") => {
             s.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").await?;
@@ -153,48 +167,66 @@ async fn client(mut s: TcpStream, p: Arc<Partage>) -> io::Result<()> {
                 }
             };
             match r {
-                Ok(()) => repondre(&mut s, "200 OK", "text/plain", "ok").await,
-                Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e).await,
+                Ok(()) => repondre(&mut s, "200 OK", "text/plain; charset=utf-8", "ok").await,
+                Err(e) => repondre(&mut s, "400 Bad Request", "text/plain; charset=utf-8", &e).await,
             }
         }
         ("POST", "/essai") => match serde_json::from_slice(&corps) {
             Ok(r) => {
                 let _ = p.ordres.send(Ordre::Essai(r));
-                repondre(&mut s, "200 OK", "text/plain", "ok").await
+                repondre(&mut s, "200 OK", "text/plain; charset=utf-8", "ok").await
             }
-            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
+            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain; charset=utf-8", e.to_string()).await,
         },
         ("POST", "/etape") => match serde_json::from_slice(&corps) {
             Ok(e) => {
                 let _ = p.ordres.send(Ordre::Etape(e));
-                repondre(&mut s, "200 OK", "text/plain", "ok").await
+                repondre(&mut s, "200 OK", "text/plain; charset=utf-8", "ok").await
             }
-            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
+            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain; charset=utf-8", e.to_string()).await,
         },
         ("POST", "/convertir") => match serde_json::from_slice(&corps) {
             Ok(r) => {
                 let (tx, rx) = oneshot::channel();
                 let _ = p.ordres.send(Ordre::Convertir(r, tx));
-                repondre(&mut s, "200 OK", J, &rx.await.unwrap_or_default()).await
+                repondre(&mut s, "200 OK", J, rx.await.unwrap_or_default()).await
             }
-            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
+            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain; charset=utf-8", e.to_string()).await,
         },
         ("POST", "/simu") => match serde_json::from_slice(&corps) {
             Ok(x) => {
                 let _ = p.ordres.send(Ordre::Simu(x));
-                repondre(&mut s, "200 OK", "text/plain", "ok").await
+                repondre(&mut s, "200 OK", "text/plain; charset=utf-8", "ok").await
             }
-            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
+            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain; charset=utf-8", e.to_string()).await,
         },
         ("POST", "/evt") => {
             let _ = p.ordres.send(Ordre::Evt(String::from_utf8_lossy(&corps).into_owned()));
-            repondre(&mut s, "200 OK", "text/plain", "ok").await
+            repondre(&mut s, "200 OK", "text/plain; charset=utf-8", "ok").await
         }
+        ("POST", "/suivre") => match serde_json::from_slice(&corps) {
+            Ok(x) => {
+                let _ = p.ordres.send(Ordre::Suivre(x));
+                repondre(&mut s, "200 OK", "text/plain; charset=utf-8", "ok").await
+            }
+            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain; charset=utf-8", e.to_string()).await,
+        },
+        ("POST", "/lancer") => match serde_json::from_slice(&corps) {
+            Ok((b, n)) => {
+                let _ = p.ordres.send(Ordre::Lancer(b, n));
+                repondre(&mut s, "200 OK", "text/plain; charset=utf-8", "ok").await
+            }
+            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain; charset=utf-8", e.to_string()).await,
+        },
         ("POST", "/quitter") => {
-            let r = repondre(&mut s, "200 OK", "text/plain", "ok").await;
+            let r = repondre(&mut s, "200 OK", "text/plain; charset=utf-8", "ok").await;
             let _ = p.ordres.send(Ordre::Quitter);
             r
         }
-        _ => repondre(&mut s, "404 Not Found", "text/plain", "introuvable").await,
+        ("GET", c) if FICHIERS.iter().any(|f| f.0 == c) => {
+            let f = FICHIERS.iter().find(|f| f.0 == c).expect("trouvé");
+            repondre(&mut s, "200 OK", f.1, f.2).await
+        }
+        _ => repondre(&mut s, "404 Not Found", "text/plain; charset=utf-8", "introuvable").await,
     }
 }

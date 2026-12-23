@@ -1,111 +1,13 @@
-<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><title>LED SOL-R</title>
-<meta name="viewport" content="width=device-width">
-<style>
-/* Châssis neutre : les seules couleurs à l'écran sont celles des LED. */
-:root{--f:#121314;--p:#1a1c1e;--h:#25282b;--b:#303438;--t:#e9eaeb;--g:#969ca2;--on:#e9eaeb;--sur:#121314}
-*{box-sizing:border-box;margin:0}
-html,body{height:100%;overflow:hidden}
-body{background:var(--f);color:var(--t);font:14px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template-rows:54px minmax(0,1fr)}
-button,select,input{font:inherit;color:inherit;background:var(--h);border:1px solid transparent;border-radius:6px;padding:6px 10px}
-button{cursor:pointer;white-space:nowrap}button:hover{border-color:#5a6066}
-button.on{background:var(--on);color:var(--sur)}
-button:disabled{opacity:.35;cursor:default;border-color:transparent}
-button.nu{background:none}
-:focus-visible{outline:2px solid #fff;outline-offset:1px}
-input{accent-color:var(--on)}input[type=checkbox]{width:15px;height:15px}
-header{display:flex;align-items:stretch;gap:4px;padding:0 18px;background:var(--p)}
-header h1{font-size:16px;font-weight:650;align-self:center;margin-right:22px}
-header nav{display:flex}
-header nav button{background:none;border:0;border-radius:0;padding:0 15px;color:var(--g);box-shadow:none}
-header nav button:hover{color:var(--t)}
-header nav button.on{background:none;color:var(--t);box-shadow:inset 0 -3px var(--on)}
-#st{margin-left:auto;align-self:center;color:var(--g);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 12px}
-#st.err{color:#ff8d80}header>button{align-self:center}
-main{display:none;min-height:0;gap:1px}
-main>*{padding:18px 20px;min-width:0;min-height:0;overflow:hidden}
-main>*+*{border-left:1px solid var(--b)}
-body[data-v=Effets] #Effets{display:grid;grid-template-columns:minmax(280px,1fr) minmax(300px,.95fr) minmax(400px,1.25fr)}
-body[data-v=Animations] #Animations{display:grid;grid-template-columns:222px minmax(0,1fr) 276px}
-body[data-v=Constructeurs] #Constructeurs{display:grid;grid-template-columns:330px minmax(0,1.2fr) minmax(320px,.9fr)}
-body[data-v=Test] #Test{display:grid;grid-template-columns:minmax(280px,1fr) minmax(0,2.2fr)}
-body[data-v=Réglages] #Réglages{display:grid;grid-template-columns:1fr 1fr}
-h2{font-size:15px;font-weight:600;margin-bottom:12px}
-p{color:var(--g);font-size:13px;margin:4px 0 12px;max-width:62ch}
-.l{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.col{display:flex;flex-direction:column}
-.sticks{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:0}
-.sticks figure{min-height:0;display:flex;flex-direction:column}
-.sticks svg,.carte svg{flex:1;min-height:0;width:100%;touch-action:none}
-figcaption{text-align:center;color:var(--g);font-size:12.5px}
-.sticks svg text,.carte svg text{font:600 9px system-ui,sans-serif}.gr{fill:#b9bdc0}.lueur{opacity:.85;mix-blend-mode:screen}.lueur,.net,.gr{pointer-events:none}
-.led{fill:transparent;stroke:transparent}.led.arc{fill:none;stroke-width:26;pointer-events:stroke}
-.peint .led:hover,.carte .led:hover{stroke:#fff;stroke-opacity:.35}
-.pop{position:fixed;z-index:9;width:288px;background:#202326;border:1px solid #43494e;border-radius:9px;padding:13px;display:flex;flex-direction:column;gap:9px}.pop em{font-style:normal;color:var(--g);font-size:13px}
-.puce{width:40px;height:32px;padding:0;border:1px solid #4b5156}.puce.role::after{content:"";display:block;width:9px;height:9px;border-radius:5px;margin:0 0 -18px 27px;background:#fff;border:2px solid #202326}
-.mq{display:grid;grid-template-columns:1fr 92px;gap:10px;align-items:center;width:100%;text-align:left;background:none;padding:5px 9px}.mq span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mq i{height:13px;border-radius:3px}@media(max-height:830px){.mq{padding:2px 9px;font-size:13.5px}}.duo{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
-.peint .led{cursor:crosshair}
-.actifs{color:var(--g);font-size:12.5px;height:70px;overflow:hidden;margin-top:10px;white-space:pre-line}
-.r{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;height:34px;padding:0 8px;border-radius:6px;cursor:pointer}
-.r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.r:hover{background:var(--p)}.r.sel{background:var(--h)}.r.off span{color:#6b7177}
-.r.joue span{font-weight:650}.r.joue span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:4px;background:var(--on);margin-right:7px;vertical-align:1px}
-.r .band{width:44px;height:12px;border-radius:3px}
-.r button{padding:2px 9px;font-size:12.5px;background:none;color:var(--g)}.r:hover button,.r.sel button{background:#34383c;color:var(--t)}
-.cat{margin-bottom:12px;gap:4px}.cat button{padding:4px 8px}.cat button:not(.on){background:none;color:var(--g)}
-.bas{margin-top:12px}
-.form{display:grid;grid-template-columns:92px minmax(0,1fr);gap:9px 14px;align-items:center;align-content:start}
-.form>em{color:var(--g);font-style:normal}
-.form select,.form input[type=text],.outils select,.outils input[type=text]{width:100%}
-.form button.z{padding:4px 9px;font-size:13px}
-.carte{display:flex;gap:12px;height:200px;align-items:center}.carte svg{flex:0 0 144px;height:100%}.carte .led{cursor:pointer}.carte .l{flex:1}
-.cur{display:flex;gap:10px;align-items:center}.cur input{flex:1;min-width:50px;padding:0}.cur output{width:108px;color:var(--g);text-align:right}
-input[type=color]{width:40px;height:32px;padding:3px}
-.c{position:relative}.c button:not(.puce){position:absolute;top:-6px;right:-6px;padding:0;width:16px;height:16px;line-height:13px;border-radius:8px;font-size:11px;background:#4a4f54}
-.outils{display:flex;flex-direction:column;gap:7px}.outils h2{margin:9px 0 1px}.outils h2:first-child{margin-top:0}
-.pal{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}.pal button{height:24px;padding:0;border-radius:5px}
-.pal button.on{outline:2px solid #fff;outline-offset:2px}
-.outils .deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.outils .deux button{padding:5px 6px;font-size:13px}
-.vide{background:repeating-linear-gradient(45deg,#2b2f32 0 4px,#1a1c1e 4px 8px)!important;color:var(--t)}
-#frise{display:flex;gap:3px;height:74px;margin-top:12px}
-#frise button{flex:1 1 0;min-width:0;max-width:92px;padding:3px;display:flex;flex-direction:column;gap:2px;background:var(--p);overflow:hidden}
-#frise button.on{background:var(--on)}
-#frise i{flex:1;width:100%;border-radius:2px;min-height:0}
-#frise small{font-size:11px;color:var(--g);text-align:center}#frise .on small{color:var(--sur)}
-#frise.serre small{display:none}
-.an{display:block;width:100%;text-align:left;background:none;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis}
-.t{display:grid;grid-template-columns:140px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid var(--b)}
-#essais{display:grid;grid-template-columns:1fr 1fr;gap:10px 30px;align-content:start}
-#essais .large{grid-column:1/3;margin-bottom:4px}
-fieldset{border:0;padding:0;min-width:0}legend{color:var(--g);font-size:13px;margin-bottom:5px;padding:0}
-#essais button{user-select:none}.scene button{font-weight:600}
-.hist{color:var(--g);font-size:13px;white-space:pre-line;height:150px;overflow:hidden}
-@media(max-height:800px){main>*{padding:13px 18px}.form{gap:7px 14px}.carte{height:166px}.carte svg{flex-basis:120px}.form select,.form input[type=text],.form .l>button{padding-top:4px;padding-bottom:4px}.outils{gap:5px}#essais{gap:7px 26px}#essais button{padding:5px 9px}}
-@media(prefers-reduced-motion:no-preference){button,.r{transition:background .12s,color .12s}}
-</style></head><body>
-<header><h1>LED SOL-R</h1><nav id="nav"></nav><div id="st" role="status"></div><button class="nu" id="undo" title="Ctrl+Z">Annuler</button><button class="nu" id="quit" title="Éteint l’outil, les LED reviennent au bleu">Arrêter l’outil</button></header>
-<div style="display:contents">
-<main id="Effets"><section class="col"><h2>En direct</h2><div class="sticks" id="v1"></div><div class="actifs"></div></section>
-<section><div class="l cat" id="cat"></div><div id="rs"></div><div class="l bas"><button id="plus">Nouvel effet</button><button id="av" aria-label="Page précédente">‹</button><button id="ap" aria-label="Page suivante">›</button></div></section>
-<section class="form" id="ed"></section></main>
-<main id="Animations"><section class="col"><h2>Mes animations</h2><div id="ans" style="flex:1;min-height:0;overflow:hidden"></div><select id="neuve" aria-label="Nouvelle animation"></select></section>
-<section class="col"><div class="l" id="barre"></div><div class="sticks peint" id="v2" style="margin-top:8px"></div><div id="frise"></div><div class="l bas" id="etapes"></div></section>
-<section class="outils" id="outils"></section></main>
-<main id="Constructeurs"><section><h2>Cockpits de Star Citizen</h2><div id="mqs"></div></section><section class="col"><h2 id="mqn"></h2><div class="sticks" id="v4"></div></section><section id="mqr"></section></main>
-<main id="Test"><section class="col"><h2>En direct</h2><div class="sticks" id="v3"></div><div class="actifs"></div></section><section id="essais"></section></main>
-<main id="Réglages"><section id="g1"></section><section id="g2"></section></main>
-</div>
-<input type="file" id="fic" accept=".json" hidden>
-<script>
-const $=i=>document.getElementById(i),H={'X-Solr':'1','Content-Type':'application/json'};
+const $=i=>document.getElementById(i),H={'X-Starled':'1','Content-Type':'application/json'};
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
 const NT={tir:'Tir',autodestruction:'Autodestruction',perso1:'Perso 1',perso2:'Perso 2',perso3:'Perso 3',perso4:'Perso 4'};
-const VUES=['Effets','Animations','Constructeurs','Test','Réglages'],AN=[4,5,6,11,12,13,14,15],TOUT=['pouce','logo','anneau','boutons_gauche','boutons_droite'];
+const VUES=['Effets','Blueprints','Animations','Constructeurs','Test','Réglages'],AN=[4,5,6,11,12,13,14,15],TOUT=['pouce','logo','anneau','boutons_gauche','boutons_droite'];
 const PAL=['#ffffff','#ffd080','#ffa020','#ff4000','#ff0000','#ff0060','#ff20ff','#8020ff','#2040ff','#0090ff','#20ffff','#00ff90','#40ff20','#c0ff00','#38342c','#000000'];
 let C,cfg,ori,vue='Effets',page='Combat',sel=null,dec=0,appr=null,vuB=0,F={},minut,msg='',sauve='',passe=[],actif=Date.now(),hist=[];
 let mq=null,an=null,et=0,outil='@accent1',jumeau=true,joue=false,finJeu=0,copie=null;
 const lib=i=>(C.signaux.find(s=>s[0]==i)||[])[2]||i, gen=i=>(C.signaux.find(s=>s[0]==i)||[])[1];
 const clone=x=>structuredClone(x),persoDe=r=>r.anim.startsWith('perso:')?cfg.animations.find(a=>'perso:'+a.id==r.anim):null;
+const plein=l=>Object.fromEntries(l.map(x=>[x[0],x]));
 const total=a=>a.etapes.reduce((s,e)=>s+e.ms,0),neufId=()=>Math.random().toString(36).slice(2,10);
 const N='http://www.w3.org/2000/svg',svg=(t,a)=>{const e=document.createElementNS(N,t);for(const k in a)e.setAttribute(k,a[k]);return e};
 /* SOL-R dessiné d'après photos : base vue de dessus, tête de la poignée au-dessus. */
@@ -199,11 +101,14 @@ function enreg(){clearTimeout(minut);minut=setTimeout(garder,300)}
 async function annuler(){if(minut)await garder();if(!passe.length)return;const t=passe.pop();
   const nom=sel&&sel.nom,i=an&&an.id;cfg=JSON.parse(t);
   await fetch('/config',{method:'PUT',headers:H,body:t});sauve=t;$('undo').disabled=!passe.length;
-  sel=cfg.regles.find(r=>r.nom==nom&&r.page==page)||duPage()[0]||null;an=cfg.animations.find(a=>a.id==i)||cfg.animations[0]||null;et=Math.min(et,an?an.etapes.length-1:0);tout()}
+  bpRetrouver();sel=cfg.regles.find(r=>r.nom==nom&&r.page==page)||duPage()[0]||null;an=cfg.animations.find(a=>a.id==i)||cfg.animations[0]||null;et=Math.min(et,an?an.etapes.length-1:0);tout()}
 async function essai(r){if(minut)await garder();return poster('/essai',r)}
+/* L'interface prend la couleur du constructeur du vaisseau, éclaircie s'il le faut pour rester lisible. */
+function accent(){let v=[1,3,5].map(i=>parseInt(rgb('@base').substr(i,2),16));const lum=v=>.2126*v[0]+.7152*v[1]+.0722*v[2];
+  for(let i=0;i<20&&lum(v)<150;i++)v=v.map(x=>Math.round(x+(255-x)*.12));document.documentElement.style.setProperty('--ac','rgb('+v.join()+')')}
 function etat(){const st=(F.sticks||[]).filter(Boolean),e=F.erreur||st.join(', '),m=msg&&msg!='Enregistré';
   $('st').textContent=msg||(st.length?'Sticks : ':'')+e||(F.simu?'Jeu simulé':F.relie?'Relié au jeu'+((F.etats||[]).includes('aux_commandes')?', '+F.vaisseau:''):'En attente du jeu');
-  $('st').className=m||e?'err':'';$('st').title=$('st').textContent}
+  $('st').className=m||e&&!msg?'err':msg||F.relie?'ok':'';$('st').title=$('st').textContent}
 function nav(){$('nav').replaceChildren(...VUES.map(v=>el('button',{textContent:v,className:v==vue?'on':'',onclick(){aller(v)}})));document.body.dataset.v=vue}
 const choix=(v,o,f)=>{const s=el('select',{onchange(){f(s.value)}},...o);s.value=v;return s};
 const opt=(v,t)=>el('option',{value:v,textContent:t}),tit=t=>el('h2',{textContent:t});
@@ -323,7 +228,7 @@ function outils(){const O=$('outils');if(!an){O.replaceChildren(tit('Crée tes a
    tit('Générer'),el('div',{className:'deux'},B('Tourner ↻',()=>tourne2(1),{title:'Ajoute 7 étapes où l’anneau tourne'}),B('Tourner ↺',()=>tourne2(-1)),
      B('Aller-retour',()=>{const r=clone(an.etapes).slice(1,-1).reverse();an.etapes.push(...r.slice(0,60-an.etapes.length));anim();enreg()}),B('Inverser',()=>{an.etapes.reverse();anim();enreg()})),
    el('div',{className:'deux',style:'margin-top:8px'},B('Dupliquer',()=>{const a=clone(an);a.id=neufId();a.nom=nomLibre(an.nom);cfg.animations.push(a);an=a;anim();enreg()}),
-     B('Supprimer',()=>{const u=cfg.regles.filter(r=>r.anim=='perso:'+an.id);u.forEach(r=>{const o=ori.regles.find(x=>x.nom==r.nom);if(o)Object.assign(r,{anim:o.anim,valeur:o.valeur,vitesse:o.vitesse,duree:o.duree});else{r.anim='fixe';r.valeur=''}});
+     B('Supprimer',()=>{const u=cfg.regles.filter(r=>r.anim=='perso:'+an.id);u.forEach(r=>{const o=ori.regles.find(x=>x.nom==r.nom);if(o)Object.assign(r,{anim:o.anim,valeur:o.valeur,vitesse:o.vitesse,duree:o.duree});else{r.anim='fixe';r.valeur=''}});cfg.blueprints.forEach(b=>b.noeuds.forEach(n=>{if(n.p.anim=='perso:'+an.id)n.p.anim='fixe'}));
        cfg.animations=cfg.animations.filter(a=>a!=an);an=cfg.animations[0]||null;et=0;enreg();anim()},{ariaLabel:'Supprimer l’animation',title:'Supprimer l’animation (Annuler la rend)'})))}
 function anim(){lesAnims();barre();frise();boutonsEtape();outils();$('v2').style.visibility=an?'':'hidden';dessine();montrerEtape()}
 /* ---------- Constructeurs ---------- */
@@ -352,13 +257,14 @@ function general(){
     el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Teintes des LED',curseur(cfg.teinte,1,4,.1,v=>v==1?'brutes':'× '+(+v).toFixed(1).replace('.',','),v=>cfg.teinte=v)),
     el('p',{style:'margin-top:8px',textContent:'Monte les teintes si les couleurs pastel paraissent blanches sur tes sticks. Le jeu n’annonce pas l’autodestruction : l’outil la déduit de ton bouton, et un second appui l’annule. Règle la durée sur celle affichée en jeu.'}),
     el('label',{className:'l',style:'margin-bottom:22px'},el('input',{type:'checkbox',checked:cfg.tir_arme_prete,onchange(e){cfg.tir_arme_prete=e.target.checked;enreg()}}),'Animer le tir seulement si une arme est prête'),
+    el('div',{className:'t',style:'grid-template-columns:140px 1fr;margin-bottom:16px'},'Dossier du jeu',el('input',{type:'text',value:cfg.dossier_jeu,title:'Le dossier LIVE, qui contient Game.log. Pris en compte au prochain lancement de l’outil.',ariaLabel:'Dossier du jeu',onchange(e){cfg.dossier_jeu=e.target.value;enreg()}})),
     tit('Sauvegarde'),el('div',{className:'l'},
-     el('button',{textContent:'Exporter mes réglages',onclick(){const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(cfg,null,1)],{type:'application/json'})),download:'led-solr.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}),
+     el('button',{textContent:'Exporter mes réglages',onclick(){const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(cfg,null,1)],{type:'application/json'})),download:'starled.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}),
      el('button',{textContent:'Importer',onclick(){$('fic').click()}}),
      el('button',{textContent:'Remettre les effets d’origine',title:'Tes animations sont gardées ; Annuler revient en arrière',onclick(){if(confirm('Remplacer tous tes effets par ceux d’origine ? Tes animations sont gardées.')){cfg.regles=clone(ori.regles);sel=null;enreg();general()}}})),
-    el('h2',{style:'margin-top:24px',textContent:'Derniers évènements'}),el('div',{className:'hist',id:'hist',textContent:hist.join('\n')||'Rien pour l’instant.'}))}
+    el('h2',{style:'margin-top:24px',textContent:'Derniers évènements'}),el('div',{className:'hist',id:'hist',textContent:hist.join('\n')||'Rien pour l’instant.'}),el('p',{style:'margin-top:auto',textContent:'Starled '+C.version+'. Outil indépendant et non officiel, ni approuvé ni pris en charge par Roberts Space Industries ou Cloud Imperium Games. Rien ne sort de ce PC.'}))}
 $('fic').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=JSON.parse(await f.text());if(!Array.isArray(n.regles)||!n.touches)throw 0;
-  n.animations||=[];n.palettes||={};n.constructeur||='auto';n.teinte||=1.8;n.dossier_jeu=cfg.dossier_jeu;const av=cfg;cfg=n;await garder();if(sauve!=JSON.stringify(n))cfg=av;else{sel=null;an=cfg.animations[0]||null;et=0}tout()}catch{msg='Ce fichier n’est pas une sauvegarde LED SOL-R';etat()}};
+  n.animations||=[];n.blueprints||=[];n.palettes||={};n.constructeur||='auto';n.teinte||=1.8;n.dossier_jeu=cfg.dossier_jeu;const av=cfg;cfg=n;await garder();if(sauve!=JSON.stringify(n))cfg=av;else{sel=null;an=cfg.animations[0]||null;et=0;bpRetrouver()}tout()}catch{msg='Ce fichier n’est pas une sauvegarde Starled';etat()}};
 /* ---------- Test ---------- */
 const S0=()=>({vaisseau:false,allume:false,mode:2,siege:3,coque:1,boucliers:[1,1,1,1],boucliers_coupes:false,leurres:50,brouilleurs:50,arme:'Laser Repeater',groupe:0,tir:false,autodestruction:false,missile:false,proximite:false,boost:false,reserve:1,train:1,pose:false,decouple:false,hydrogene:1,oxygene:1,crime:0,argent:10000,qt:2,qt_charge:0,qt_calibration:0,qt_trajet:0,classe:'AEGS_Gladius',vitesse:0});
 let S=S0(),file=Promise.resolve(),seq=0,scene='',adT=0;
@@ -416,34 +322,36 @@ function test(){if(vue!='Test')return;
 setInterval(()=>{if(vue=='Test'){
     if(Date.now()-actif>120000&&!scene)return aller('Effets'); // ne pas masquer le vrai jeu
     const x={...S};delete x.fin;post('/simu',JSON.stringify(x))}
-  if(vue=='Animations')montrerEtape()},1000);
+  if(vue=='Animations')montrerEtape();if(vue=='Blueprints')bpSuivre()},1000);
 /* ---------- Commun ---------- */
 function aller(v){if(v==vue)return tout();
   if(vue=='Test'){stop();clearTimeout(adT);S=S0();post('/simu','null')}
   if(vue=='Animations'){stop2()}
+  if(vue=='Blueprints')bpQuitter();
   const av=vue;vue=v;if(av=='Animations')montrerEtape();if(v!='Réglages')appr=null;
   if(v=='Effets'&&!cfg.regles.includes(sel))sel=duPage()[0]||null;
   if(v=='Animations'&&!cfg.animations.includes(an)){an=cfg.animations[0]||null;et=0}
   document.querySelector('.pop')?.remove();tout();if(v=='Test')met(S0())}
-function tout(){nav();history.replaceState(0,'','#'+vue);({Effets(){liste();edit()},Animations:anim,Constructeurs:marques,Test:test,'Réglages':general})[vue]()}
-let V={},etaitRelie=false,avant=new Set();
+function tout(){nav();accent();history.replaceState(0,'','#'+vue);({Effets(){liste();edit()},Blueprints:bpOuvrir,Animations:anim,Constructeurs:marques,Test:test,'Réglages':general})[vue]()}
+let apprBp=null,V={},etaitRelie=false,avant=new Set();
 function flux(){const s=new EventSource('/flux');
   s.onmessage=e=>{const am=F.marque;F=JSON.parse(e.data);if(!F.g)return;
-    if(am!=F.marque&&!document.querySelector('.pop')){if(vue=='Effets'){liste();if(!$('ed').contains(document.activeElement))edit()}if(vue=='Animations')anim()}
+    if(am!=F.marque)accent();if(am!=F.marque&&!document.querySelector('.pop')){if(vue=='Effets'){liste();if(!$('ed').contains(document.activeElement))edit()}if(vue=='Animations')anim()}
     if(F.relie&&!etaitRelie&&(vue=='Test'||vue=='Animations'))aller('Effets'); // le jeu arrive : on lui rend les LED
+    if(F.relie&&!etaitRelie)bpSeul=false;
     etaitRelie=F.relie;
-    const cible=vue=='Test'?V.Test:vue=='Effets'?V.Effets:vue=='Animations'&&joue?D:null;
+    const cible=vue=='Test'?V.Test:vue=='Effets'||vue=='Blueprints'?V[vue]:vue=='Animations'&&joue?D:null;
     if(cible)'gd'.split('').forEach((k,i)=>F[k].forEach((c,l)=>cible[i].mettre(l,'#'+c)));
     const a=F.etats.filter(x=>x!='toujours').map(lib).join(', ')+(F.bouton?'\nDernier bouton : '+F.bouton[1]+' '+F.bouton[2]:'');
     for(const d of document.querySelectorAll('.actifs'))if(d.textContent!=a)d.textContent=a;
     const n=new Set(F.etats.filter(x=>x!='bouton')),plus=[...n].filter(x=>!avant.has(x));
     if(avant.size&&plus.length){hist.unshift(new Date().toLocaleTimeString('fr')+'  '+plus.map(lib).join(', '));hist.length=Math.min(hist.length,7);if($('hist'))$('hist').textContent=hist.join('\n')}avant=n;
-    if(F.bouton&&F.bouton[0]!=vuB){vuB=F.bouton[0];if(appr){const l=cfg.touches[appr],b=[F.bouton[1],F.bouton[2]];if(!l.some(x=>x+''==b+''))l.push(b);appr=null;enreg();general()}}
-    surligne();etat()};
+    if(F.bouton&&F.bouton[0]!=vuB){vuB=F.bouton[0];if(apprBp){apprBp([F.bouton[1],F.bouton[2]]);apprBp=null}if(appr){const l=cfg.touches[appr],b=[F.bouton[1],F.bouton[2]];if(!l.some(x=>x+''==b+''))l.push(b);appr=null;enreg();general()}}
+    if(vue=='Blueprints')bpFlux();surligne();etat()};
   s.onerror=()=>{F={erreur:'Outil arrêté, relance-le'};etat()}}
 (async()=>{[C,cfg,ori]=await Promise.all(['/catalogue','/config','/defaut'].map(u=>fetch(u).then(r=>r.json())));
   sauve=JSON.stringify(cfg);
-  for(const[v,i]of[['Effets','v1'],['Test','v3'],['Constructeurs','v4']]){V[v]=[stick('Gauche'),stick('Droite')];$(i).append(...V[v].map(x=>x.fig))}
+  for(const[v,i]of[['Effets','v1'],['Test','v3'],['Constructeurs','v4'],['Blueprints','v5']]){V[v]=[stick('Gauche'),stick('Droite')];$(i).append(...V[v].map(x=>x.fig))}
   D=[stick('Gauche',surStick(0)),stick('Droite',surStick(1))];$('v2').append(...D.map(x=>x.fig));
   $('neuve').append(opt('','Nouvelle animation…'),opt('vide','Page vide'),el('optgroup',{label:'À partir de'},...C.anims.filter(a=>a[0]!='rebours').map(a=>opt(...a))));
   $('neuve').onchange=e=>{const v=e.target.value;e.target.value='';creer(v)};
@@ -456,7 +364,6 @@ function flux(){const s=new EventSource('/flux');
   addEventListener('pagehide',()=>{if(minut)fetch('/config',{method:'PUT',headers:H,body:JSON.stringify(cfg),keepalive:true})});
   addEventListener('pointerdown',e=>{const q=document.querySelector('.pop');if(q&&!q.contains(e.target)&&!e.target.classList.contains('puce'))q.remove()},true);
   addEventListener('keydown',e=>{if(e.key=='Escape')document.querySelector('.pop')?.remove()});
-  addEventListener('resize',()=>{if(vue=='Effets')liste()});
+  addEventListener('resize',()=>{if(vue=='Effets')liste();if(vue=='Blueprints')bpCadrer()});
   sel=duPage()[0]||null;an=cfg.animations[0]||null;
-  const h=decodeURIComponent(location.hash.slice(1));vue='';aller(VUES.includes(h)?h:'Effets');flux()})();
-</script></body></html>
+  const h=decodeURIComponent(location.hash.slice(1));vue='';bpInit();aller(VUES.includes(h)?h:'Effets');flux()})();

@@ -789,8 +789,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "solr-telemetrie"
-version = "0.5.0"
+name = "starled"
+version = "0.6.0"
 dependencies = [
  "libc",
  "sc-telemetry-client",

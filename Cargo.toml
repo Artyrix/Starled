@@ -1,9 +1,11 @@
 [package]
-name = "solr-telemetrie"
-version = "0.5.0"
+name = "starled"
+version = "0.6.0"
 edition = "2021"
 publish = false
-description = "Relie les LED des Thrustmaster SOL-R à l'état du vaisseau dans Star Citizen (outil non officiel)"
+description = "Star Citizen telemetry drives the LEDs of Thrustmaster SOL-R joysticks (unofficial tool)"
+license = "MIT"
+repository = "https://github.com/Artyrix/Starled"
 
 [dependencies]
 sc-telemetry-client = { git = "https://github.com/cig-oss/starcitizen-sdk", rev = "6142464dc436238ea2b69ba714de5605272742ea" }

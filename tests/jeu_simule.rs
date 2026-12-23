@@ -32,14 +32,14 @@ async fn lancer(phrase: &str, nom: &str) -> (String, String) {
         .freeze()
         .start()
         .await;
-    let f = std::env::temp_dir().join(format!("solr-{nom}-{}", std::process::id()));
+    let f = std::env::temp_dir().join(format!("starled-{nom}-{}", std::process::id()));
     std::fs::write(&f, phrase).unwrap();
-    let e = Command::new(env!("CARGO_BIN_EXE_solr-telemetrie"))
-        .env("SOLR_ADRESSE", jeu.addr().to_string())
-        .env("SOLR_PHRASE_FICHIER", &f)
-        .env("SOLR_SANS_LED", "1")
-        .env("SOLR_PORT", if nom == "ok" { "18472" } else { "18473" })
-        .env("SOLR_CONFIG", f.with_extension("json"))
+    let e = Command::new(env!("CARGO_BIN_EXE_starled"))
+        .env("STARLED_ADRESSE", jeu.addr().to_string())
+        .env("STARLED_PHRASE_FICHIER", &f)
+        .env("STARLED_SANS_LED", "1")
+        .env("STARLED_PORT", if nom == "ok" { "18472" } else { "18473" })
+        .env("STARLED_CONFIG", f.with_extension("json"))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()

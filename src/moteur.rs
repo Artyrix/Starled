@@ -1,6 +1,7 @@
 //! Applique les règles : quel effet est actif, et la couleur finale de chaque LED.
 use crate::{
     anim::{self, Ctx},
+    blueprint::{Couche, Marche, Monde, Pose},
     config::{leds, Animation, Config, Cotes, Etape, Regle},
     palette::{self, Couleur, Palette},
     entrees::{led_du_bouton, Bouton},
@@ -30,10 +31,25 @@ pub struct Moteur {
     /// Étape en cours de dessin dans l'éditeur, à renouveler.
     apercu: Option<(Etape, Instant)>,
     /// Par effet : déclenchement, dernier calcul, tours accomplis.
-    phases: HashMap<usize, (Instant, Instant, f32)>,
+    phases: HashMap<(usize, u32), (Instant, Instant, f32)>,
+    /// Mémoire de chaque blueprint, par identifiant.
+    marches: HashMap<String, Marche>,
+    /// Blueprint ouvert dans l'éditeur, à renouveler.
+    suivi: Option<(Suivi, Instant)>,
+    /// Ce que l'éditeur affiche sur les blocs et les fils.
+    pub observation: serde_json::Value,
     /// Page de test : le jeu est simulé.
     pub simu: bool,
     pub tir_force: bool,
+}
+
+#[derive(Clone, Debug, Default, serde::Deserialize)]
+pub struct Suivi {
+    pub id: String,
+    /// Ne montrer que lui sur les sticks.
+    pub seul: bool,
+    /// Valeurs imposées aux blocs « Jeu », le temps d'un essai.
+    pub forces: HashMap<u32, f32>,
 }
 
 impl Moteur {
@@ -51,6 +67,9 @@ impl Moteur {
             essai: None,
             apercu: None,
             phases: HashMap::new(),
+            marches: HashMap::new(),
+            suivi: None,
+            observation: serde_json::Value::Null,
             simu: false,
             tir_force: false,
         }
@@ -104,7 +123,8 @@ impl Moteur {
         if self.simu != oui {
             let cfg = self.cfg.clone();
             let boutons = std::mem::take(&mut self.boutons);
-            *self = Self { simu: oui, boutons, ..Self::new(cfg) };
+            let suivi = self.suivi.take();
+            *self = Self { simu: oui, boutons, suivi, ..Self::new(cfg) };
         }
     }
 
@@ -164,7 +184,86 @@ impl Moteur {
         if r.valeur.is_empty() || r.anim.starts_with("perso:") { hz } else { hz * (0.3 + 2.7 * v) }
     }
 
-    fn phase(&mut self, k: usize, debut: Instant, t: Instant, hz: f32) -> f32 {
+    pub fn suivre(&mut self, s: Option<Suivi>, t: Instant) {
+        self.suivi = s.map(|s| (s, t));
+    }
+
+    /// Bouton « Lancer » d'un bloc.
+    pub fn declencher(&mut self, bp: &str, noeud: u32, sortie: String) {
+        if let Some(m) = self.marches.get_mut(bp) {
+            m.declencher(noeud, sortie);
+        }
+    }
+
+    /// Oublie variables, attentes et répétitions d'un blueprint.
+    pub fn relancer(&mut self, bp: &str) {
+        self.marches.remove(bp);
+    }
+
+    /// Fait avancer les blueprints ; rend leur priorité et ce qu'ils peignent.
+    fn blueprints(&mut self, t: Instant, etats: &HashSet<&'static str>, palette: &Palette) -> Vec<(i32, usize, Vec<Couche>)> {
+        self.suivi.take_if(|(_, d)| t.duration_since(*d) > Duration::from_secs(4));
+        let mut marches = std::mem::take(&mut self.marches);
+        marches.retain(|id, _| self.cfg.blueprints.iter().any(|b| b.id == *id));
+        let monde = Monde {
+            t, etats, palette,
+            valeurs: &self.s.valeurs,
+            debut: &self.debut,
+            boutons: &self.boutons,
+            coeur: self.s.coeur,
+            cadence: self.s.cadence,
+            marque: self.marque(),
+            classe: &self.s.classe,
+        };
+        let mut l = Vec::new();
+        let mut vu = serde_json::Value::Null;
+        for (k, b) in self.cfg.blueprints.iter().enumerate() {
+            let suivi = self.suivi.as_ref().map(|s| &s.0).filter(|s| s.id == b.id);
+            if !b.actif && suivi.is_none() {
+                marches.remove(&b.id);
+                continue;
+            }
+            let m = marches.entry(b.id.clone()).or_default();
+            m.forces = suivi.map(|s| s.forces.clone()).unwrap_or_default();
+            let c = m.avancer(b, &monde);
+            if suivi.is_some() {
+                vu = m.observer(b, &monde);
+            }
+            // Un blueprint coupé qu'on regarde tourne, mais n'allume rien par-dessus le jeu.
+            if b.actif || suivi.is_some_and(|s| s.seul) {
+                l.push((b.priorite, k, c));
+            }
+        }
+        self.observation = vu;
+        self.marches = marches;
+        l.sort_by_key(|x| x.0);
+        l
+    }
+
+    fn peindre_couche(&mut self, toile: &mut [[[f32; 3]; 20]; 2], palette: &Palette, k: usize, c: Couche, t: Instant) {
+        match c {
+            Couche::Points(p) => {
+                for (x, p) in toile.iter_mut().flatten().zip(p.iter().flatten()) {
+                    if let Some((c, a)) = p {
+                        *x = std::array::from_fn(|j| x[j] + (c[j] - x[j]) * a);
+                    }
+                }
+            }
+            Couche::Anim(p) => {
+                let Pose { regle, noeud, debut, valeur, opacite } = *p;
+                let r = self.resoudre(regle);
+                let hz = self.hz(&r, valeur);
+                let phase = self.phase((usize::MAX - 1 - k, noeud), debut, t, hz);
+                let fond = *toile;
+                self.peindre(toile, palette, &r, t.duration_since(debut), phase, valeur);
+                for (x, f) in toile.iter_mut().flatten().zip(fond.iter().flatten()) {
+                    *x = std::array::from_fn(|j| f[j] + (x[j] - f[j]) * opacite);
+                }
+            }
+        }
+    }
+
+    fn phase(&mut self, k: (usize, u32), debut: Instant, t: Instant, hz: f32) -> f32 {
         let e = self.phases.entry(k).or_insert((debut, debut, 0.0));
         if e.0 != debut {
             *e = (debut, debut, 0.0);
@@ -258,7 +357,19 @@ impl Moteur {
         let palette = self.cfg.palette(self.marque());
         let mut ordre: Vec<(usize, Regle)> = self.cfg.regles.iter().cloned().enumerate().filter(|(_, r)| r.actif).map(|(k, r)| (k, self.resoudre(r))).collect();
         ordre.sort_by_key(|(_, r)| r.priorite);
+        let mut couches = self.blueprints(t, &etats, &palette).into_iter().peekable();
+        let seul = self.suivi.as_ref().filter(|s| s.0.seul).and_then(|s| self.cfg.blueprints.iter().position(|b| b.id == s.0.id));
+        if let Some(i) = seul {
+            ordre.clear();
+            couches = couches.filter(|c| c.1 == i).collect::<Vec<_>>().into_iter().peekable();
+        }
         for (k, r) in &ordre {
+            // À priorité égale, le blueprint passe devant l'effet.
+            while let Some((_, b, l)) = couches.next_if(|c| c.0 < r.priorite) {
+                for c in l {
+                    self.peindre_couche(&mut toile, &palette, b, c, t);
+                }
+            }
             let Some(d) = self.debut.get(r.quand.as_str()) else { continue };
             let dt = t.duration_since(*d);
             if r.duree > 0 && dt.as_millis() >= r.duree as u128 {
@@ -272,8 +383,13 @@ impl Moteur {
                 None => 0.3,
             };
             let (d, hz) = (*d, self.hz(r, v));
-            let phase = self.phase(*k, d, t, hz);
+            let phase = self.phase((*k, 0), d, t, hz);
             self.peindre(&mut toile, &palette, r, dt, phase, v);
+        }
+        for (_, b, l) in couches {
+            for c in l {
+                self.peindre_couche(&mut toile, &palette, b, c, t);
+            }
         }
         // Dans l'éditeur, on ne voit que l'animation dessinée.
         self.apercu.take_if(|(_, d)| t.duration_since(*d) > Duration::from_secs(4));
@@ -290,7 +406,7 @@ impl Moteur {
                 let k = dt.as_secs_f32() / fin.as_secs_f32();
                 let v = if r.anim == "rebours" || r.valeur.starts_with("qt") { k } else { 1.0 - k };
                 let hz = self.hz(&r, v);
-                let phase = self.phase(usize::MAX, d, t, hz);
+                let phase = self.phase((usize::MAX, 0), d, t, hz);
                 self.peindre(&mut toile, &palette, &r, dt, phase, v);
             } else {
                 self.essai = None;
@@ -329,7 +445,7 @@ impl Moteur {
             valeur,
         };
         for (k, cote) in COTES.into_iter().enumerate() {
-            if !matches!((r.cote, cote), (Cotes::Deux, _) | (Cotes::Gauche, Cote::Gauche) | (Cotes::Droite, Cote::Droite)) {
+            if !r.cote.contient(cote) {
                 continue;
             }
             let appuyes: Vec<u8> = self
