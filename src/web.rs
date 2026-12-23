@@ -1,0 +1,165 @@
+//! Page de réglage, servie sur ce PC seulement (127.0.0.1).
+use crate::{anim::{position, ANIMS}, config::{Config, Regle, PAGES, TOUCHES, ZONES}, signaux::CATALOGUE};
+use serde_json::json;
+use std::{io, sync::Arc, time::Duration};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+    sync::{mpsc, oneshot, watch},
+};
+
+pub enum Ordre {
+    Lire(oneshot::Sender<String>),
+    Ecrire(Box<Config>, oneshot::Sender<Result<(), String>>),
+    Essai(Box<Regle>),
+    Quitter,
+}
+
+pub struct Partage {
+    pub ordres: mpsc::UnboundedSender<Ordre>,
+    pub flux: watch::Receiver<String>,
+    pub port: u16,
+}
+
+const PAGE: &str = include_str!("page.html");
+const MAX: usize = 1 << 20;
+
+pub async fn servir(l: TcpListener, p: Arc<Partage>) {
+    loop {
+        match l.accept().await {
+            Ok((s, _)) => {
+                let p = p.clone();
+                tokio::spawn(async move {
+                    let _ = client(s, p).await;
+                });
+            }
+            Err(_) => tokio::time::sleep(Duration::from_millis(200)).await,
+        }
+    }
+}
+
+fn catalogue() -> String {
+    json!({
+        "signaux": CATALOGUE.iter().map(|c| json!([c.0, c.1, c.2])).collect::<Vec<_>>(),
+        "anims": ANIMS, "zones": ZONES, "pages": PAGES, "touches": TOUCHES,
+        "positions": (0u8..20).map(position).collect::<Vec<_>>(),
+    })
+    .to_string()
+}
+
+async fn repondre(s: &mut TcpStream, code: &str, typ: &str, corps: &str) -> io::Result<()> {
+    let e = format!(
+        "HTTP/1.1 {code}\r\nContent-Type: {typ}; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n",
+        corps.len()
+    );
+    s.write_all(e.as_bytes()).await?;
+    s.write_all(corps.as_bytes()).await
+}
+
+async fn requete(s: &mut TcpStream) -> io::Result<Option<(String, String, Vec<u8>)>> {
+    let mut b = Vec::new();
+    let mut t = [0u8; 8192];
+    let fin = loop {
+        if let Some(i) = b.windows(4).position(|w| w == b"\r\n\r\n") {
+            break i;
+        }
+        let n = s.read(&mut t).await?;
+        if n == 0 || b.len() > 32_768 {
+            return Ok(None);
+        }
+        b.extend(&t[..n]);
+    };
+    let tete = String::from_utf8_lossy(&b[..fin]).into_owned();
+    let taille = tete
+        .lines()
+        .filter_map(|l| l.split_once(':'))
+        .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+        .and_then(|(_, v)| v.trim().parse::<usize>().ok())
+        .unwrap_or(0);
+    if taille > MAX {
+        return Ok(None);
+    }
+    let mut corps = b[fin + 4..].to_vec();
+    while corps.len() < taille {
+        let n = s.read(&mut t).await?;
+        if n == 0 {
+            return Ok(None);
+        }
+        corps.extend(&t[..n]);
+    }
+    let l = tete.lines().next().unwrap_or("").to_owned();
+    Ok(Some((l, tete, corps)))
+}
+
+async fn client(mut s: TcpStream, p: Arc<Partage>) -> io::Result<()> {
+    let r = tokio::time::timeout(Duration::from_secs(5), requete(&mut s)).await;
+    let Ok(Ok(Some((ligne, tete, corps)))) = r else { return Ok(()) };
+    let a = |n: &str| {
+        tete.lines()
+            .filter_map(|l| l.split_once(':'))
+            .find(|(k, _)| k.eq_ignore_ascii_case(n))
+            .map(|(_, v)| v.trim().to_owned())
+    };
+    // Un autre site ouvert dans le navigateur ne doit pas pouvoir nous parler.
+    let hote = a("host").unwrap_or_default();
+    if hote != format!("127.0.0.1:{}", p.port) && hote != format!("localhost:{}", p.port) {
+        return repondre(&mut s, "403 Forbidden", "text/plain", "hôte refusé").await;
+    }
+    let mut m = ligne.split(' ');
+    let (verbe, chemin) = (m.next().unwrap_or(""), m.next().unwrap_or(""));
+    if verbe != "GET" && a("x-solr").is_none() {
+        return repondre(&mut s, "403 Forbidden", "text/plain", "origine refusée").await;
+    }
+    const J: &str = "application/json";
+    match (verbe, chemin) {
+        ("GET", "/") => repondre(&mut s, "200 OK", "text/html", PAGE).await,
+        ("GET", "/catalogue") => repondre(&mut s, "200 OK", J, &catalogue()).await,
+        ("GET", "/defaut") => {
+            repondre(&mut s, "200 OK", J, &serde_json::to_string(&Config::defaut())?).await
+        }
+        ("GET", "/config") => {
+            let (tx, rx) = oneshot::channel();
+            let _ = p.ordres.send(Ordre::Lire(tx));
+            repondre(&mut s, "200 OK", J, &rx.await.unwrap_or_default()).await
+        }
+        ("GET", "/flux") => {
+            s.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").await?;
+            let mut f = p.flux.clone();
+            loop {
+                let l = format!("data: {}\n\n", *f.borrow_and_update());
+                s.write_all(l.as_bytes()).await?;
+                tokio::time::sleep(Duration::from_millis(45)).await;
+                if f.changed().await.is_err() {
+                    return Ok(());
+                }
+            }
+        }
+        ("PUT", "/config") => {
+            let r = match serde_json::from_slice::<Config>(&corps) {
+                Err(e) => Err(e.to_string()),
+                Ok(c) => {
+                    let (tx, rx) = oneshot::channel();
+                    let _ = p.ordres.send(Ordre::Ecrire(Box::new(c), tx));
+                    rx.await.unwrap_or(Err("outil arrêté".into()))
+                }
+            };
+            match r {
+                Ok(()) => repondre(&mut s, "200 OK", "text/plain", "ok").await,
+                Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e).await,
+            }
+        }
+        ("POST", "/essai") => match serde_json::from_slice(&corps) {
+            Ok(r) => {
+                let _ = p.ordres.send(Ordre::Essai(r));
+                repondre(&mut s, "200 OK", "text/plain", "ok").await
+            }
+            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
+        },
+        ("POST", "/quitter") => {
+            let r = repondre(&mut s, "200 OK", "text/plain", "ok").await;
+            let _ = p.ordres.send(Ordre::Quitter);
+            r
+        }
+        _ => repondre(&mut s, "404 Not Found", "text/plain", "introuvable").await,
+    }
+}

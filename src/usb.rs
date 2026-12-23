@@ -5,7 +5,7 @@ use std::{
     fs,
     io,
     os::fd::AsRawFd,
-    sync::mpsc::Receiver,
+    sync::{Arc, Condvar, Mutex},
     thread,
     time::Duration,
 };
@@ -31,7 +31,8 @@ struct Transfert {
     data: *mut libc::c_void,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Cote {
     Gauche,
     Droite,
@@ -44,7 +45,7 @@ impl Cote {
             Cote::Droite => "droite",
         }
     }
-    fn pid(self) -> &'static str {
+    pub fn pid(self) -> &'static str {
         match self {
             Cote::Gauche => "042a",
             Cote::Droite => "0422",
@@ -71,6 +72,9 @@ pub fn chemin(cote: Cote) -> Option<String> {
 pub struct Stick {
     f: fs::File,
     vu: Image,
+    age: BTreeMap<u8, u64>,
+    tour: u64,
+    pouce: bool,
 }
 
 impl Stick {
@@ -83,7 +87,7 @@ impl Stick {
         if unsafe { libc::ioctl(f.as_raw_fd(), USBDEVFS_CLAIMINTERFACE, &mut n) } < 0 {
             return Err(io::Error::last_os_error());
         }
-        Ok(Self { f, vu: Image::new() })
+        Ok(Self { f, vu: Image::new(), age: BTreeMap::new(), tour: 0, pouce: false })
     }
 
     fn transfert(&self, ep: u32, buf: &mut [u8], timeout_ms: u32) -> io::Result<usize> {
@@ -125,16 +129,37 @@ impl Stick {
         }
     }
 
-    /// N'envoie que les LED qui ont changé.
     pub fn afficher(&mut self, img: &Image) -> io::Result<()> {
-        let diff: Image =
-            img.iter().filter(|(l, c)| self.vu.get(l) != Some(c)).map(|(l, c)| (*l, *c)).collect();
-        for p in paquets(&diff) {
-            self.paquet(&p)?;
-            thread::sleep(PAUSE);
-        }
-        self.vu.extend(diff);
+        while self.avancer(img)? {}
         Ok(())
+    }
+
+    /// Envoie UN paquet utile, puis rend la main pour repartir de l'image la plus fraîche.
+    /// Le pouce passe en premier (tirs), en alternance avec les LED les plus en retard.
+    fn avancer(&mut self, img: &Image) -> io::Result<bool> {
+        let mut diff: Vec<u8> =
+            img.iter().filter(|(l, c)| self.vu.get(l) != Some(c)).map(|(l, _)| *l).collect();
+        if diff.is_empty() {
+            return Ok(false);
+        }
+        self.tour += 1;
+        diff.sort_by_key(|l| self.age.get(l).copied().unwrap_or(0));
+        let choix: Vec<u8> = if diff.contains(&0) && (!self.pouce || diff.len() == 1) {
+            vec![0]
+        } else {
+            diff.into_iter().filter(|l| *l != 0).take(2).collect()
+        };
+        self.pouce = choix[0] == 0;
+        let part: Image = choix.iter().map(|l| (*l, img[l])).collect();
+        for p in paquets(&part) {
+            self.paquet(&p)?;
+        }
+        for (l, c) in part {
+            self.vu.insert(l, c);
+            self.age.insert(l, self.tour);
+        }
+        thread::sleep(PAUSE);
+        Ok(true)
     }
 }
 
@@ -151,41 +176,53 @@ pub fn paquets(img: &Image) -> Vec<Vec<u8>> {
     v
 }
 
-/// Un fil par stick : garde la dernière image demandée, se rebranche tout seul.
-pub fn boucle(cote: Cote, rx: Receiver<Image>) {
+/// Image voulue pour un stick, partagée avec son fil d'écriture.
+#[derive(Default)]
+pub struct Cible {
+    img: Mutex<Image>,
+    reveil: Condvar,
+    pub erreur: Mutex<Option<String>>,
+}
+
+impl Cible {
+    pub fn poser(&self, i: Image) {
+        let mut g = self.img.lock().unwrap();
+        if *g != i {
+            *g = i;
+            self.reveil.notify_one();
+        }
+    }
+}
+
+/// Un fil par stick : suit la cible, se rebranche tout seul.
+pub fn boucle(cote: Cote, cible: Arc<Cible>) {
     let mut stick: Option<Stick> = None;
-    let mut img = Image::new();
-    let mut derniere_erreur = String::new();
     loop {
-        match rx.recv_timeout(Duration::from_secs(2)) {
-            Ok(i) => img = i,
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
-            Err(_) => return,
-        }
-        while let Ok(i) = rx.try_recv() {
-            img = i;
-        }
-        if img.is_empty() {
-            continue;
-        }
+        let img = cible.img.lock().unwrap().clone();
         let r = match stick.as_mut() {
-            Some(s) => s.afficher(&img),
-            None => Stick::ouvrir(cote).and_then(|mut s| {
-                s.afficher(&img)?;
-                println!("Stick {} : LED prêtes", cote.nom());
-                derniere_erreur.clear();
+            Some(s) => s.avancer(&img),
+            None => Stick::ouvrir(cote).map(|s| {
                 stick = Some(s);
-                Ok(())
+                true
             }),
         };
-        if let Err(e) = r {
-            stick = None;
-            let m = message(&e);
-            if m != derniere_erreur {
-                eprintln!("Stick {} : {m}", cote.nom());
-                derniere_erreur = m;
+        match r {
+            Ok(true) => *cible.erreur.lock().unwrap() = None,
+            Ok(false) => {
+                let g = cible.img.lock().unwrap();
+                if *g == img {
+                    // Réveil périodique : détecte aussi un stick débranché.
+                    let _ = cible.reveil.wait_timeout(g, Duration::from_secs(2));
+                }
+                if chemin(cote).is_none() {
+                    stick = None;
+                }
             }
-            thread::sleep(Duration::from_secs(2));
+            Err(e) => {
+                stick = None;
+                *cible.erreur.lock().unwrap() = Some(message(&e));
+                thread::sleep(Duration::from_secs(2));
+            }
         }
     }
 }

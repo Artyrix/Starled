@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>LED SOL-R</title>
+<meta name="viewport" content="width=device-width">
+<style>
+:root{--f:#0d1013;--p:#15191e;--b:#272e36;--t:#dfe5ea;--g:#8b96a1;--a:#e8883a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--f);color:var(--t);font:14px/1.35 system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr}
+button,select,input{font:inherit;color:inherit;background:#1d2329;border:1px solid var(--b);border-radius:5px;padding:5px 9px}
+button{cursor:pointer}button:hover{border-color:#46525e}
+button.on{background:var(--a);border-color:var(--a);color:#14100b}
+:focus-visible{outline:2px solid var(--a);outline-offset:1px}
+header{display:flex;gap:6px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--b)}
+header h1{font-size:15px;font-weight:600;margin-right:14px}
+header .s{margin-left:auto;color:var(--g);text-align:right;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(300px,1.15fr) minmax(250px,.9fr) minmax(380px,1.3fr);min-height:0}
+main>section{padding:14px 16px;border-right:1px solid var(--b);min-height:0;min-width:0;overflow:hidden}
+h2{font-size:12px;font-weight:600;color:var(--g);margin-bottom:10px}
+#vue{display:flex;flex-direction:column}
+#sticks{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0}
+#sticks figure{min-height:0;display:flex;flex-direction:column}
+#sticks svg{flex:1;min-height:0;width:100%}
+figcaption{text-align:center;color:var(--g);font-size:12px}
+#actifs{color:var(--g);height:58px;overflow:hidden;font-size:12px;margin-top:8px}
+.r{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;height:31px;padding:0 8px;border-radius:5px;cursor:pointer}
+.r:hover{background:var(--p)}.r.sel{background:#222a32}
+.r.off span{color:#5d6771}.r.joue span{color:var(--a)}
+.r i{display:flex}.r i b{width:11px;height:14px}
+.r button{padding:1px 8px;font-size:12px}
+.bas{display:flex;gap:6px;margin-top:10px;align-items:center}
+#ed{display:grid;grid-template-columns:104px 1fr;gap:9px 12px;align-items:center;align-content:start}
+#ed>label,#ed>em{color:var(--g);font-style:normal}
+#ed select,#ed input[type=text]{width:100%}
+.l{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.l input[type=range]{flex:1;min-width:60px;padding:0}.l output{width:112px;color:var(--g);text-align:right}
+.l button.z{padding:3px 8px;font-size:12.5px}
+input[type=color]{width:38px;height:30px;padding:2px}
+.c{position:relative}.c button{position:absolute;top:-6px;right:-6px;padding:0;width:16px;height:16px;line-height:12px;border-radius:8px;font-size:11px}
+input{accent-color:var(--a)}input[type=checkbox]{width:15px;height:15px}
+#gen{grid-column:2/4;display:none;grid-template-columns:1fr 1fr;gap:26px;align-content:start}
+.gen #gen{display:grid}.gen #liste,.gen #edit{display:none}
+.t{display:grid;grid-template-columns:125px 1fr auto;gap:10px;align-items:center;min-height:40px;border-bottom:1px solid var(--b)}
+p{color:var(--g);font-size:12.5px;margin:6px 0 10px}
+.err{color:#ff7a6b}
+</style></head><body>
+<header><h1>LED SOL-R</h1><nav id="nav" class="l"></nav><div class="s" id="st" role="status"></div><button id="quit">Arrêter</button></header>
+<main id="m">
+<section id="vue"><h2>En direct</h2><div id="sticks"></div><div id="actifs"></div></section>
+<section id="liste"><h2 id="tl"></h2><div id="rs"></div><div class="bas"><button id="plus">Ajouter un effet</button><button id="av" aria-label="Page précédente">‹</button><button id="ap" aria-label="Page suivante">›</button></div></section>
+<section id="edit"><h2>Effet choisi</h2><div id="ed"></div></section>
+<section id="gen"></section>
+</main>
+<script>
+const $=i=>document.getElementById(i),H={'X-Solr':'1','Content-Type':'application/json'};
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
+const NT={tir:'Tir',autodestruction:'Autodestruction',perso1:'Perso 1',perso2:'Perso 2',perso3:'Perso 3',perso4:'Perso 4'};
+let C,cfg,ori,page='Combat',sel=null,dec=0,appr=null,vuB=0,F={},minut,msg='';
+const lib=i=>(C.signaux.find(s=>s[0]==i)||[])[2]||i, gen=i=>(C.signaux.find(s=>s[0]==i)||[])[1];
+const N='http://www.w3.org/2000/svg';
+function stick(id,nom){
+  const s=document.createElementNS(N,'svg');s.setAttribute('viewBox','20 20 300 360');
+  s.innerHTML='<path d="M128 40q42-34 84 0l-8 130q58 28 58 92t-58 96q-34 24-68 0-58-32-58-96t58-92z" fill="#15191e" stroke="#2b333b"/>';
+  C.positions.forEach(([x,y],l)=>{
+    const b=l>=7&&l<=10||l>=16,r=document.createElementNS(N,b?'rect':'circle');
+    const A=b?{x:x-13,y:y-10,width:26,height:20,rx:4}:{cx:x,cy:y,r:l==0?17:l<4?7:11};
+    for(const k in A)r.setAttribute(k,A[k]);
+    r.setAttribute('stroke','#39434d');r.id=id+l;s.append(r)});
+  return el('figure',{},s,el('figcaption',{textContent:nom}))}
+function enreg(){clearTimeout(minut);minut=setTimeout(async()=>{
+  try{const r=await fetch('/config',{method:'PUT',headers:H,body:JSON.stringify(cfg)});
+  msg=r.ok?'Enregistré':'Non enregistré : '+await r.text()}catch{msg='Outil arrêté'}
+  etat();setTimeout(()=>{if(msg=='Enregistré'){msg='';etat()}},1500)},250)}
+const essai=r=>fetch('/essai',{method:'POST',headers:H,body:JSON.stringify(r)});
+function etat(){const e=msg&&msg!='Enregistré'||F.erreur||(F.sticks||[]).filter(Boolean).join(', ');
+  $('st').textContent=msg||F.erreur||((F.sticks||[]).some(Boolean)?'Sticks : '+e:F.relie?'Relié au jeu'+((F.etats||[]).includes('aux_commandes')?' · '+F.vaisseau:''):'En attente du jeu');
+  $('st').className='s'+(e?' err':'');$('st').title=$('st').textContent}
+function nav(){$('nav').replaceChildren(...[...C.pages,'Boutons et réglages'].map(p=>el('button',{textContent:p,className:p==page?'on':'',onclick(){page=p;dec=0;sel=cfg.regles.find(r=>r.page==p)||null;tout()}})))}
+const duPage=()=>cfg.regles.filter(r=>r.page==page).sort((a,b)=>b.priorite-a.priorite);
+const parP=()=>Math.max(4,Math.floor(($('m').clientHeight-105)/31));
+function liste(){
+  const l=duPage(),n=parP();dec=Math.max(0,Math.min(dec,Math.floor((l.length-1)/n)*n));
+  $('tl').textContent='Effets, du plus prioritaire au moins prioritaire';
+  $('rs').replaceChildren(...l.slice(dec,dec+n).map(r=>{
+    const d=el('div',{className:'r'+(r==sel?' sel':'')+(r.actif?'':' off'),tabIndex:0,onclick(){sel=r;liste();edit()},onkeydown(e){if(e.key=='Enter'&&e.target==d)d.click()}},
+      el('input',{type:'checkbox',checked:r.actif,ariaLabel:'Activer '+r.nom,onclick(e){e.stopPropagation();r.actif=e.target.checked;enreg();liste()}}),
+      el('span',{textContent:r.nom}),
+      el('i',{},...r.couleurs.map(c=>el('b',{style:'background:'+c}))),
+      el('button',{textContent:'Essayer',onclick(e){e.stopPropagation();essai(r)}}));
+    d.r=r;return d}));
+  $('av').hidden=$('ap').hidden=l.length<=n;surligne()}
+function surligne(){const e=F.etats||[];for(const d of $('rs').children)d.classList.toggle('joue',d.r.actif&&d.r.quand!='toujours'&&e.includes(d.r.quand))}
+const choix=(v,o,f)=>{const s=el('select',{onchange(){f(s.value)}},...o);s.value=v;return s};
+const opt=(v,t)=>el('option',{value:v,textContent:t});
+function curseur(v,min,max,pas,txt,f){const o=el('output',{textContent:txt(v)});
+  return el('div',{className:'l'},el('input',{type:'range',min,max,step:pas,value:v,oninput(e){const x=+e.target.value;o.textContent=txt(x);f(x);enreg()}}),o)}
+function edit(){
+  const r=sel,E=$('ed');if(!r){E.replaceChildren(el('p',{textContent:'Choisis un effet dans la liste, ou ajoute-en un.'}));return}
+  const L=(t,x)=>[el('em',{textContent:t}),x],maj=(k,re)=>v=>{r[k]=v;enreg();liste();if(re)edit()};
+  const ponct=gen(r.quand)=='p',auto=r.quand=='tir'?'auto (arme)':r.anim=='coeur'?'auto (cœur)':'1 par s';
+  const bas=t=>['jauge','degrade','rebours'].includes(t);
+  const sg=g=>C.signaux.filter(s=>s[1]==g).map(s=>opt(s[0],s[2]));
+  E.replaceChildren(
+   ...L('Nom',el('input',{type:'text',value:r.nom,maxLength:40,oninput(e){r.nom=e.target.value;enreg();liste()}})),
+   ...L('Quand',choix(r.quand,[el('optgroup',{label:'Évènements'},...sg('p')),el('optgroup',{label:'États'},...sg('e'))],v=>{r.quand=v;if(gen(v)=='p'&&!r.duree)r.duree=600;enreg();liste();edit()})),
+   ...L('Animation',choix(r.anim,C.anims.map(a=>opt(...a)),v=>{r.anim=v;if(bas(v)&&!r.valeur)r.valeur=v=='rebours'?'rebours':'coque';if(!bas(v))r.valeur='';enreg();liste();edit()})),
+   ...(bas(r.anim)?L('Valeur suivie',choix(r.valeur,sg('v'),maj('valeur'))):[]),
+   ...L('Joystick',el('div',{className:'l'},...[['deux','Les deux'],['gauche','Gauche'],['droite','Droite']].map(([v,t])=>el('button',{textContent:t,className:'z'+(r.cote==v?' on':''),onclick(){maj('cote',1)(v)}})))),
+   ...L('Zones',el('div',{className:'l'},...C.zones.map(([z,t])=>el('button',{textContent:t,className:'z'+(r.zones.includes(z)?' on':''),onclick(){const x=r.zones.includes(z)?r.zones.filter(a=>a!=z):[...r.zones,z];if(x.length)maj('zones',1)(x)}})))),
+   ...L('Couleurs',el('div',{className:'l',style:'gap:12px'},...r.couleurs.map((c,i)=>el('div',{className:'c'},el('input',{type:'color',value:c,ariaLabel:'Couleur '+(i+1),oninput(e){r.couleurs[i]=e.target.value;enreg();liste()}}),...(r.couleurs.length>1?[el('button',{textContent:'×',ariaLabel:'Retirer la couleur '+(i+1),onclick(){r.couleurs.splice(i,1);enreg();liste();edit()}})]:[]))),
+     ...(r.couleurs.length<6?[el('button',{textContent:'+',ariaLabel:'Ajouter une couleur',onclick(){r.couleurs.push('#ffffff');enreg();liste();edit()}})]:[]))),
+   ...L('',el('p',{style:'margin:0',textContent:bas(r.anim)&&r.anim!='rebours'?'Première couleur : valeur vide. Dernière : valeur pleine.':r.couleurs.length>1?'La première est la plus vive.':'Une seule couleur : entre deux, on voit les effets du dessous.'})),
+   ...L('Vitesse',curseur(r.vitesse,0,15,.1,v=>v?(+v).toFixed(1)+' par s':auto,v=>r.vitesse=v)),
+   ...L('Durée',curseur(r.duree,ponct?100:0,5000,50,v=>v?(v/1000).toFixed(2)+' s':'tant que ça dure',v=>r.duree=v)),
+   ...L('Priorité',curseur(r.priorite,0,100,1,v=>v,v=>{r.priorite=v;liste()})),
+   ...L('Page',choix(r.page,C.pages.map(p=>opt(p,p)),v=>{r.page=v;page=v;enreg();tout()})),
+   ...L('',el('div',{className:'l'},el('button',{textContent:'Essayer sur les sticks',className:'on',onclick(){essai(r)}}),
+     el('button',{textContent:'Dupliquer',onclick(){const n=structuredClone(r);n.nom=(r.nom+' (copie)').slice(0,40);cfg.regles.push(n);sel=n;enreg();liste();edit()}}),
+     ...(ori.regles.some(o=>o.nom==r.nom)?[el('button',{textContent:'Rétablir',onclick(){Object.assign(r,structuredClone(ori.regles.find(o=>o.nom==r.nom)));enreg();tout()}})]:[]),
+     el('button',{textContent:'Supprimer',onclick(){if(confirm('Supprimer « '+r.nom+' » ?')){cfg.regles=cfg.regles.filter(x=>x!=r);sel=duPage()[0]||null;enreg();liste();edit()}}}))))}
+function general(){
+  const G=$('gen');
+  G.replaceChildren(el('div',{},el('h2',{textContent:'Boutons suivis'}),el('p',{textContent:'Clique sur Apprendre, puis appuie sur le bouton du joystick. L’outil observe les boutons, il n’appuie jamais à ta place.'}),
+    ...C.touches.map(t=>{const l=cfg.touches[t]||=[];return el('div',{className:'t'},el('span',{textContent:NT[t]}),
+      el('div',{className:'l'},...l.map((b,i)=>el('button',{className:'z',title:'Retirer',textContent:(b[0]=='gauche'?'Gauche ':'Droite ')+b[1]+' ×',onclick(){l.splice(i,1);enreg();general()}}))),
+      el('button',{textContent:appr==t?'Appuie…':'Apprendre',className:appr==t?'on':'',onclick(){appr=appr==t?null:t;general()}}))})),
+   el('div',{},el('h2',{textContent:'Réglages'}),
+    el('div',{className:'t'},el('span',{textContent:'Luminosité'}),curseur(cfg.luminosite,0,1,.05,v=>Math.round(v*100)+' %',v=>cfg.luminosite=v)),
+    el('div',{className:'t'},el('span',{textContent:'Rebours'}),curseur(cfg.autodestruction_s,5,120,1,v=>v+' s',v=>cfg.autodestruction_s=v)),
+    el('div',{className:'t'},el('span',{textContent:'Appui pour armer'}),curseur(cfg.autodestruction_appui_ms,0,4000,100,v=>(v/1000).toFixed(1)+' s',v=>cfg.autodestruction_appui_ms=v)),
+    el('p',{textContent:'Le jeu n’indique pas l’autodestruction : l’outil la déduit de ton bouton. Un second appui annule. Règle le rebours sur la durée affichée en jeu.'}),
+    el('label',{className:'l'},el('input',{type:'checkbox',checked:cfg.tir_arme_prete,onchange(e){cfg.tir_arme_prete=e.target.checked;enreg()}}),'Tir animé seulement si une arme est prête'),
+    el('div',{className:'bas'},el('button',{textContent:'Remettre tous les effets d’origine',onclick(){if(confirm('Remplacer tous tes effets par ceux d’origine ?')){cfg.regles=structuredClone(ori.regles);sel=null;enreg();tout()}}}))))}
+function tout(){const g=page=='Boutons et réglages';$('m').className=g?'gen':'';if(!g)appr=null;nav();g?general():(liste(),edit())}
+function flux(){const s=new EventSource('/flux');
+  s.onmessage=e=>{F=JSON.parse(e.data);if(!F.g)return;
+    for(const k of 'gd')F[k].forEach((c,l)=>{const x=$(k+l);if(x.dataset.c!=c){x.dataset.c=c;x.setAttribute('fill','#'+c)}});
+    const a=F.etats.filter(x=>x!='toujours').map(lib).join(' · ')+(F.bouton?'\nDernier bouton : '+F.bouton[1]+' '+F.bouton[2]:'');
+    if($('actifs').innerText!=a)$('actifs').innerText=a;
+    if(F.bouton&&F.bouton[0]!=vuB){vuB=F.bouton[0];if(appr){const l=cfg.touches[appr],b=[F.bouton[1],F.bouton[2]];if(!l.some(x=>x+''==b+''))l.push(b);appr=null;enreg();general()}}
+    surligne();etat()};
+  s.onerror=()=>{F={erreur:'Outil arrêté, relance-le'};etat()}}
+(async()=>{[C,cfg,ori]=await Promise.all(['/catalogue','/config','/defaut'].map(u=>fetch(u).then(r=>r.json())));
+  $('sticks').append(stick('g','Gauche'),stick('d','Droite'));
+  $('plus').onclick=()=>{const n={nom:'Nouvel effet',page,actif:true,quand:'perso1',valeur:'',anim:'flash',cote:'deux',zones:['anneau'],couleurs:['#ffffff'],vitesse:0,duree:600,priorite:85};cfg.regles.push(n);sel=n;enreg();liste();edit()};
+  $('av').onclick=()=>{dec-=parP();liste()};$('ap').onclick=()=>{dec+=parP();liste()};
+  $('quit').onclick=()=>fetch('/quitter',{method:'POST',headers:H});
+  const h=decodeURIComponent(location.hash.slice(1));if(h=='Boutons et réglages'||C.pages.includes(h))page=h;
+  sel=duPage()[0]||null;tout();flux();addEventListener('resize',()=>{if(!$('m').className)liste()})})();
+</script></body></html>

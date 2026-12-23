@@ -38,6 +38,8 @@ async fn lancer(phrase: &str, nom: &str) -> (String, String) {
         .env("SOLR_ADRESSE", jeu.addr().to_string())
         .env("SOLR_PHRASE_FICHIER", &f)
         .env("SOLR_SANS_LED", "1")
+        .env("SOLR_PORT", if nom == "ok" { "18472" } else { "18473" })
+        .env("SOLR_CONFIG", f.with_extension("json"))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -52,8 +54,9 @@ async fn lancer(phrase: &str, nom: &str) -> (String, String) {
 #[tokio::test(flavor = "multi_thread")]
 async fn suit_les_degats() {
     let (o, e) = lancer("bonne-phrase", "ok").await;
-    for l in ["Relié au jeu", "À bord : Gladius (coque 100 %)", "Bouclier en baisse : avant 50",
-              "Coque touchée : 80.0 %", "ALERTE MISSILE"] {
+    // L'alerte missile est un état : elle est vérifiée dans les tests du moteur.
+    for l in ["Relié au jeu", "À bord : Gladius (coque 100 %)", "Bouclier touché : 50 %",
+              "Coque touchée : 80 %"] {
         assert!(o.contains(l), "manque « {l} » dans :\n{o}\n{e}");
     }
 }

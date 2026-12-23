@@ -1,0 +1,395 @@
+//! Applique les règles : quel effet est actif, et la couleur finale de chaque LED.
+use crate::{
+    anim::{self, Ctx},
+    config::{leds, Config, Cotes, Regle},
+    entrees::{led_du_bouton, Bouton},
+    signaux::{genre, Signaux},
+    usb::{Cote, Image, Rgb},
+};
+use std::{
+    collections::{HashMap, HashSet},
+    time::{Duration, Instant},
+};
+
+const ESSAI: Duration = Duration::from_secs(4);
+const COTES: [Cote; 2] = [Cote::Gauche, Cote::Droite];
+
+pub struct Moteur {
+    pub cfg: Config,
+    pub s: Signaux,
+    pub relie: bool,
+    /// Début de chaque état actif, ou dernier instant de chaque évènement.
+    debut: HashMap<&'static str, Instant>,
+    boutons: HashMap<Bouton, Instant>,
+    autodestruction: Option<Instant>,
+    appui_compte: bool,
+    derniere_arme_prete: Option<Instant>,
+    aux_commandes_vu: Option<Instant>,
+    essai: Option<(Regle, Instant)>,
+}
+
+impl Moteur {
+    pub fn new(cfg: Config) -> Self {
+        Self {
+            cfg,
+            s: Signaux::default(),
+            relie: false,
+            debut: HashMap::new(),
+            boutons: HashMap::new(),
+            autodestruction: None,
+            appui_compte: false,
+            derniere_arme_prete: None,
+            aux_commandes_vu: None,
+            essai: None,
+        }
+    }
+
+    /// Nouvelle trame (ou rien si le jeu n'est plus relié). Renvoie les évènements.
+    pub fn trame(&mut self, s: Option<Signaux>, t: Instant) -> Vec<&'static str> {
+        self.relie = s.is_some();
+        self.s = s.unwrap_or_default();
+        if self.s.arme_prete {
+            self.derniere_arme_prete = Some(t);
+        }
+        if self.s.etats.contains("aux_commandes") {
+            self.aux_commandes_vu = Some(t);
+        }
+        let e = std::mem::take(&mut self.s.evts);
+        for x in &e {
+            self.debut.insert(x, t);
+        }
+        if e.contains(&"monte") || !self.relie {
+            self.autodestruction = None;
+        }
+        e
+    }
+
+    pub fn bouton(&mut self, b: Bouton, appuye: bool, t: Instant) {
+        if appuye {
+            self.boutons.insert(b, t);
+        } else {
+            self.boutons.remove(&b);
+        }
+    }
+
+    /// Un vaisseau vient d'exploser : est-ce le mien ? Le journal cite aussi ceux des autres.
+    pub fn destruction(&mut self, classe: &str, auto: bool, t: Instant) -> bool {
+        let recent = self
+            .aux_commandes_vu
+            .is_some_and(|v| t.duration_since(v) < Duration::from_secs(5));
+        let mien = !classe.is_empty()
+            && self.s.classe == classe
+            && (recent || (auto && self.autodestruction.is_some()));
+        if mien {
+            self.debut.insert("detruit", t);
+            self.autodestruction = None;
+        }
+        mien
+    }
+
+    pub fn essayer(&mut self, r: Regle, t: Instant) {
+        self.essai = Some((r, t));
+    }
+
+    fn tenu(&self, touche: &str) -> Option<Instant> {
+        let l = self.cfg.touches.get(touche)?;
+        l.iter().filter_map(|b| self.boutons.get(b)).min().copied()
+    }
+
+    /// États de la télémétrie, plus ceux déduits des boutons.
+    pub fn etats(&mut self, t: Instant) -> HashSet<&'static str> {
+        let mut e = self.s.etats.clone();
+        e.insert("toujours");
+        if !self.relie {
+            e.insert("jeu_absent");
+        }
+        if !self.boutons.is_empty() {
+            e.insert("bouton");
+        }
+        for p in ["perso1", "perso2", "perso3", "perso4"] {
+            if self.tenu(p).is_some() {
+                e.insert(p);
+            }
+        }
+        if self.tenu("tir").is_some() {
+            if e.contains("op_minage") {
+                e.insert("tir_minage");
+            } else if e.contains("op_recup") {
+                e.insert("tir_recup");
+            } else {
+                // Tolérance : l'arme n'est pas « prête » entre deux coups.
+                let prete = self
+                    .derniere_arme_prete
+                    .is_some_and(|d| t.duration_since(d) < Duration::from_millis(600));
+                let siege = e.contains("aux_commandes") || e.contains("op_tourelle");
+                if siege && !e.contains("menu") && (prete || !self.cfg.tir_arme_prete) {
+                    e.insert("tir");
+                }
+            }
+        }
+        // Un appui long arme, le suivant annule.
+        match self.tenu("autodestruction") {
+            Some(d) if !self.appui_compte
+                && t.duration_since(d).as_millis() >= self.cfg.autodestruction_appui_ms as u128 =>
+            {
+                self.appui_compte = true;
+                self.autodestruction = match self.autodestruction {
+                    None if e.contains("aux_commandes") => Some(t),
+                    _ => None,
+                };
+            }
+            None => self.appui_compte = false,
+            _ => {}
+        }
+        if let Some(d) = self.autodestruction {
+            let s = t.duration_since(d).as_secs_f32();
+            // Au-delà, elle a été annulée autrement (clavier, autre joueur).
+            if s > self.cfg.autodestruction_s + 5.0 {
+                self.autodestruction = None;
+            } else {
+                e.insert("autodestruction");
+                self.s.valeurs.insert("rebours", (s / self.cfg.autodestruction_s).min(1.0));
+            }
+        }
+        self.debut.retain(|id, _| genre(id) == Some('p') || e.contains(id));
+        for id in &e {
+            self.debut.entry(id).or_insert(t);
+        }
+        e
+    }
+
+    pub fn images(&mut self, t: Instant) -> ([Image; 2], HashSet<&'static str>) {
+        let etats = self.etats(t);
+        let mut toile = [[[0f32; 3]; 20]; 2];
+        let mut ordre: Vec<&Regle> = self.cfg.regles.iter().filter(|r| r.actif).collect();
+        ordre.sort_by_key(|r| r.priorite);
+        for r in ordre {
+            let Some(d) = self.debut.get(r.quand.as_str()) else { continue };
+            let dt = t.duration_since(*d);
+            if r.duree > 0 && dt.as_millis() >= r.duree as u128 {
+                continue;
+            }
+            // Valeur absente (vaisseau sans bouclier…) : on laisse voir dessous.
+            let v = match self.s.valeurs.get(r.valeur.as_str()) {
+                Some(v) => *v,
+                None if r.valeur.is_empty() => 1.0,
+                None => continue,
+            };
+            self.peindre(&mut toile, r, dt, v);
+        }
+        if let Some((r, d)) = &self.essai {
+            let dt = t.duration_since(*d);
+            let fin = if r.duree > 0 { Duration::from_millis(r.duree as u64) } else { ESSAI };
+            if dt < fin {
+                // Pendant un essai, la valeur balaie de plein à vide (ou l'inverse).
+                let k = dt.as_secs_f32() / fin.as_secs_f32();
+                let v = if r.anim == "rebours" || r.valeur.starts_with("qt") { k } else { 1.0 - k };
+                let r = r.clone();
+                self.peindre(&mut toile, &r, dt, v);
+            } else {
+                self.essai = None;
+            }
+        }
+        let l = self.cfg.luminosite;
+        let img = toile.map(|c| {
+            // Arrondi : évite d'inonder le stick de variations invisibles.
+            (0u8..20).zip(c.map(|c| c.map(|v| ((v * l / 8.0).round() * 8.0).clamp(0.0, 255.0) as u8))).collect()
+        });
+        (img, etats)
+    }
+
+    fn peindre(&self, toile: &mut [[[f32; 3]; 20]; 2], r: &Regle, dt: Duration, valeur: f32) {
+        let hz = match r.vitesse {
+            v if v > 0.0 => v,
+            _ if r.anim == "coeur" && self.s.coeur > 20.0 => (self.s.coeur / 60.0).min(4.0),
+            _ if r.quand == "tir" && self.s.cadence > 0.0 => self.s.cadence,
+            _ if r.quand == "tir" => 8.0,
+            _ => 1.0,
+        };
+        let couleurs: Vec<Rgb> = r.couleurs.iter().map(|c| c.0).collect();
+        let ctx = Ctx {
+            couleurs: &couleurs,
+            dt: dt.as_secs_f32(),
+            p: if r.duree > 0 { dt.as_secs_f32() * 1000.0 / r.duree as f32 } else { (dt.as_secs_f32() / 1.0).min(1.0) },
+            hz,
+            valeur,
+        };
+        for (k, cote) in COTES.into_iter().enumerate() {
+            if !matches!((r.cote, cote), (Cotes::Deux, _) | (Cotes::Gauche, Cote::Gauche) | (Cotes::Droite, Cote::Droite)) {
+                continue;
+            }
+            let appuyes: Vec<u8> = self
+                .boutons
+                .keys()
+                .filter(|b| b.0 == cote)
+                .filter_map(|b| led_du_bouton(b.1))
+                .collect();
+            let l = leds(&r.zones, &appuyes);
+            for (i, led) in l.iter().enumerate() {
+                let (c, a) = anim::led(&r.anim, *led, i, l.len(), &ctx);
+                let x = &mut toile[k][*led as usize];
+                *x = std::array::from_fn(|j| x[j] + (c[j] - x[j]) * a);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{anim::ANIMS, signaux::lire};
+    use sc_telemetry_proto::v1::*;
+
+    const D: Cote = Cote::Droite;
+
+    fn trame(f: impl FnOnce(&mut VehicleState, &mut WeaponsFrame, &mut ActorState)) -> TelemetryStreamResponse {
+        let mut v = VehicleState {
+            name: "Gladius".into(),
+            class_name: "AEGS_Gladius".into(),
+            health: Some(1.0),
+            shields: Some(VehicleShields { level: 1.0, faces: vec![1.0; 4] }),
+            master_mode: Some(VehicleMasterModeState { mode: 2, spooled: true }),
+            ..Default::default()
+        };
+        let mut w = WeaponsFrame {
+            weapons: vec![WeaponState { name: "CF-227 Badger Laser Repeater".into(), ready_to_fire: true, contained_in_preset: true, ..Default::default() }],
+            countermeasures: vec![Countermeasures { r#type: 1, amount: 25 }],
+            ..Default::default()
+        };
+        let mut a = ActorState { uec_balance: 1000, ..Default::default() };
+        f(&mut v, &mut w, &mut a);
+        TelemetryStreamResponse {
+            vehicle: Some(VehicleFrame { state: Some(v) }),
+            weapons: Some(w),
+            actor: Some(ActorFrame { state: Some(a), ..Default::default() }),
+            ..Default::default()
+        }
+    }
+
+    fn passer(m: &mut Moteur, f: TelemetryStreamResponse, t: Instant) -> Vec<&'static str> {
+        let s = lire(&f, &m.s);
+        m.trame(Some(s), t)
+    }
+
+    fn moteur() -> (Moteur, Instant) {
+        let mut c = Config::defaut();
+        c.touches.insert("tir".into(), vec![(D, 1)]);
+        c.touches.insert("autodestruction".into(), vec![(D, 9)]);
+        (Moteur::new(c), Instant::now())
+    }
+
+    #[test]
+    fn evenements() {
+        let (mut m, t) = moteur();
+        assert_eq!(passer(&mut m, trame(|_, _, _| {}), t), ["monte"]);
+        let casse = |v: &mut VehicleState, b: f32| {
+            v.shields.as_mut().unwrap().faces[0] = b;
+            v.health = Some(0.9);
+        };
+        let e = passer(&mut m, trame(|v, w, a| {
+            casse(v, 0.5);
+            v.master_mode.as_mut().unwrap().mode = 1;
+            w.countermeasures[0].amount = 24;
+            a.uec_balance = 1500;
+            a.crime_stat = 1;
+        }), t);
+        for x in ["degat_coque", "degat_bouclier", "vers_nav", "leurre", "argent_gagne", "crime_monte"] {
+            assert!(e.contains(&x), "{x} absent de {e:?}");
+        }
+        // Couper les boucliers n'est pas un impact.
+        let e = passer(&mut m, trame(|v, _, a| {
+            casse(v, 0.0);
+            a.crime_stat = 1;
+            a.uec_balance = 1500;
+            v.power = Some(VehiclePowerState { powerplants: true, ..Default::default() });
+        }), t);
+        assert!(!e.contains(&"degat_bouclier"), "{e:?}");
+        // Changer de vaisseau n'est pas un dégât.
+        let e = passer(&mut m, trame(|v, _, _| { v.class_name = "X".into(); v.health = Some(0.2) }), t);
+        assert!(e.contains(&"monte") && !e.contains(&"degat_coque"), "{e:?}");
+    }
+
+    #[test]
+    fn tir_seulement_si_possible() {
+        let (mut m, t) = moteur();
+        passer(&mut m, trame(|_, _, _| {}), t);
+        m.bouton((D, 1), true, t);
+        assert!(m.etats(t).contains("tir"));
+        assert_eq!(m.s.cadence, 8.0);
+        let tard = t + Duration::from_secs(1);
+        passer(&mut m, trame(|_, w, _| w.weapons[0].ready_to_fire = false), tard);
+        assert!(!m.etats(tard).contains("tir"), "arme en surchauffe");
+        passer(&mut m, trame(|_, _, a| a.operator_mode = Some(7)), tard);
+        let e = m.etats(tard);
+        assert!(e.contains("tir_minage") && !e.contains("tir"));
+        m.bouton((D, 1), false, tard);
+        assert!(!m.etats(tard).contains("tir_minage"));
+    }
+
+    #[test]
+    fn le_pouce_pulse_au_rythme_du_tir() {
+        let (mut m, t) = moteur();
+        passer(&mut m, trame(|_, _, _| {}), t);
+        let t = t + Duration::from_secs(5); // après l'animation d'embarquement
+        passer(&mut m, trame(|_, _, _| {}), t);
+        m.bouton((D, 1), true, t);
+        let mut lum = |ms| {
+            let x = t + Duration::from_millis(ms);
+            m.derniere_arme_prete = Some(x);
+            m.images(x).0[1][&0][1]
+        };
+        let v: Vec<u8> = (0..100).map(|i| lum(i * 10)).collect();
+        let montees = v.windows(2).filter(|w| w[1] > w[0] && w[1] - w[0] > 60).count();
+        assert!((6..=8).contains(&montees), "{montees} impulsions/s : {v:?}");
+    }
+
+    #[test]
+    fn autodestruction_armee_annulee_explosee() {
+        let (mut m, t) = moteur();
+        let s = |x| t + Duration::from_millis(x);
+        passer(&mut m, trame(|_, _, _| {}), t);
+        m.bouton((D, 9), true, t);
+        assert!(!m.etats(s(500)).contains("autodestruction"), "appui trop court");
+        assert!(m.etats(s(900)).contains("autodestruction"));
+        m.bouton((D, 9), false, s(1000));
+        assert!(m.etats(s(1100)).contains("autodestruction"));
+        m.bouton((D, 9), true, s(2000));
+        assert!(!m.etats(s(3000)).contains("autodestruction"), "second appui = annulée");
+        assert!(!m.destruction("Autre", true, s(3000)));
+        assert!(m.destruction("AEGS_Gladius", true, s(3000)));
+        m.trame(Some(m.s.clone()), s(20_000));
+        m.aux_commandes_vu = None;
+        assert!(!m.destruction("AEGS_Gladius", false, s(20_000)), "celui d'un autre joueur");
+    }
+
+    #[test]
+    fn toutes_les_regles_sont_visibles() {
+        let (mut m, t) = moteur();
+        m.cfg.regles.iter_mut().for_each(|r| r.actif = false);
+        for r in Config::defaut().regles {
+            let nom = r.nom.clone();
+            let touche = r.zones == ["touche"];
+            if touche {
+                m.bouton((D, 5), true, t);
+            }
+            m.essayer(r, t);
+            let vu = (0..40).any(|i| m.images(t + Duration::from_millis(i * 25)).0.iter().any(|x| x.values().any(|c| *c != [0; 3])));
+            assert!(vu, "« {nom} » n'allume rien");
+            m.boutons.clear();
+        }
+    }
+
+    #[test]
+    fn animations_bornees() {
+        for (a, _) in ANIMS {
+            for led in 0..20 {
+                for i in 0..200 {
+                    let k = i as f32 / 100.0;
+                    let c = Ctx { couleurs: &[[255, 0, 10], [0, 255, 90]], dt: k * 5.0, p: k.min(1.0), hz: 3.0, valeur: k };
+                    let (c, al) = anim::led(a, led, 1, 8, &c);
+                    assert!((0.0..=1.0).contains(&al) && c.iter().all(|v| (0.0..=255.0).contains(v)), "{a}");
+                }
+            }
+        }
+    }
+}
