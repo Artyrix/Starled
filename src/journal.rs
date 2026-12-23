@@ -3,6 +3,7 @@ use std::{
     fs,
     io::{Read, Seek, SeekFrom},
     path::PathBuf,
+    sync::{Arc, Mutex},
     thread,
     time::Duration,
 };
@@ -15,12 +16,19 @@ pub fn destruction(l: &str) -> Option<(String, bool)> {
     Some((classe.to_owned(), r.contains("reason [SelfDestruct]")))
 }
 
-pub fn boucle(jeu: PathBuf, tx: UnboundedSender<(String, bool)>) {
-    let p = jeu.join("Game.log");
+/// `jeu` peut changer en route, depuis les réglages.
+pub fn boucle(jeu: Arc<Mutex<PathBuf>>, tx: UnboundedSender<(String, bool)>) {
+    let mut p = jeu.lock().unwrap().join("Game.log");
     let mut pos = fs::metadata(&p).map_or(0, |m| m.len()); // ignore le passé
     let mut reste = Vec::new();
     loop {
         thread::sleep(Duration::from_millis(200));
+        let q = jeu.lock().unwrap().join("Game.log");
+        if q != p {
+            p = q;
+            pos = fs::metadata(&p).map_or(0, |m| m.len());
+            reste.clear();
+        }
         let Ok(mut f) = fs::File::open(&p) else { continue };
         let n = f.metadata().map_or(0, |m| m.len());
         if n < pos {

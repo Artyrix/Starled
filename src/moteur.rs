@@ -1,7 +1,7 @@
 //! Applique les règles : quel effet est actif, et la couleur finale de chaque LED.
 use crate::{
     anim::{self, Ctx},
-    blueprint::{Couche, Marche, Monde, Pose},
+    blueprint::{essai_valeur, Couche, Marche, Monde, Pose},
     config::{leds, Animation, Config, Cotes, Etape, Regle},
     palette::{self, Couleur, Palette},
     entrees::{led_du_bouton, Bouton},
@@ -27,7 +27,9 @@ pub struct Moteur {
     appui_compte: bool,
     derniere_arme_prete: Option<Instant>,
     aux_commandes_vu: Option<Instant>,
-    essai: Option<(Regle, Instant)>,
+    essai: Option<Essai>,
+    /// Début de l'essai en continu d'un blueprint.
+    test: Option<Instant>,
     /// Étape en cours de dessin dans l'éditeur, à renouveler.
     apercu: Option<(Etape, Instant)>,
     /// Par effet : déclenchement, dernier calcul, tours accomplis.
@@ -43,11 +45,22 @@ pub struct Moteur {
     pub tir_force: bool,
 }
 
+struct Essai {
+    regle: Regle,
+    debut: Instant,
+    /// En boucle et seul sur les sticks ; la page le renouvelle.
+    continu: bool,
+    vu: Instant,
+}
+
 #[derive(Clone, Debug, Default, serde::Deserialize)]
+#[serde(default)]
 pub struct Suivi {
     pub id: String,
     /// Ne montrer que lui sur les sticks.
     pub seul: bool,
+    /// Faire vivre les blocs sans le jeu.
+    pub test: bool,
     /// Valeurs imposées aux blocs « Jeu », le temps d'un essai.
     pub forces: HashMap<u32, f32>,
 }
@@ -65,6 +78,7 @@ impl Moteur {
             derniere_arme_prete: None,
             aux_commandes_vu: None,
             essai: None,
+            test: None,
             apercu: None,
             phases: HashMap::new(),
             marches: HashMap::new(),
@@ -144,7 +158,26 @@ impl Moteur {
     }
 
     pub fn essayer(&mut self, r: Regle, t: Instant) {
-        self.essai = Some((r, t));
+        self.essai = Some(Essai { regle: r, debut: t, continu: false, vu: t });
+    }
+
+    /// Essai en boucle. Rappelé à chaque modification : l'effet change sans repartir de zéro.
+    pub fn essayer_en_continu(&mut self, r: Regle, t: Instant) {
+        match &mut self.essai {
+            Some(e) if e.continu => {
+                if e.regle.anim != r.anim || e.regle.quand != r.quand {
+                    e.debut = t;
+                }
+                e.regle = r;
+                e.vu = t;
+            }
+            _ => self.essai = Some(Essai { regle: r, debut: t, continu: true, vu: t }),
+        }
+    }
+
+    /// Un essai cache le jeu en ce moment.
+    pub fn en_test(&self) -> bool {
+        self.test.is_some() || self.essai.as_ref().is_some_and(|e| e.continu)
     }
 
     /// Constructeur dont on utilise les couleurs : celui du vaisseau (ou du dernier piloté).
@@ -185,6 +218,7 @@ impl Moteur {
     }
 
     pub fn suivre(&mut self, s: Option<Suivi>, t: Instant) {
+        self.test = s.as_ref().filter(|s| s.test).map(|_| self.test.unwrap_or(t));
         self.suivi = s.map(|s| (s, t));
     }
 
@@ -203,6 +237,9 @@ impl Moteur {
     /// Fait avancer les blueprints ; rend leur priorité et ce qu'ils peignent.
     fn blueprints(&mut self, t: Instant, etats: &HashSet<&'static str>, palette: &Palette) -> Vec<(i32, usize, Vec<Couche>)> {
         self.suivi.take_if(|(_, d)| t.duration_since(*d) > Duration::from_secs(4));
+        if self.suivi.is_none() {
+            self.test = None;
+        }
         let mut marches = std::mem::take(&mut self.marches);
         marches.retain(|id, _| self.cfg.blueprints.iter().any(|b| b.id == *id));
         let monde = Monde {
@@ -214,6 +251,7 @@ impl Moteur {
             cadence: self.s.cadence,
             marque: self.marque(),
             classe: &self.s.classe,
+            test: None,
         };
         let mut l = Vec::new();
         let mut vu = serde_json::Value::Null;
@@ -224,6 +262,7 @@ impl Moteur {
                 continue;
             }
             let m = marches.entry(b.id.clone()).or_default();
+            let monde = Monde { test: suivi.and(self.test).map(|d| t.duration_since(d).as_secs_f32()), ..monde };
             m.forces = suivi.map(|s| s.forces.clone()).unwrap_or_default();
             let c = m.avancer(b, &monde);
             if suivi.is_some() {
@@ -397,18 +436,34 @@ impl Moteur {
             let vu = |l: &[Option<Couleur>; 20]| l.map(|c| c.map_or([0.0; 3], |c| c.rgb(&palette).map(f32::from)));
             toile = if self.essai.is_some() { [[[0.0; 3]; 20]; 2] } else { [vu(&e.g), vu(&e.d)] };
         }
-        if let Some((r, d)) = self.essai.clone() {
+        self.essai.take_if(|e| e.continu && t.duration_since(e.vu) > Duration::from_secs(4));
+        if let Some(e) = self.essai.as_mut() {
+            let (continu, duree) = (e.continu, Duration::from_millis(e.regle.duree as u64));
+            // Un effet bref recommence après une courte pause.
+            if continu && e.regle.duree > 0 && t.duration_since(e.debut) >= duree + Duration::from_millis(600) {
+                e.debut = t;
+            }
+            let (r, d) = (e.regle.clone(), e.debut);
             let r = self.resoudre(r);
             let dt = t.duration_since(d);
-            let fin = if r.duree > 0 { Duration::from_millis(r.duree as u64) } else { ESSAI };
-            if dt < fin {
+            let fin = if r.duree > 0 { duree } else { ESSAI };
+            if continu {
+                toile = [[[0.0; 3]; 20]; 2];
+            }
+            if dt < fin || (continu && r.duree == 0) {
                 // Pendant un essai, la valeur balaie de plein à vide (ou l'inverse).
                 let k = dt.as_secs_f32() / fin.as_secs_f32();
-                let v = if r.anim == "rebours" || r.valeur.starts_with("qt") { k } else { 1.0 - k };
+                let monte = r.anim == "rebours" || r.valeur.starts_with("qt");
+                let v = match (continu && r.duree == 0, monte) {
+                    (true, true) => (dt.as_secs_f32() / 8.0).fract(),
+                    (true, false) => essai_valeur(dt.as_secs_f32()),
+                    (false, true) => k,
+                    (false, false) => 1.0 - k,
+                };
                 let hz = self.hz(&r, v);
                 let phase = self.phase((usize::MAX, 0), d, t, hz);
                 self.peindre(&mut toile, &palette, &r, dt, phase, v);
-            } else {
+            } else if !continu {
                 self.essai = None;
             }
         }
@@ -787,6 +842,36 @@ mod tests {
         m.apercu(Some(e([0, 0, 240])), t);
         assert_eq!(m.images(t + ms(20)).0[0][&5], [0, 0, 240]);
         assert_eq!(m.images(t + ms(5000)).0[0][&5], [0; 3]);
+    }
+
+    #[test]
+    fn essai_en_continu() {
+        let (mut m, t) = moteur();
+        let ms = |x| t + Duration::from_millis(x);
+        let mut r = m.cfg.regles[0].clone();
+        r.quand = "degat_coque".into();
+        r.anim = "fixe".into();
+        r.valeur.clear();
+        r.zones = vec!["pouce".into()];
+        r.couleurs = vec![Couleur::Fixe([255, 0, 0])];
+        r.duree = 300;
+        let mut allume = Vec::new();
+        for k in 0..400 {
+            if k % 50 == 0 {
+                if k == 200 {
+                    r.couleurs = vec![Couleur::Fixe([0, 0, 255])];
+                }
+                m.essayer_en_continu(r.clone(), ms(k * 20));
+            }
+            let i = m.images(ms(k * 20)).0;
+            assert_eq!(i[0][&4], [0; 3], "seul l'effet essayé est visible");
+            allume.push(i[0][&0]);
+        }
+        assert!(allume[..200].contains(&[255, 0, 0]) && allume[100..200].contains(&[0; 3]), "il bat en boucle");
+        assert!(allume[200..].contains(&[0, 0, 255]) && !allume[200..].contains(&[255, 0, 0]), "la modification se voit en route");
+        assert!(m.en_test());
+        m.images(ms(13_000));
+        assert!(!m.en_test(), "la page fermée, le jeu reprend la main");
     }
 
     #[test]

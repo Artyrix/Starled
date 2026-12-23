@@ -1,0 +1,96 @@
+{
+  "name": "starled",
+  "productName": "Starled",
+  "version": "0.7.0",
+  "private": true,
+  "description": "Star Citizen telemetry drives the LEDs of Thrustmaster SOL-R joysticks (unofficial tool)",
+  "author": "Artyrix",
+  "license": "MIT",
+  "homepage": "https://github.com/Artyrix/Starled",
+  "main": "main.js",
+  "desktopName": "starled.desktop",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux --win"
+  },
+  "devDependencies": {
+    "electron": "44.5.1",
+    "electron-builder": "26.16.1"
+  },
+  "build": {
+    "appId": "io.github.artyrix.starled",
+    "productName": "Starled",
+    "artifactName": "Starled-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "../builds/app"
+    },
+    "files": [
+      "*.js",
+      "popup.*",
+      "images/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../LICENSE",
+        "to": "licences/Starled-MIT.txt"
+      },
+      {
+        "from": "../src/page/OFL.txt",
+        "to": "licences/Electrolize-OFL.txt"
+      },
+      {
+        "from": "../target/licences-sdk",
+        "to": "licences/star-citizen-sdk"
+      }
+    ],
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Game",
+      "icon": "images/icone.png",
+      "executableName": "starled",
+      "extraResources": [
+        {
+          "from": "../target/release/starled",
+          "to": "starled-moteur"
+        }
+      ]
+    },
+    "publish": null,
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "images/icone.png",
+      "extraResources": [
+        {
+          "from": "../target/win/x86_64-pc-windows-gnu/release/starled.exe",
+          "to": "starled-moteur.exe"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Starled",
+      "runAfterFinish": true,
+      "include": "installeur.nsh",
+      "artifactName": "Starled-Setup-${version}.${ext}",
+      "installerLanguages": [
+        "fr_FR",
+        "en_US"
+      ],
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

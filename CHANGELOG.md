@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 (2026-12-23)
+
+- **Desktop app** for Linux (AppImage) and Windows (installer): tray icon, status panel, editor window, start with the session.
+- **Live editing**: every change reaches the joysticks at once, and "Tester en continu" keeps effects, animations and
+  blueprints running without the game.
+- **Factory lighting**: hand the LEDs back to the joysticks, and take them again later.
+- **Single joystick (beta, Linux)**: merge every joystick into one virtual device that survives USB port changes.
+- The telemetry passphrase and the game folder can be changed without restarting.
+- Windows support is new and has only been tested under Wine.
+
 ## 0.6.0 (2026-12-23)
 
 - The project is now called **Starled** (formerly solr-telemetrie). Settings are copied over on first launch.

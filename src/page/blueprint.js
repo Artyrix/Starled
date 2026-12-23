@@ -9,9 +9,9 @@ const vueDe=()=>bpVue[bp.id]||={x:40,y:70,z:1};
 const bpLibre=n=>{n=n.slice(0,34);let x=n,i=2;while(cfg.blueprints.some(b=>b.nom==x))x=n+' '+i++;return x};
 
 /* ---------- Lien avec l'outil ---------- */
-const bpSuivre=()=>{if(bp)poster('/suivre',{id:bp.id,seul:bpSeul&&Date.now()-actif<90000,forces:bpForces})};
+const bpSuivre=()=>{if(bp)poster('/suivre',{id:bp.id,seul:enTest||bpSeul&&Date.now()-actif<90000,test:enTest,forces:bpForces})};
 function bpQuitter(){apprBp=null;bpForces={};poster('/suivre',null)}
-const bpLancer=async(n,s)=>{if(minut)await garder();await poster('/suivre',{id:bp.id,seul:bpSeul,forces:bpForces});poster('/lancer',[bp.id,[n.id,s]])};
+const bpLancer=async(n,s)=>{await garder();await poster('/suivre',{id:bp.id,seul:enTest||bpSeul,test:enTest,forces:bpForces});poster('/lancer',[bp.id,[n.id,s]])};
 function bpRetrouver(){bp=cfg.blueprints.find(b=>bp&&b.id==bp.id)||cfg.blueprints[0]||null;bpFil=null;bpSel=new Set(bp?bp.noeuds.filter(n=>bpSel.has(n.id)).map(n=>n.id):[])}
 function bpChange(){enreg();bpDessine()}
 
@@ -25,15 +25,16 @@ const bpVide=()=>({nom:'Mon blueprint',priorite:80,noeuds:[],liens:[]});
 function bpBarre(){const B=$('bpbarre');if(!bp){B.replaceChildren();return}
   B.replaceChildren(el('input',{type:'text',value:bp.nom,maxLength:40,ariaLabel:'Nom du blueprint',oninput(e){bp.nom=e.target.value;enreg();bpListe()}}),
    el('button',{textContent:'Ajouter un bloc',className:'on',onclick(e){const r=$('toile').getBoundingClientRect(),b=e.target.getBoundingClientRect();bpMenu(b.left,b.bottom+6,bpPoint(r.left+r.width/2-80,r.top+r.height/2-60))}}),
+   boutonTest(),
    el('button',{textContent:'Tout voir',title:'Touche F',onclick:bpCadrer}),
    el('button',{textContent:'Relancer',title:'Oublie les variables, attentes et répétitions',onclick(){poster('/lancer',[bp.id,null])}}))}
 function bpInfo(){const I=$('bpinfo');if(!bp){I.replaceChildren();return}
   const u=bpSel.size==1?nd([...bpSel][0]):null,g=u&&genreDe(u.t),h=[];
-  h.push(el('label',{className:'l',title:'Éteint les autres effets pour ne voir que ce blueprint'},el('input',{type:'checkbox',checked:bpSeul,onchange(e){bpSeul=e.target.checked;bpSuivre()}}),'Voir seulement ce blueprint'));
+  h.push(el('label',{className:'l',title:'Éteint les autres effets pour ne voir que ce blueprint'},el('input',{type:'checkbox',checked:enTest||bpSeul,disabled:enTest,onchange(e){bpSeul=e.target.checked;bpSuivre()}}),'Voir seulement ce blueprint'));
   h.push(el('div',{},el('div',{className:'l',textContent:'Priorité face aux effets',style:'color:var(--g);margin-bottom:4px'}),curseur(bp.priorite,0,100,1,v=>v,v=>bp.priorite=v)));
   if(g){h.push(tit(g.nom),el('p',{textContent:g.aide}));
     if(g.famille=='Jeu'){const f=bpForces[u.id],pose=v=>{v==null?delete bpForces[u.id]:bpForces[u.id]=v;bpSuivre();bpInfo();$('noeuds').querySelector(`[data-id="${u.id}"]`)?.classList.toggle('force',v!=null)};
-      h.push(el('p',{textContent:'Pour essayer sans le jeu :'}));
+      h.push(el('p',{textContent:enTest?'Pendant le test, cette valeur bouge toute seule. Tu peux la fixer :':'Pour essayer sans le jeu :'}));
       const nb=u.t=='valeur'||u.t=='mesure';
       h.push(el('div',{className:'l'},el('button',{textContent:'Vraie valeur',className:'z'+(f==null?' on':''),onclick(){pose(null)}}),
         ...(nb?[el('button',{textContent:'Imposer',className:'z'+(f!=null?' on':''),onclick(){pose(f??.5)}})]:[[1,'Vrai'],[0,'Faux']].map(([v,t])=>el('button',{textContent:t,className:'z'+(f===v?' on':''),onclick(){pose(v)}})))));
@@ -66,12 +67,12 @@ function bpBloc(n){const g=genreDe(n.t),lie=(e,s)=>bp.liens.some(l=>s?l.de[0]==n
     else if(sorte=='zones')c=el('button',{textContent:nomZones(v),title:'Choisir les LED',onclick(e){bpZones(e.currentTarget,n)}});
     else if(sorte=='bouton')c=el('button',{textContent:v?(v[0]=='gauche'?'Gauche ':'Droite ')+v[1]+' (changer)':'Apprendre',onclick(e){const b=e.currentTarget;b.textContent='Appuie sur le joystick…';b.classList.add('on');apprBp=x=>maj(k,x,1)}});
     else if(sorte=='coche')c=el('input',{type:'checkbox',checked:+v>0,onchange(e){maj(k,e.target.checked?1:0)}});
-    else if(sorte=='entier')c=el('input',{type:'number',step:1,value:v,onchange(e){maj(k,Math.round(+e.target.value)||0)}});
+    else if(sorte=='entier')c=el('input',{type:'number',step:1,value:v,oninput(e){maj(k,Math.round(+e.target.value)||0)}});
     else if(sorte=='note'){c=el('textarea',{value:v,rows:Math.max(2,Math.ceil(v.length/32)),maxLength:400,ariaLabel:'Note',oninput(e){maj(k,e.target.value)}})}
     else c=el('input',{type:'text',value:v,maxLength:30,ariaLabel:nom||g.nom,...(sorte=='var'?{list:'vars'}:{}),onchange(e){maj(k,e.target.value.trim()||'compteur',sorte=='var')}});
     return nom?el('label',{},nom,c):c};
   const ent=g.entrees.map(p=>{const f=lie(p[0],0),v=f||p[2]=='x'?null:vaut(n,p[0]);
-    return el('div',{className:'pe'},pin(p,0),p[1],...(f||p[2]=='x'?[]:[p[2]=='c'?puce(p[0],p[3]===''):p[2]=='b'?el('input',{type:'checkbox',checked:+v>.5,ariaLabel:p[1]||g.nom,onchange(e){maj(p[0],e.target.checked?1:0)}}):el('input',{type:'number',step:'any',value:+v,ariaLabel:p[1]||g.nom,onchange(e){const x=e.target.valueAsNumber;if(isFinite(x))maj(p[0],x);else e.target.value=+vaut(n,p[0])}})]))});
+    return el('div',{className:'pe'},pin(p,0),p[1],...(f||p[2]=='x'?[]:[p[2]=='c'?puce(p[0],p[3]===''):p[2]=='b'?el('input',{type:'checkbox',checked:+v>.5,ariaLabel:p[1]||g.nom,onchange(e){maj(p[0],e.target.checked?1:0)}}):el('input',{type:'number',step:'any',value:+v,ariaLabel:p[1]||g.nom,oninput(e){const x=e.target.valueAsNumber;if(isFinite(x))maj(p[0],x)},onchange(e){if(!isFinite(e.target.valueAsNumber))e.target.value=+vaut(n,p[0])}})]))});
   const sor=g.sorties.map(p=>{const va=p[2]=='n'?el('span',{className:'va'}):p[2]=='c'?el('span',{className:'va co'}):null,i=pin(p,1);bpEls[n.id+'.'+p[0]]={va,i,t:p[2]};return el('div',{className:'pso'},...(va?[va]:[]),p[1],i)});
   const premier=g.famille=='Évènements'&&g.sorties.find(s=>s[2]=='x');
   return el('div',{className:'nd'+(bpSel.has(n.id)?' sel':'')+(n.id in bpForces?' force':''),'data-id':n.id,style:`left:${n.x}px;top:${n.y}px;--fa:${FAM[g.famille]}`},

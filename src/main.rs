@@ -1,24 +1,26 @@
 use sc_telemetry_client::{stream, ConnectionStatus, Passphrase};
 use starled::{
-    config::Config,
+    config::{self, Config},
     entrees, journal,
     moteur::Moteur,
     signaux::lire,
     simu::Simu,
+    systeme, virtuel,
     usb::{self, Cible, Cote, Image},
     web::{self, Ordre, Partage},
 };
 use std::{
     env, fs,
-    process::{Command, Stdio},
-    sync::Arc,
+    io::Write,
+    path::PathBuf,
+    process::Stdio,
+    sync::{atomic::{AtomicBool, Ordering}, Arc, Mutex},
     thread,
     time::{Duration, Instant},
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
-    signal::unix::{signal, SignalKind},
     sync::{mpsc, watch},
 };
 
@@ -27,10 +29,13 @@ const AIDE: &str = "Starled : LED des SOL-R selon ce qui se passe en jeu (outil 
   starled           suit le jeu et sert la page de réglage http://127.0.0.1:8490
   starled ouvrir    pareil, et ouvre la page
   starled test      pareil, sur la page de test
+  starled moteur    pour l'application du bureau : remplace celui qui tourne, s'arrête avec elle
   starled demo      joue tous les effets actifs, sans le jeu
   starled sticks    vérifie l'accès aux deux sticks
+  starled autoriser ouvre l'accès aux LED (une fois, demande l'accord du système)
+  starled defaire   Windows : retire le pilote des LED
 
-Phrase secrète : ~/.config/starled/phrase (Options du jeu > Comms, FOIP, VR).
+Phrase secrète : page Réglages (Options du jeu > Comms, FOIP, VR).
 Tout reste sur ce PC : rien n'est envoyé ailleurs, aucune action n'est faite en jeu.";
 
 const COTES: [Cote; 2] = [Cote::Gauche, Cote::Droite];
@@ -41,12 +46,17 @@ async fn main() {
         eprintln!("anciens réglages non repris : {e}");
     }
     let a: Vec<String> = env::args().skip(1).collect();
+    let mut admin = Ok(());
     let r = match a.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [] => suivre(None).await,
-        ["ouvrir"] => suivre(Some("")).await,
-        ["test"] => suivre(Some("#Test")).await,
+        [] => suivre(None, false).await,
+        ["ouvrir"] => suivre(Some(""), false).await,
+        ["test"] => suivre(Some("#Test"), false).await,
+        ["moteur"] => suivre(None, true).await,
         ["demo"] => demo(),
         ["sticks"] => sticks(),
+        ["autoriser"] => systeme::autoriser(),
+        ["defaire"] => systeme::defaire(),
+        [c] if systeme::commande_admin(c).is_some_and(|r| { admin = r; true }) => admin,
         _ => {
             println!("{AIDE}");
             Ok(())
@@ -119,14 +129,38 @@ fn montrer(c: &[Arc<Cible>; 2], i: [Image; 2]) {
     }
 }
 
+fn fichier_phrase() -> PathBuf {
+    env::var("STARLED_PHRASE_FICHIER").map_or_else(|_| config::dossier().join("phrase"), PathBuf::from)
+}
+
+fn lire_phrase(t: &str) -> Result<Passphrase, String> {
+    Passphrase::parse(t).map_err(|e| format!("phrase secrète invalide : {e}"))?.ok_or_else(|| "la phrase secrète est vide".into())
+}
+
 fn phrase() -> Result<Passphrase, String> {
-    let p = env::var("STARLED_PHRASE_FICHIER").unwrap_or_else(|_| {
-        format!("{}/.config/starled/phrase", env::var("HOME").unwrap_or_default())
-    });
-    let t = fs::read_to_string(&p).map_err(|_| format!("Phrase secrète manquante : copie celle des options du jeu dans {p}"))?;
-    Passphrase::parse(&t)
-        .map_err(|e| format!("phrase secrète invalide : {e}"))?
-        .ok_or_else(|| format!("{p} est vide"))
+    let t = fs::read_to_string(fichier_phrase()).map_err(|_| "Phrase secrète manquante : colle-la dans Réglages")?;
+    lire_phrase(&t)
+}
+
+/// Lisible par l'utilisateur seulement.
+fn garder_phrase(t: &str) -> std::io::Result<()> {
+    let p = fichier_phrase();
+    if let Some(d) = p.parent() {
+        fs::create_dir_all(d)?;
+    }
+    let neuf = p.with_extension("tmp");
+    let _ = fs::remove_file(&neuf);
+    systeme::fichier_prive(&neuf)?.write_all(t.as_bytes())?;
+    fs::rename(neuf, p)
+}
+
+/// Demande à l'outil déjà lancé de laisser sa place.
+async fn chasser(port: u16) {
+    if let Ok(mut s) = TcpStream::connect(("127.0.0.1", port)).await {
+        let r = format!("POST /quitter HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Starled: 1\r\nContent-Length: 0\r\n\r\n");
+        let _ = s.write_all(r.as_bytes()).await;
+        let _ = s.read(&mut [0; 64]).await;
+    }
 }
 
 /// Est-ce notre outil qui écoute sur ce port ?
@@ -142,8 +176,7 @@ async fn est_nous(port: u16) -> bool {
 }
 
 fn ouvrir_page(port: u16, ancre: &str) {
-    let r = Command::new("xdg-open")
-        .arg(format!("http://127.0.0.1:{port}/{ancre}"))
+    let r = systeme::ouvreur(&format!("http://127.0.0.1:{port}/{ancre}"))
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn();
@@ -152,11 +185,22 @@ fn ouvrir_page(port: u16, ancre: &str) {
     }
 }
 
-async fn suivre(page: Option<&str>) -> Result<(), String> {
+async fn suivre(page: Option<&str>, moteur: bool) -> Result<(), String> {
     let fixe: Option<u16> = env::var("STARLED_PORT").ok().and_then(|p| p.parse().ok());
     let mut trouve = None;
     for port in fixe.map_or(8490..=8499, |p| p..=p) {
-        match TcpListener::bind(("127.0.0.1", port)).await {
+        let mut essai = TcpListener::bind(("127.0.0.1", port)).await;
+        if moteur && essai.is_err() && est_nous(port).await {
+            chasser(port).await;
+            for _ in 0..30 {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                essai = TcpListener::bind(("127.0.0.1", port)).await;
+                if essai.is_ok() {
+                    break;
+                }
+            }
+        }
+        match essai {
             Ok(l) => {
                 trouve = Some((l, port));
                 break;
@@ -174,6 +218,14 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
     let (ecoute, port) = trouve.ok_or("aucun port libre pour la page de réglage")?;
     let (otx, mut ordres) = mpsc::unbounded_channel();
     let (ftx, flux) = watch::channel("{}".to_owned());
+    if moteur {
+        // L'application tient l'autre bout : quand elle disparaît, on s'arrête aussi.
+        let tx = otx.clone();
+        thread::spawn(move || {
+            let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
+            let _ = tx.send(Ordre::Quitter);
+        });
+    }
     tokio::spawn(web::servir(ecoute, Arc::new(Partage { ordres: otx, flux, port })));
     println!("Réglages : http://127.0.0.1:{port}");
     if let Some(a) = page {
@@ -186,28 +238,39 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
         let tx = btx.clone();
         thread::spawn(move || entrees::boucle(c, tx));
     }
+    let unique = Arc::new(virtuel::Etat::new());
+    let u = unique.clone();
+    thread::spawn(move || systeme::boucle_virtuelle(&u, btx));
     let (jtx, mut destructions) = mpsc::unbounded_channel();
-    let dossier = m.cfg.dossier_jeu.clone();
-    thread::spawn(move || journal::boucle(dossier, jtx));
+    let dossier = Arc::new(Mutex::new(m.cfg.dossier_jeu.clone()));
+    let d = dossier.clone();
+    thread::spawn(move || journal::boucle(d, jtx));
+    let jeu = Arc::new(AtomicBool::new(false));
+    let j = jeu.clone();
+    thread::spawn(move || loop {
+        j.store(systeme::jeu_lance(), Ordering::Relaxed);
+        thread::sleep(Duration::from_secs(2));
+    });
 
     let addr = env::var("STARLED_ADRESSE").unwrap_or_else(|_| "127.0.0.1:2942".into());
-    let (tx, mut rx) = stream::channels();
-    let (phrase, mut erreur) = match phrase() {
-        Ok(p) => (Some(p), String::new()),
-        Err(e) => (None, e),
-    };
     // Sans phrase, l'outil sert quand même à régler et essayer les effets.
-    let tache = phrase.map(|p| {
-        stream::spawn(stream::Dial { addr, passphrase: Some(p), after_rejection: false, fast_until: None }, tx)
-    });
+    let relier = || {
+        let (tx, rx) = stream::channels();
+        let (tache, erreur) = match phrase() {
+            Ok(p) => (Some(stream::spawn(stream::Dial { addr: addr.clone(), passphrase: Some(p), after_rejection: false, fast_until: None }, tx)), String::new()),
+            Err(e) => (None, e),
+        };
+        (rx, tache, erreur)
+    };
+    let (mut rx, mut tache, mut erreur) = relier();
     if !erreur.is_empty() {
         eprintln!("{erreur}");
     }
     let cibles = ouvrir_sticks();
     let mut tic = tokio::time::interval(Duration::from_millis(20));
     tic.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    let mut arret = signal(SignalKind::interrupt()).map_err(|e| e.to_string())?;
-    let mut fin = signal(SignalKind::terminate()).map_err(|e| e.to_string())?;
+    let arret = systeme::attendre_arret();
+    tokio::pin!(arret);
     let mut relie = false;
     let mut dernier = serde_json::Value::Null;
     let mut appuis = 0u64;
@@ -215,12 +278,19 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
     let suivi = env::var_os("STARLED_JOURNAL").is_some();
     let mut avant = std::collections::HashSet::new();
     let origine = Instant::now();
+    // Présent : les joysticks sont rendus à leur éclairage d'usine.
+    let marque = config::dossier().join("usine");
+    let mut rendus = env::var_os("STARLED_SANS_LED").is_none() && marque.exists();
+    cibles.iter().for_each(|c| c.rendre(rendus));
     let mut simu: Option<(Box<Simu>, Instant)> = None;
+    // Une modification s'applique tout de suite ; le disque suit quand ça se calme.
+    let mut a_sauver: Option<Instant> = None;
+    let mut rebrancher = false;
+    let mut panne = String::new();
     println!("En attente du jeu…");
     loop {
         tokio::select! {
-            _ = arret.recv() => break,
-            _ = fin.recv() => break,
+            _ = &mut arret => break,
             r = rx.frames.changed(), if tache.is_some() && erreur.is_empty() => {
                 if r.is_err() {
                     erreur = "le client de télémétrie s'est arrêté".into();
@@ -248,11 +318,62 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
             Some(o) = ordres.recv() => match o {
                 Ordre::Lire(tx) => { let _ = tx.send(serde_json::to_string(&m.cfg).unwrap_or_default()); }
                 Ordre::Ecrire(c, tx) => {
-                    let r = c.verifier().and_then(|_| c.enregistrer().map_err(|e| e.to_string()));
-                    if r.is_ok() { m.cfg = *c; }
+                    let r = c.verifier();
+                    if r.is_ok() {
+                        *dossier.lock().unwrap() = c.dossier_jeu.clone();
+                        m.cfg = *c;
+                        a_sauver.get_or_insert(Instant::now());
+                    }
                     let _ = tx.send(r);
                 }
-                Ordre::Essai(Some(r)) => m.essayer(*r, Instant::now()),
+                Ordre::Essai(Some(e)) if e.continu => m.essayer_en_continu(e.regle, Instant::now()),
+                Ordre::Essai(Some(e)) => m.essayer(e.regle, Instant::now()),
+                Ordre::Etat(tx) => {
+                    let sticks: Vec<_> = (0..2)
+                        .map(|k| serde_json::json!({ "branche": systeme::branche(COTES[k]), "erreur": cibles[k].erreur.lock().unwrap().clone() }))
+                        .collect();
+                    let uni = {
+                        let e = unique.lock().unwrap();
+                        serde_json::json!({ "actif": e.reglage.actif, "en_marche": e.en_marche, "erreur": e.erreur, "interdits": e.interdits })
+                    };
+                    let _ = tx.send(serde_json::json!({
+                        "version": env!("CARGO_PKG_VERSION"), "jeu": jeu.load(Ordering::Relaxed), "relie": relie,
+                        "journal": m.cfg.dossier_jeu.join("Game.log").exists(), "phrase": tache.is_some(),
+                        "a_bord": relie && m.s.etats.contains("aux_commandes"), "vaisseau": m.s.vaisseau,
+                        "erreur": if panne.is_empty() { &erreur } else { &panne }, "test": m.en_test() || simu.is_some(),
+                        "sticks": sticks, "usine": rendus, "unique": uni,
+                    }).to_string());
+                }
+                Ordre::VirtuelVu => unique.lock().unwrap().vu = Some(Instant::now()),
+                Ordre::Virtuel(v, tx) => {
+                    let mut e = unique.lock().unwrap();
+                    let neuf = virtuel::Reglage { actif: v.actif && cfg!(target_os = "linux"), axes: v.axes, appareils: e.reglage.appareils.clone() };
+                    let r = neuf.verifier().and_then(|_| neuf.enregistrer().map_err(|e| e.to_string()));
+                    if r.is_ok() {
+                        e.reglage = neuf;
+                    }
+                    let _ = tx.send(r);
+                }
+                Ordre::Usine(oui, tx) => {
+                    rendus = oui;
+                    if oui {
+                        // Le fond d'abord : il reste si le stick garde ses couleurs au redémarrage.
+                        let _ = fs::create_dir_all(config::dossier()).and_then(|_| fs::write(&marque, ""));
+                    } else {
+                        let _ = fs::remove_file(&marque);
+                    }
+                    cibles.iter().for_each(|c| c.rendre(oui));
+                    thread::spawn(move || {
+                        // Les fils des LED lâchent les sticks avant qu'on retire le pilote.
+                        thread::sleep(Duration::from_millis(1500));
+                        let _ = tx.send(if oui { systeme::defaire() } else { Ok(()) });
+                    });
+                }
+                Ordre::Phrase(t, tx) => {
+                    let r = lire_phrase(&t).and_then(|_| garder_phrase(&t).map_err(|e| e.to_string()));
+                    rebrancher = r.is_ok();
+                    let _ = tx.send(r);
+                }
                 Ordre::Essai(None) => m.arreter_essai(),
                 Ordre::Convertir(r, tx) => {
                     let a = starled::moteur::decouper(&m.resoudre(*r), &m.cfg.palette(m.marque()));
@@ -270,6 +391,10 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
                 Ordre::Quitter => break,
             },
             _ = tic.tick() => {
+                if a_sauver.is_some_and(|d| d.elapsed() > Duration::from_millis(800)) {
+                    a_sauver = None;
+                    panne = m.cfg.enregistrer().err().map_or(String::new(), |e| format!("réglages non enregistrés : {e}"));
+                }
                 // Page de test fermée : on revient au vrai jeu.
                 if simu.as_ref().is_some_and(|x| x.1.elapsed() > Duration::from_secs(5)) {
                     simu = None;
@@ -284,6 +409,14 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
                 }
             }
         }
+        if std::mem::take(&mut rebrancher) {
+            if let Some(t) = tache.take() {
+                t.abort();
+            }
+            (rx, tache, erreur) = relier();
+            relie = false;
+            m.trame(None, Instant::now());
+        }
         let (img, etats) = m.images(Instant::now());
         if suivi && etats != avant {
             let plus: Vec<_> = etats.difference(&avant).collect();
@@ -294,10 +427,11 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
         if ftx.receiver_count() > 1 {
             let mut e: Vec<_> = etats.into_iter().collect();
             e.sort_unstable();
+            let virt = { let e = unique.lock().unwrap(); if e.regarde() { e.json() } else { serde_json::Value::Null } };
             let h = |i: &Image| i.values().map(|[r, v, b]| format!("{r:02x}{v:02x}{b:02x}")).collect::<Vec<_>>();
             let t = serde_json::json!({
                 "g": h(&img[0]), "d": h(&img[1]), "etats": e, "bouton": dernier, "relie": relie, "simu": simu.is_some(),
-                "vaisseau": m.s.vaisseau, "marque": m.marque(), "erreur": erreur, "bp": m.observation,
+                "vaisseau": m.s.vaisseau, "marque": m.marque(), "usine": rendus, "unique": virt, "erreur": if panne.is_empty() { &erreur } else { &panne }, "bp": m.observation,
                 "sticks": cibles.each_ref().map(|c| c.erreur.lock().unwrap().clone()),
             }).to_string();
             ftx.send_if_modified(|v| { let n = *v != t; if n { *v = t } n });
@@ -318,6 +452,11 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
                 println!("Jeu déconnecté, en attente…");
             }
             _ => {}
+        }
+    }
+    if a_sauver.is_some() {
+        if let Err(e) = m.cfg.enregistrer() {
+            eprintln!("réglages non enregistrés : {e}");
         }
     }
     if let Some(t) = tache {

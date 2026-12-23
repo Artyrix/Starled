@@ -1,11 +1,10 @@
-//! Écriture des LED des SOL-R par usbfs (interface 1, séparée du joystick).
+//! Écriture des LED des SOL-R (interface 1, séparée du joystick).
 //! Protocole : gort818/solr-led et Sammmy1036/SOL-R-LED-Studio.
+use crate::systeme::{branche, Port};
 use std::{
     collections::BTreeMap,
-    fs,
     io,
-    os::fd::AsRawFd,
-    sync::{Arc, Condvar, Mutex},
+    sync::{atomic::{AtomicBool, Ordering}, Arc, Condvar, Mutex},
     thread,
     time::Duration,
 };
@@ -13,23 +12,7 @@ use std::{
 pub type Rgb = [u8; 3];
 pub type Image = BTreeMap<u8, Rgb>;
 
-const INTERFACE: u32 = 1;
-const EP_OUT: u32 = 0x02;
-const EP_IN: u32 = 0x82;
 const PAUSE: Duration = Duration::from_millis(15);
-
-// _IOWR('U',2), _IOR('U',15), _IOR('U',21) de <linux/usbdevice_fs.h>
-const USBDEVFS_BULK: libc::c_ulong = 0xC018_5502;
-const USBDEVFS_CLAIMINTERFACE: libc::c_ulong = 0x8004_550F;
-const USBDEVFS_CLEAR_HALT: libc::c_ulong = 0x8004_5515;
-
-#[repr(C)]
-struct Transfert {
-    ep: u32,
-    len: u32,
-    timeout_ms: u32,
-    data: *mut libc::c_void,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -53,24 +36,8 @@ impl Cote {
     }
 }
 
-fn lire(p: std::path::PathBuf) -> String {
-    fs::read_to_string(p).unwrap_or_default().trim().to_owned()
-}
-
-pub fn chemin(cote: Cote) -> Option<String> {
-    for e in fs::read_dir("/sys/bus/usb/devices").ok()?.flatten() {
-        let p = e.path();
-        if lire(p.join("idVendor")) == "044f" && lire(p.join("idProduct")) == cote.pid() {
-            let bus: u32 = lire(p.join("busnum")).parse().ok()?;
-            let dev: u32 = lire(p.join("devnum")).parse().ok()?;
-            return Some(format!("/dev/bus/usb/{bus:03}/{dev:03}"));
-        }
-    }
-    None
-}
-
 pub struct Stick {
-    f: fs::File,
+    port: Port,
     vu: Image,
     age: BTreeMap<u8, u64>,
     tour: u64,
@@ -79,49 +46,25 @@ pub struct Stick {
 
 impl Stick {
     pub fn ouvrir(cote: Cote) -> io::Result<Self> {
-        let p = chemin(cote)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "stick non branché"))?;
-        let f = fs::OpenOptions::new().read(true).write(true).open(p)?;
-        let mut n = INTERFACE;
-        // SAFETY: descripteur valide, argument = pointeur vers un u32 vivant.
-        if unsafe { libc::ioctl(f.as_raw_fd(), USBDEVFS_CLAIMINTERFACE, &mut n) } < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(Self { f, vu: Image::new(), age: BTreeMap::new(), tour: 0, pouce: false })
-    }
-
-    fn transfert(&self, ep: u32, buf: &mut [u8], timeout_ms: u32) -> io::Result<usize> {
-        let mut t = Transfert {
-            ep,
-            len: buf.len() as u32,
-            timeout_ms,
-            data: buf.as_mut_ptr().cast(),
-        };
-        // SAFETY: `t` et `buf` vivent pendant tout l'appel, bloquant.
-        let r = unsafe { libc::ioctl(self.f.as_raw_fd(), USBDEVFS_BULK, &mut t) };
-        if r < 0 { Err(io::Error::last_os_error()) } else { Ok(r as usize) }
+        Ok(Self { port: Port::ouvrir(cote)?, vu: Image::new(), age: BTreeMap::new(), tour: 0, pouce: false })
     }
 
     fn paquet(&self, p: &[u8]) -> io::Result<()> {
         let mut essai = 0;
         loop {
-            let r = self.transfert(EP_OUT, &mut p.to_vec(), 500);
+            let r = self.port.ecrire(p);
             // Vide les réponses du stick, sinon il finit par se bloquer.
             let mut b = [0u8; 64];
             for _ in 0..8 {
-                if !matches!(self.transfert(EP_IN, &mut b, 5), Ok(n) if n > 0) {
+                if !matches!(self.port.lire(&mut b), Ok(n) if n > 0) {
                     break;
                 }
             }
             match r {
-                Ok(_) => return Ok(()),
-                Err(e) if essai == 2 || e.raw_os_error() == Some(libc::ENODEV) => return Err(e),
+                Ok(()) => return Ok(()),
+                Err(e) if essai == 2 || Port::parti(&e) => return Err(e),
                 Err(e) => {
-                    if e.raw_os_error() == Some(libc::EPIPE) {
-                        let mut ep = EP_OUT;
-                        // SAFETY: comme ci-dessus.
-                        unsafe { libc::ioctl(self.f.as_raw_fd(), USBDEVFS_CLEAR_HALT, &mut ep) };
-                    }
+                    self.port.debloquer(&e);
                     thread::sleep(Duration::from_millis(100));
                 }
             }
@@ -181,6 +124,8 @@ pub fn paquets(img: &Image) -> Vec<Vec<u8>> {
 pub struct Cible {
     img: Mutex<Image>,
     reveil: Condvar,
+    /// Le stick est rendu à son éclairage d'usine : Starled n'y touche plus.
+    rendu: AtomicBool,
     pub erreur: Mutex<Option<String>>,
 }
 
@@ -192,12 +137,29 @@ impl Cible {
             self.reveil.notify_one();
         }
     }
+
+    pub fn rendre(&self, oui: bool) {
+        self.rendu.store(oui, Ordering::Relaxed);
+        self.reveil.notify_one();
+    }
 }
 
 /// Un fil par stick : suit la cible, se rebranche tout seul.
 pub fn boucle(cote: Cote, cible: Arc<Cible>) {
     let mut stick: Option<Stick> = None;
+    // Démarré alors que les LED sont déjà rendues : rien à redémarrer.
+    let mut rendu = cible.rendu.load(Ordering::Relaxed);
     loop {
+        if cible.rendu.load(Ordering::Relaxed) {
+            if !rendu {
+                rendu = true;
+                let r = stick.take().map_or_else(|| Port::ouvrir(cote), |s| Ok(s.port)).and_then(Port::redemarrer);
+                *cible.erreur.lock().unwrap() = r.err().filter(|e| e.kind() != io::ErrorKind::NotFound).map(|e| message(&e));
+            }
+            thread::sleep(Duration::from_millis(300));
+            continue;
+        }
+        rendu = false;
         let img = cible.img.lock().unwrap().clone();
         let r = match stick.as_mut() {
             Some(s) => s.avancer(&img),
@@ -214,7 +176,7 @@ pub fn boucle(cote: Cote, cible: Arc<Cible>) {
                     // Réveil périodique : détecte aussi un stick débranché.
                     let _ = cible.reveil.wait_timeout(g, Duration::from_secs(2));
                 }
-                if chemin(cote).is_none() {
+                if !branche(cote) {
                     stick = None;
                 }
             }
@@ -228,9 +190,9 @@ pub fn boucle(cote: Cote, cible: Arc<Cible>) {
 }
 
 pub fn message(e: &io::Error) -> String {
-    match e.raw_os_error() {
-        Some(libc::EACCES) => "accès refusé, installe la règle udev (voir LISEZMOI.md)".into(),
-        Some(libc::EBUSY) => "LED déjà utilisées par un autre programme".into(),
+    match e.kind() {
+        io::ErrorKind::PermissionDenied => "LED à autoriser une fois".into(),
+        io::ErrorKind::ResourceBusy => "LED déjà utilisées par un autre programme".into(),
         _ => e.to_string(),
     }
 }
@@ -250,10 +212,5 @@ mod tests {
                 vec![0x01, 0x08, 0x85, 0xFF, 6, 10, 11, 12, 6, 10, 11, 12],
             ]
         );
-    }
-
-    #[test]
-    fn taille_ioctl() {
-        assert_eq!(std::mem::size_of::<Transfert>(), 24);
     }
 }

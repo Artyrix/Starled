@@ -13,7 +13,16 @@ pub enum Ordre {
     Lire(oneshot::Sender<String>),
     Ecrire(Box<Config>, oneshot::Sender<Result<(), String>>),
     /// None = arrêter l'essai.
-    Essai(Option<Box<Regle>>),
+    Essai(Option<Box<Essai>>),
+    /// Résumé pour l'application du bureau.
+    Etat(oneshot::Sender<String>),
+    Phrase(String, oneshot::Sender<Result<(), String>>),
+    /// Rendre les joysticks à leur éclairage d'usine, ou les reprendre.
+    Usine(bool, oneshot::Sender<Result<(), String>>),
+    /// Bêta « joystick unique » : interrupteur et choix des axes.
+    Virtuel(ReglageVirtuel, oneshot::Sender<Result<(), String>>),
+    /// La page du joystick unique est ouverte.
+    VirtuelVu,
     Etape(Option<Box<Etape>>),
     Convertir(Box<Regle>, oneshot::Sender<String>),
     /// État simulé, à renouveler ; None = fin du test.
@@ -30,6 +39,20 @@ pub enum Ordre {
 static MODELES: std::sync::LazyLock<Vec<Blueprint>> =
     std::sync::LazyLock::new(|| serde_json::from_str(include_str!("modeles.json")).expect("modeles.json"));
 
+#[derive(serde::Deserialize)]
+pub struct Essai {
+    pub regle: Regle,
+    /// En boucle, jusqu'à l'arrêt.
+    #[serde(default)]
+    pub continu: bool,
+}
+
+#[derive(serde::Deserialize)]
+pub struct ReglageVirtuel {
+    pub actif: bool,
+    pub axes: [Option<crate::virtuel::Source>; crate::virtuel::AXES],
+}
+
 pub struct Partage {
     pub ordres: mpsc::UnboundedSender<Ordre>,
     pub flux: watch::Receiver<String>,
@@ -41,6 +64,7 @@ const FICHIERS: &[(&str, &str, &[u8])] = &[
     ("/style.css", "text/css; charset=utf-8", include_bytes!("page/style.css")),
     ("/app.js", "text/javascript; charset=utf-8", include_bytes!("page/app.js")),
     ("/blueprint.js", "text/javascript; charset=utf-8", include_bytes!("page/blueprint.js")),
+    ("/joysticks.js", "text/javascript; charset=utf-8", include_bytes!("page/joysticks.js")),
     ("/icone.svg", "image/svg+xml", include_bytes!("page/icone.svg")),
     ("/electrolize.ttf", "font/ttf", include_bytes!("page/Electrolize-Regular.ttf")),
 ];
@@ -144,6 +168,42 @@ async fn client(mut s: TcpStream, p: Arc<Partage>) -> io::Result<()> {
             let (tx, rx) = oneshot::channel();
             let _ = p.ordres.send(Ordre::Lire(tx));
             repondre(&mut s, "200 OK", J, rx.await.unwrap_or_default()).await
+        }
+        ("GET", "/etat") => {
+            let (tx, rx) = oneshot::channel();
+            let _ = p.ordres.send(Ordre::Etat(tx));
+            repondre(&mut s, "200 OK", J, rx.await.unwrap_or_default()).await
+        }
+        ("POST", "/virtuel") => {
+            let _ = p.ordres.send(Ordre::VirtuelVu);
+            repondre(&mut s, "200 OK", "text/plain", "ok").await
+        }
+        ("PUT", "/virtuel") => {
+            let (tx, rx) = oneshot::channel();
+            let r = match serde_json::from_slice(&corps) {
+                Ok(v) => {
+                    let _ = p.ordres.send(Ordre::Virtuel(v, tx));
+                    rx.await.unwrap_or(Err("outil arrêté".into()))
+                }
+                Err(e) => Err(e.to_string()),
+            };
+            let (c, t) = r.map_or_else(|e| ("400 Bad Request", e), |_| ("200 OK", "ok".into()));
+            repondre(&mut s, c, "text/plain; charset=utf-8", t).await
+        }
+        ("POST", "/autoriser") => {
+            // Bloque jusqu'à la réponse du joueur à la demande du système.
+            let r = tokio::task::spawn_blocking(crate::systeme::autoriser).await.unwrap_or(Err("échec".into()));
+            let (c, t) = r.map_or_else(|e| ("400 Bad Request", e), |_| ("200 OK", "ok".into()));
+            repondre(&mut s, c, "text/plain; charset=utf-8", t).await
+        }
+        ("PUT", "/phrase" | "/usine") => {
+            let (tx, rx) = oneshot::channel();
+            let t = String::from_utf8_lossy(&corps).trim().to_owned();
+            let _ = p.ordres.send(if chemin == "/usine" { Ordre::Usine(t == "oui", tx) } else { Ordre::Phrase(t, tx) });
+            match rx.await.unwrap_or(Err("outil arrêté".into())) {
+                Ok(()) => repondre(&mut s, "200 OK", "text/plain; charset=utf-8", "ok").await,
+                Err(e) => repondre(&mut s, "400 Bad Request", "text/plain; charset=utf-8", e).await,
+            }
         }
         ("GET", "/flux") => {
             s.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").await?;

@@ -7,5 +7,7 @@ pub mod moteur;
 pub mod palette;
 pub mod signaux;
 pub mod simu;
+pub mod systeme;
 pub mod usb;
+pub mod virtuel;
 pub mod web;

@@ -300,6 +300,17 @@ pub struct Monde<'a> {
     pub marque: &'a str,
     pub classe: &'a str,
     pub palette: &'a Palette,
+    /// Essai en continu : secondes depuis son début. Le jeu est alors joué par `essai_*`.
+    pub test: Option<f32>,
+}
+
+/// Pendant un essai, états et boutons vont et viennent, les valeurs vont de plein à vide et reviennent.
+fn essai_etat(t: f32) -> bool {
+    t.rem_euclid(5.0) < 4.0
+}
+
+pub fn essai_valeur(t: f32) -> f32 {
+    (1.0 - 2.0 * (t / 8.0).fract()).abs()
 }
 
 /// Une animation à peindre, demandée par un blueprint.
@@ -516,6 +527,11 @@ impl<'a> Calcul<'a> {
         let b = |b: bool| V::N(b as u8 as f32);
         match n.t.as_str() {
             "etat" | "valeur" | "mesure" | "marque" | "vaisseau" if s == "r" && self.m.forces.contains_key(&n.id) => V::N(self.m.forces[&n.id]),
+            "bouton" if w.test.is_some_and(|t| t.rem_euclid(2.0) < 0.4) => b(true),
+            "etat" if w.test.is_some() => b(w.test.is_some_and(essai_etat)),
+            "valeur" if w.test.is_some() => if s == "la" { b(true) } else { V::N(w.test.map_or(0.0, essai_valeur)) },
+            "mesure" if w.test.is_some() => V::N(if n.texte("quoi") == "coeur" { 1.25 } else { 8.0 }),
+            "marque" | "vaisseau" if w.test.is_some() => b(true),
             "bouton" => b(self.m.forces.contains_key(&n.id) || n.bouton().is_some_and(|x| w.boutons.contains_key(&x))),
             "etat" => b(w.etats.contains(n.texte("signal"))),
             "valeur" => {
@@ -671,6 +687,15 @@ impl<'a> Calcul<'a> {
             let mut top: Option<&'static str> = None;
             match n.t.as_str() {
                 "lancement" if neuf => top = Some("go"),
+                "evt" if self.w.test.is_some() => {
+                    // Un évènement toutes les 2 secondes.
+                    let k = self.w.test.map_or(0.0, |t| (t / 2.0).floor() + 1.0);
+                    let e = self.m.etats.entry(n.id).or_default();
+                    if e.n != k {
+                        e.n = k;
+                        top = Some("go");
+                    }
+                }
                 "evt" => {
                     let d = self.w.debut.get(n.texte("signal")).copied();
                     let connu = self.m.etats.contains_key(&n.id);
@@ -685,6 +710,7 @@ impl<'a> Calcul<'a> {
                 }
                 "debut" | "front" | "bouton" => {
                     let v = match n.t.as_str() {
+                        "debut" if self.w.test.is_some() => self.w.test.is_some_and(essai_etat),
                         "debut" => self.w.etats.contains(n.texte("signal")),
                         "bouton" => self.sortie(i, "tenu").n() > 0.5,
                         _ => self.oui(i, "si"),
@@ -1063,11 +1089,39 @@ mod tests {
     }
 
     #[test]
+    fn test_en_continu_anime_chaque_modele() {
+        for b in modeles() {
+            let nom = b.nom.clone();
+            let (mut m, t) = moteur(b);
+            let s = || Some(Suivi { id: "modele".into(), seul: true, test: true, ..Default::default() });
+            let (mut vu, mut tard) = (false, false);
+            // Renouvelé chaque seconde comme le fait la page, sans repartir de zéro.
+            for k in 0..500 {
+                if k % 50 == 0 {
+                    m.suivre(s(), ms(t, k * 20));
+                }
+                let e = eclaire(&m.images(ms(t, k * 20)).0);
+                vu |= e;
+                tard |= e && k > 400;
+            }
+            assert!(vu && tard, "{nom} doit s'allumer sans le jeu, et continuer");
+        }
+    }
+
+    #[test]
+    fn modification_visible_a_l_image_suivante() {
+        let (mut m, t) = moteur(bp(serde_json::json!([n(1, "allumer", serde_json::json!({ "c": "#ff0000" }))]), serde_json::json!([])));
+        assert_eq!(m.images(ms(t, 20)).0[0][&4], [255, 0, 0]);
+        m.cfg.blueprints[0].noeuds[0].p.insert("c".into(), "#0000ff".into());
+        assert_eq!(m.images(ms(t, 40)).0[0][&4], [0, 0, 255]);
+    }
+
+    #[test]
     fn priorite_et_essai_seul() {
         let mut b = bp(serde_json::json!([n(1, "allumer", serde_json::json!({ "c": "#0000ff" })), n(2, "etat", serde_json::json!({ "signal": "boost" }))]), serde_json::json!([l(2, "r", 1, "si")]));
         b.actif = false;
         let (mut m, t) = moteur(b);
-        let s = |seul| Some(Suivi { id: "a".into(), seul, forces: HashMap::from([(2, 1.0)]) });
+        let s = |seul| Some(Suivi { id: "a".into(), seul, forces: HashMap::from([(2, 1.0)]), test: false });
         m.suivre(s(false), t);
         assert!(!eclaire(&m.images(ms(t, 20)).0), "coupé : rien sur les sticks");
         m.suivre(s(true), t);

@@ -11,7 +11,7 @@
 Boucliers, coque, armes, quantum, alertes : les joysticks s'allument selon ce qui se passe en jeu,
 aux couleurs du constructeur de ton vaisseau. Et avec les blueprints, tu écris tes propres effets.
 
-![L'éditeur de blueprints](docs/captures/blueprints.png)
+![Un vol : montée à bord, allumage, missile, tir, impacts](docs/captures/flight.gif)
 
 </div>
 
@@ -25,7 +25,11 @@ aux couleurs du constructeur de ton vaisseau. Et avec les blueprints, tu écris 
 - **Des blueprints** : des blocs à relier pour écrire tes conditions et tes effets.
 - **Des animations** dessinées étape par étape, LED par LED.
 - **23 palettes de constructeurs** : l'éclairage et la mise en route suivent le vaisseau piloté.
-- **Une page de test** : un vaisseau simulé, pour voir chaque effet sur les vrais joysticks sans lancer le jeu.
+- **Tout est en direct** : change une couleur, un fil ou une durée, les joysticks suivent aussitôt.
+  *Tester en continu* fait tourner un effet, une animation ou un blueprint sans le jeu pendant que tu le modifies.
+- **Une application** pour Linux et Windows : une icône dans la barre, un petit panneau qui dit si les joysticks et
+  le jeu sont reliés, et une fenêtre pour tout régler.
+- **Retour à l'éclairage d'usine** en un clic, et reprise quand tu veux.
 
 ## Blueprints
 
@@ -39,6 +43,18 @@ Un blueprint, ce sont des blocs reliés par des fils, comme dans Unreal Engine.
   Tu peux aussi lancer un évènement ou imposer une valeur à la main, sans le jeu.
 - Six exemples sont fournis, et un blueprint s'enregistre dans un fichier pour être partagé.
 
+**Le bouclier faiblit : l'anneau rougit et bat plus vite**
+
+![Blueprint du bouclier en marche](docs/captures/blueprint-shield.gif)
+
+**Missile : trois éclats, puis un gyrophare**
+
+![Blueprint du missile en marche](docs/captures/blueprint-missile.gif)
+
+**Feu de camp : chaque LED vacille à sa façon**
+
+![Blueprint du feu de camp en marche](docs/captures/blueprint-fire.gif)
+
 | Gestes | |
 |---|---|
 | Clic droit | ajouter un bloc |
@@ -50,46 +66,45 @@ Un blueprint, ce sont des blocs reliés par des fils, comme dans Unreal Engine.
 
 ## Ce qu'il ne fait pas
 
-- Il **n'agit jamais dans le jeu**. Il regarde les boutons du joystick, il n'appuie jamais dessus.
+- Il **n'agit jamais dans le jeu** de lui-même. Le joystick unique (bêta) ne transmet que tes gestes ; la télémétrie n'y entre jamais.
 - **Rien ne sort de ton PC.** Ni compte, ni serveur, ni statistiques. La page ne répond que sur `127.0.0.1`.
 - Il ne touche ni aux fichiers du jeu, ni à sa mémoire, ni à l'anti-triche. Il lit la télémétrie officielle
   (SDK de Star Citizen), l'état des deux joysticks, et `Game.log` pour savoir quand un vaisseau est détruit.
 
+## Joystick unique (bêta, Linux)
+
+Star Citizen perd parfois les joysticks ou les mélange quand ils changent de port USB. Starled peut les réunir en un seul
+joystick virtuel, toujours le même, quel que soit le port des vrais. Il recopie tes gestes, un pour un.
+
+- Il faut réassigner tes commandes une fois, sur `Starled Virtual Joystick`.
+- Un périphérique de jeu a 8 axes au plus : tu choisis lesquels, page *Joysticks*.
+- Pendant ce temps, les vrais joysticks sont en sourdine pour le jeu. Éteins-le, ou quitte Starled, et ils reviennent.
+- Il est éteint par défaut et **n'a pas encore été essayé en jeu**.
+
 ## Installation
 
-Il faut Linux (x86-64), une ou deux bases SOL-R, Star Citizen 5.0 ou plus récent avec la télémétrie activée,
-et pour compiler : Rust, `curl` et `unzip`.
+Il faut une ou deux bases SOL-R, Star Citizen 5.0 ou plus récent avec la télémétrie activée, et Linux (x86-64) ou
+Windows 10/11 (64 bits). Pas encore de téléchargement tout prêt : `./build.sh` fabrique les deux versions dans `builds/v<version>/`.
 
-```sh
-git clone https://github.com/Artyrix/Starled.git
-cd Starled
-./build.sh                       # lance les tests, puis écrit builds/v<version>/
+**Linux** : ouvre `Starled-<version>-x86_64.AppImage`. Elle se copie dans `~/.local/share/starled`, s'ajoute au menu et au
+bureau, et démarre avec la session. Si le panneau dit que les LED sont à autoriser, clique sur *Autoriser* : le système
+demande ton mot de passe une fois, pour ajouter une règle udev. `--desinstaller` retire tout.
 
-sudo cp udev/70-solr-led.rules /etc/udev/rules.d/
-sudo udevadm control --reload    # puis rebranche les joysticks
-```
+**Windows** : branche les joysticks et ouvre `Starled-Setup-<version>.exe`. L'interface des LED n'a pas de pilote sous Windows :
+l'installateur lui associe WinUSB, celui de Microsoft. Le joystick lui-même n'est pas touché, et désinstaller défait tout.
+L'installateur n'est pas signé, SmartScreen peut donc prévenir.
+**Il n'a été essayé que sous Wine, pas sur un vrai PC Windows** : l'étape du pilote surtout attend des retours.
 
-Donne ensuite à Starled la phrase secrète affichée dans le jeu (Options > Comms, FOIP, VR) :
+Colle ensuite la phrase secrète affichée dans le jeu (Options > Comms, FOIP, VR) dans *Réglages*.
 
-```sh
-mkdir -p ~/.config/starled
-nano ~/.config/starled/phrase    # colle la phrase, enregistre
-chmod 600 ~/.config/starled/phrase
-```
+Pour compiler, sous Linux : Rust, Node.js, `curl`, `unzip`, et pour la version Windows `mingw64-gcc`, Wine, `xvfb-run` et
+`rustup target add x86_64-pc-windows-gnu`.
 
-## Utilisation
-
-```sh
-./builds/v0.6.0/starled-0.6.0 ouvrir
-```
-
-`ouvrir` suit le jeu et ouvre la page http://127.0.0.1:8490 ; `test` ouvre la page de test ; `demo` joue tous les effets ;
-`sticks` vérifie l'accès aux joysticks. Fermer la page laisse l'outil tourner, le bouton « Arrêter l'outil » l'éteint.
-Si le jeu n'est pas trouvé, indique son dossier `LIVE` dans Réglages.
+Le moteur marche aussi seul, avec sa page dans le navigateur : `starled-<version> ouvrir` (ou `test`, `demo`, `sticks`, `autoriser`).
 
 ## Tes données
 
-Tout est dans `~/.config/starled` : tes réglages (`effets.json`) et la phrase secrète (`phrase`).
+Tout est dans `~/.config/starled` (`%APPDATA%\starled` sous Windows) : tes réglages (`effets.json`) et la phrase secrète (`phrase`).
 La télémétrie sert sur le moment et n'est jamais enregistrée. Supprime le dossier pour tout effacer.
 Question, bug ou vie privée : [ouvre un ticket](https://github.com/Artyrix/Starled/issues), sans y mettre ta phrase secrète.
 
@@ -100,6 +115,7 @@ Question, bug ou vie privée : [ouvre un ticket](https://github.com/Artyrix/Star
 - La télémétrie n'annonce pas les tirs : ils sont déduits de la gâchette quand une arme est prête,
   et la cadence est estimée d'après le nom de l'arme.
 - L'autodestruction est déduite du bouton de joystick que tu lui apprends ; le clavier n'est pas lu.
+- Le retour à l'éclairage d'usine redémarre les joysticks par l'USB. Aucune commande officielle n'est connue : si des couleurs restent, débranche-les une fois.
 - Les voyants D1/D2 clignotent à chaque changement : c'est le micrologiciel du joystick.
 
 ## Licence

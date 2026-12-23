@@ -174,17 +174,11 @@ pub fn leds(zones: &[String], appuyes: &[u8]) -> Vec<u8> {
     v
 }
 
-pub fn dossier() -> PathBuf {
-    PathBuf::from(env::var("HOME").unwrap_or_default()).join(".config/starled")
-}
+pub use crate::systeme::dossier;
 
-/// Emplacements habituels du jeu sous Wine, sinon le premier de la liste.
+/// Premier emplacement habituel qui existe, sinon le premier de la liste.
 fn trouver_jeu() -> PathBuf {
-    let ici = PathBuf::from(env::var("HOME").unwrap_or_default());
-    let l: Vec<_> = ["Games/star-citizen", "Jeux/StarCitizen/star-citizen", "Jeux/star-citizen", ".wine", "star-citizen"]
-        .iter()
-        .map(|p| ici.join(p).join("drive_c/Program Files/Roberts Space Industries/StarCitizen/LIVE"))
-        .collect();
+    let l = crate::systeme::jeux();
     l.iter().find(|p| p.is_dir()).unwrap_or(&l[0]).clone()
 }
 

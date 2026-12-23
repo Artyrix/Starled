@@ -11,7 +11,7 @@
 Shields, hull, weapons, quantum travel, alerts: the joysticks light up with what happens in game,
 in the colours of your ship's manufacturer. And with blueprints, you can script your own effects.
 
-![The blueprint editor](docs/captures/blueprints.png)
+![A flight: boarding, power-up, missile, weapon fire, shield and hull hits](docs/captures/flight.gif)
 
 </div>
 
@@ -25,9 +25,13 @@ in the colours of your ship's manufacturer. And with blueprints, you can script 
 - **Blueprints**: connect blocks to write your own conditions and effects (see below).
 - **Animations** drawn step by step, LED by LED.
 - **23 manufacturer palettes**: lighting and start-up animation follow the ship you are flying.
-- **Test page**: a simulated ship, to see every effect on the real joysticks without starting the game.
+- **Everything is live**: change a colour, a wire or a duration and the joysticks follow at once.
+  *Tester en continu* keeps an effect, an animation or a blueprint running without the game while you edit it.
+- **A desktop app** for Linux and Windows: an icon in the tray, a small panel showing whether the joysticks and
+  the game are connected, and a window to edit everything.
+- **Back to factory lighting** in one click, and back to Starled whenever you like.
 
-The interface is a local web page, currently **in French only**.
+The interface is currently **in French only**.
 
 ## Blueprints
 
@@ -41,49 +45,74 @@ A blueprint is a set of blocks joined by wires, as in Unreal Engine.
   You can also fire an event or force a game value by hand, without the game running.
 - Six examples are included, and a blueprint can be exported to a file and shared.
 
-| Shield example | Manufacturer colours |
+**The shield fails, the ring turns red and beats faster**
+
+![Shield blueprint running](docs/captures/blueprint-shield.gif)
+
+**Missile: three flashes, then a rotating beacon**
+
+![Missile blueprint running](docs/captures/blueprint-missile.gif)
+
+**Campfire: each LED flickers on its own**
+
+![Campfire blueprint running](docs/captures/blueprint-fire.gif)
+
+| The editor | Manufacturer colours |
 |---|---|
-| ![Shield blueprint](docs/captures/shield.png) | ![Manufacturers](docs/captures/constructeurs.png) |
+| ![The blueprint editor](docs/captures/blueprints.png) | ![Manufacturers](docs/captures/constructeurs.png) |
+
+## Single joystick (beta, Linux)
+
+Star Citizen sometimes loses or reorders joysticks when they change USB port. Starled can merge them all into one
+virtual joystick that never changes, whatever port the real ones use. It copies your moves one for one.
+
+- You have to bind your controls again once, on `Starled Virtual Joystick`.
+- A game device has 8 axes at most: you choose which ones, on the *Joysticks* page.
+- While it runs, the real joysticks are muted for the game. Turn it off, or quit Starled, and they come back.
+- It is off by default and **has not been tried in the game yet**.
 
 ## What it does not do
 
-- It **never acts in the game**. It reads joystick buttons, it never presses them.
+- It **never acts in the game** on its own. The single joystick (beta) only passes on what you do; telemetry never reaches it.
 - **Nothing leaves your PC.** No account, no server, no statistics. The page only answers on `127.0.0.1`.
 - It does not touch the game's files, memory or anti-cheat. It reads the official telemetry
   (Star Citizen SDK), the state of the two joysticks, and `Game.log` to know when a ship is destroyed.
 
 ## Requirements
 
-- Linux (x86-64) and one or two Thrustmaster SOL-R bases (USB `044f:0422` and `044f:042a`).
+- One or two Thrustmaster SOL-R bases (USB `044f:0422` and `044f:042a`).
 - Star Citizen 5.0 or later, with telemetry enabled.
-- To build: Rust, `curl` and `unzip`.
+- Linux (x86-64) or Windows 10/11 (64-bit).
 
 ## Installation
+
+There is no ready-made download yet: `./build.sh` makes both packages in `builds/v<version>/`.
+
+**Linux**: open `Starled-<version>-x86_64.AppImage`. It copies itself to `~/.local/share/starled`, adds itself to the menu
+and the desktop, and starts with your session. If the panel says the LEDs must be allowed, click *Autoriser*:
+your system asks for your password once, to add a udev rule. `--desinstaller` removes it.
+
+**Windows**: plug the joysticks in and open `Starled-Setup-<version>.exe`. The LED interface has no driver on Windows,
+so the installer binds Microsoft's own WinUSB driver to it. The joystick itself is not touched, and uninstalling undoes it.
+The installer is not signed, so SmartScreen may warn you.
+**It has only been tested under Wine, not on a real Windows PC**: the driver step in particular needs feedback.
+
+Then paste the telemetry passphrase shown in the game (Options > Comms, FOIP, VR) in *Réglages*.
+
+### Building
+
+You need Linux with Rust, Node.js, `curl` and `unzip`, plus `mingw64-gcc`, Wine, `xvfb-run` and
+`rustup target add x86_64-pc-windows-gnu` for the Windows version.
 
 ```sh
 git clone https://github.com/Artyrix/Starled.git
 cd Starled
-./build.sh                       # runs the tests, then writes builds/v<version>/
-
-sudo cp udev/70-solr-led.rules /etc/udev/rules.d/
-sudo udevadm control --reload    # then unplug and replug the joysticks
+./build.sh                       # runs the tests, then builds everything
 ```
 
-The first build downloads the `protoc` compiler into `outils/`.
+### Without the app
 
-Then give Starled the telemetry passphrase shown in the game (Options > Comms, FOIP, VR):
-
-```sh
-mkdir -p ~/.config/starled
-nano ~/.config/starled/phrase    # paste the passphrase, save
-chmod 600 ~/.config/starled/phrase
-```
-
-## Usage
-
-```sh
-./builds/v0.6.0/starled-0.6.0 ouvrir   # follow the game and open the settings page
-```
+The engine also works alone, with its page in your browser:
 
 | Command | Effect |
 |---|---|
@@ -92,13 +121,11 @@ chmod 600 ~/.config/starled/phrase
 | `test` | same, on the test page |
 | `demo` | play every active effect, without the game |
 | `sticks` | check access to both joysticks |
-
-Closing the page leaves Starled running; the "Arrêter l'outil" button stops it.
-If the game is not found, set its `LIVE` folder in the settings ("Réglages").
+| `autoriser` | allow access to the LEDs |
 
 ## Your data
 
-Everything is in `~/.config/starled`: your settings (`effets.json`) and the passphrase (`phrase`).
+Everything is in `~/.config/starled` (`%APPDATA%\starled` on Windows): your settings (`effets.json`) and the passphrase (`phrase`).
 Telemetry is used on the spot and never saved. Delete the folder to erase everything.
 Questions, bugs or privacy: [open an issue](https://github.com/Artyrix/Starled/issues), without posting your passphrase.
 
@@ -109,6 +136,7 @@ Questions, bugs or privacy: [open an issue](https://github.com/Artyrix/Starled/i
 - The telemetry does not announce shots: firing is inferred from the trigger when a weapon is ready,
   and the rate of fire is estimated from the weapon's name.
 - Self-destruct is inferred from the joystick button you teach it; the keyboard is not read.
+- *Factory lighting* restarts the joysticks over USB. No official reset command is known: if colours remain, unplug them once.
 - The D1/D2 indicators blink on every change: that is the joystick's own firmware.
 
 ## Development
@@ -121,7 +149,10 @@ Questions, bugs or privacy: [open an issue](https://github.com/Artyrix/Starled/i
 | `src/moteur.rs`, `src/anim.rs` | effects, priorities, animations |
 | `src/blueprint.rs` | blueprint blocks, checks and execution |
 | `src/usb.rs` | LED protocol |
+| `src/systeme/` | what differs between Linux and Windows: USB, buttons, driver |
+| `src/virtuel.rs`, `src/systeme/uinput.rs` | single joystick (beta) |
 | `src/page/` | the interface, no framework and no build step |
+| `app/` | the desktop app (Electron): tray, panel, window, installers |
 
 ## Credits and licence
 

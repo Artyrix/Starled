@@ -1,2 +1,5 @@
 # Accès aux LED des Thrustmaster SOL-R pour l'utilisateur connecté (sans root)
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="044f", ATTR{idProduct}=="0422|042a", TAG+="uaccess"
+# Bêta « joystick unique » : palonniers Thrustmaster et joystick virtuel
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="044f", TAG+="uaccess"
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

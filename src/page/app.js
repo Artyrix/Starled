@@ -1,7 +1,7 @@
 const $=i=>document.getElementById(i),H={'X-Starled':'1','Content-Type':'application/json'};
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
 const NT={tir:'Tir',autodestruction:'Autodestruction',perso1:'Perso 1',perso2:'Perso 2',perso3:'Perso 3',perso4:'Perso 4'};
-const VUES=['Effets','Blueprints','Animations','Constructeurs','Test','Réglages'],AN=[4,5,6,11,12,13,14,15],TOUT=['pouce','logo','anneau','boutons_gauche','boutons_droite'];
+const VUES=['Effets','Blueprints','Animations','Constructeurs','Test','Joysticks','Réglages'],AN=[4,5,6,11,12,13,14,15],TOUT=['pouce','logo','anneau','boutons_gauche','boutons_droite'];
 const PAL=['#ffffff','#ffd080','#ffa020','#ff4000','#ff0000','#ff0060','#ff20ff','#8020ff','#2040ff','#0090ff','#20ffff','#00ff90','#40ff20','#c0ff00','#38342c','#000000'];
 let C,cfg,ori,vue='Effets',page='Combat',sel=null,dec=0,appr=null,vuB=0,F={},minut,msg='',sauve='',passe=[],actif=Date.now(),hist=[];
 let mq=null,an=null,et=0,outil='@accent1',jumeau=true,joue=false,finJeu=0,copie=null;
@@ -92,22 +92,26 @@ function choisir(ancre,val,cb){
   P.style.left=Math.max(8,Math.min(a.left,innerWidth-b.width-8))+'px';P.style.top=(a.bottom+b.height+8>innerHeight?a.top-b.height-6:a.bottom+6)+'px'}
 /* Enregistrement et annulation */
 const poster=(u,b)=>fetch(u,{method:'POST',headers:H,body:JSON.stringify(b)});
-async function garder(){clearTimeout(minut);minut=0;const t=JSON.stringify(cfg);if(t==sauve)return;
+let filePut=Promise.resolve(),geste=0,gesteVu=-1;
+// Un curseur qu'on fait glisser, un nom qu'on tape : un seul geste, donc un seul « Annuler ».
+addEventListener('pointerdown',()=>geste++,true);addEventListener('focusin',()=>geste++,true);addEventListener('keydown',e=>{if(!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))geste++},true);
+function garder(){clearTimeout(minut);minut=0;return filePut=filePut.then(envoyer)}
+async function envoyer(){const t=JSON.stringify(cfg);if(t==sauve)return;
   try{const r=await fetch('/config',{method:'PUT',headers:H,body:t});
-    if(r.ok){passe.push(sauve);if(passe.length>60)passe.shift();sauve=t;msg='Enregistré'}else msg='Non enregistré : '+await r.text()}
+    if(r.ok){if(geste!=gesteVu){passe.push(sauve);if(passe.length>60)passe.shift()}gesteVu=geste;sauve=t;msg='Appliqué'}else msg='Refusé : '+await r.text()}
   catch{msg='Outil arrêté'}
-  $('undo').disabled=!passe.length;etat();if(msg=='Enregistré')setTimeout(()=>{if(msg=='Enregistré'){msg='';etat()}},1200)}
-function enreg(){clearTimeout(minut);minut=setTimeout(garder,300)}
-async function annuler(){if(minut)await garder();if(!passe.length)return;const t=passe.pop();
+  $('undo').disabled=!passe.length;etat();relancer();clearTimeout(envoyer.m);if(msg=='Appliqué')envoyer.m=setTimeout(()=>{if(msg=='Appliqué'){msg='';etat()}},1200)}
+function enreg(){minut||=setTimeout(garder,50)}
+async function annuler(){await garder();if(!passe.length)return;const t=passe.pop();gesteVu=-1;
   const nom=sel&&sel.nom,i=an&&an.id;cfg=JSON.parse(t);
   await fetch('/config',{method:'PUT',headers:H,body:t});sauve=t;$('undo').disabled=!passe.length;
   bpRetrouver();sel=cfg.regles.find(r=>r.nom==nom&&r.page==page)||duPage()[0]||null;an=cfg.animations.find(a=>a.id==i)||cfg.animations[0]||null;et=Math.min(et,an?an.etapes.length-1:0);tout()}
-async function essai(r){if(minut)await garder();return poster('/essai',r)}
+async function essai(r){tester(false);await garder();return poster('/essai',{regle:r})}
 /* L'interface prend la couleur du constructeur du vaisseau, éclaircie s'il le faut pour rester lisible. */
 function accent(){let v=[1,3,5].map(i=>parseInt(rgb('@base').substr(i,2),16));const lum=v=>.2126*v[0]+.7152*v[1]+.0722*v[2];
   for(let i=0;i<20&&lum(v)<150;i++)v=v.map(x=>Math.round(x+(255-x)*.12));document.documentElement.style.setProperty('--ac','rgb('+v.join()+')')}
-function etat(){const st=(F.sticks||[]).filter(Boolean),e=F.erreur||st.join(', '),m=msg&&msg!='Enregistré';
-  $('st').textContent=msg||(st.length?'Sticks : ':'')+e||(F.simu?'Jeu simulé':F.relie?'Relié au jeu'+((F.etats||[]).includes('aux_commandes')?', '+F.vaisseau:''):'En attente du jeu');
+function etat(){const st=(F.sticks||[]).filter(Boolean),e=F.erreur||st.join(', '),m=msg&&msg!='Appliqué';
+  $('st').textContent=msg||(st.length?'Sticks : ':'')+e||(enTest?'Test en continu, le jeu est masqué':F.simu?'Jeu simulé':F.relie?'Relié au jeu'+((F.etats||[]).includes('aux_commandes')?', '+F.vaisseau:''):'En attente du jeu');
   $('st').className=m||e&&!msg?'err':msg||F.relie?'ok':'';$('st').title=$('st').textContent}
 function nav(){$('nav').replaceChildren(...VUES.map(v=>el('button',{textContent:v,className:v==vue?'on':'',onclick(){aller(v)}})));document.body.dataset.v=vue}
 const choix=(v,o,f)=>{const s=el('select',{onchange(){f(s.value)}},...o);s.value=v;return s};
@@ -134,7 +138,7 @@ const ledsDe=z=>new Set(z.flatMap(x=>x.startsWith('led:')?[+x.slice(4)]:(C.zones
 function zonesDe(s,touche){const z=[],reste=new Set(s);for(const n of TOUT){const l=C.zones.find(c=>c[0]==n)[2];if(l.every(x=>s.has(x))){z.push(n);l.forEach(x=>reste.delete(x))}}
   return[...z,...[...reste].sort((a,b)=>a-b).map(x=>'led:'+x),...(touche?['touche']:[])]}
 const suitValeur=a=>['jauge','remplissage','degrade','rebours'].includes(a),REPETE=['respiration','clignote','impulsion','coeur','rotation','helice','defilement','convergence','balancier','alterne','etincelles'];
-function edit(){
+function edit(){relancer();
   const r=sel,E=$('ed');if(!r){E.replaceChildren(el('p',{style:'grid-column:1/3',textContent:'Aucun effet ici. Clique sur Nouvel effet pour en créer un.'}));return}
   const L=(t,x)=>[el('em',{textContent:t}),x],maj=(k,re)=>v=>{r[k]=v;enreg();liste();if(re)edit()};
   const ponct=gen(r.quand)=='p',A=persoDe(r);
@@ -158,7 +162,7 @@ function edit(){
    ...L('Durée',curseur(r.duree,ponct?100:0,Math.max(5000,r.duree),50,v=>v?(v/1000).toFixed(2).replace('.',',')+' s':'tant que ça dure',v=>r.duree=v)),
    ...L('Priorité',curseur(r.priorite,0,100,1,v=>v,v=>{r.priorite=v;liste()})),
    ...L('Rangé dans',choix(r.page,C.pages.map(p=>opt(p,p)),v=>{r.page=v;page=v;enreg();liste();edit()})),
-   ...L('',el('div',{className:'l'},el('button',{textContent:'Essayer sur les sticks',className:'on',onclick(){essai(r)}}),
+   ...L('',el('div',{className:'l'},boutonTest(),
      el('button',{textContent:'Dupliquer',onclick(){const n=clone(r);n.nom=(r.nom+' (copie)').slice(0,40);cfg.regles.push(n);sel=n;enreg();liste();edit()}}),
      ...(ori.regles.some(o=>o.nom==r.nom)?[el('button',{textContent:'D’origine',title:'Remettre cet effet comme au départ',onclick(){Object.assign(r,clone(ori.regles.find(o=>o.nom==r.nom)));page=r.page;enreg();liste();edit()}})]:[]),
      el('button',{textContent:'Supprimer',onclick(){cfg.regles=cfg.regles.filter(x=>x!=r);sel=duPage()[0]||null;enreg();liste();edit()}}))))}
@@ -180,7 +184,7 @@ async function montrerEtape(){ // garde l'étape affichée sur les vrais sticks
 let D=[];
 function dessine(){if(!an||joue)return;const e=an.etapes[et];'gd'.split('').forEach((k,i)=>e[k].forEach((c,l)=>D[i].mettre(l,c)))}
 function change(){enreg();dessine();frise();montrerEtape()}
-function peindre(i,l,c=outil){const e=an.etapes[et];stop2();e['gd'[i]][l]=c;if(jumeau)e['gd'[1-i]][l]=c}
+function peindre(i,l,c=outil){const e=an.etapes[et];e['gd'[i]][l]=c;if(jumeau)e['gd'[1-i]][l]=c}
 function surStick(i){return s=>{const f=e=>{const l=e.target.dataset&&e.target.dataset.l;if(l==null||!an)return;peindre(i,+l);change()};
   s.onpointerdown=e=>{if(e.button==2)return;if(e.target.hasPointerCapture(e.pointerId))e.target.releasePointerCapture(e.pointerId);f(e)};s.onpointerover=e=>{if(e.buttons==1)f(e)};
   s.oncontextmenu=e=>{e.preventDefault();const l=e.target.dataset.l;if(l!=null&&an){outil=an.etapes[et]['gd'[i]][l];outils()}}}}
@@ -188,30 +192,34 @@ const moy=(e,ls)=>{const c=ls.flatMap(l=>[rgb(e.g[l]),rgb(e.d[l])]).filter(Boole
   return'rgb('+[1,3,5].map(k=>Math.round(c.reduce((s,x)=>s+parseInt(x.substr(k,2),16),0)/c.length))+')'};
 function frise(){const Fz=$('frise');if(!an){Fz.replaceChildren();return}
   Fz.className=an.etapes.length>14?'serre':'';
-  Fz.replaceChildren(...an.etapes.map((e,i)=>el('button',{className:i==et?'on':'',ariaLabel:'Étape '+(i+1),title:'Étape '+(i+1)+', '+e.ms+' ms',onclick(){stop2();et=i;anim()}},
+  Fz.replaceChildren(...an.etapes.map((e,i)=>el('button',{className:i==et?'on':'',ariaLabel:'Étape '+(i+1),title:'Étape '+(i+1)+', '+e.ms+' ms',onclick(){et=i;anim()}},
     ...[[0],[15,4,5],[14,6],[11,12,13],[16,17,18,19,7,8,9,10],[1,2,3]].map(z=>{const m=moy(e,z);return el('i',m?{style:'background:'+m}:{className:'vide'})}),el('small',{textContent:e.ms}))))}
-function stop2(){if(joue){joue=false;poster('/essai',null);barre();dessine()}}
-async function jouer2(){if(joue)return stop2();const t=total(an);joue=true;actif=Date.now();barre();
-  const d=Math.min(60000,an.boucle?Math.max(1,Math.ceil(4000/t))*t:t+400);finJeu=Date.now()+d;
-  await essai({nom:'essai',page:'Combat',actif:true,quand:'toujours',valeur:'',anim:'perso:'+an.id,cote:'deux',zones:TOUT,couleurs:['#ffffff'],vitesse:1,duree:d,priorite:100});
-  const f=finJeu;setTimeout(()=>{if(joue&&f==finJeu){joue=false;barre();dessine()}},d+150)}
+/* ---------- Test en continu ---------- */
+/* Tant qu'il tourne, chaque modification part vers les sticks sans repartir de zéro. */
+let enTest=false,testEnVol=false,testEncore=false;
+const regleTest=()=>vue=='Effets'?sel:vue=='Animations'&&an?{nom:'essai',page:'Combat',actif:true,quand:'toujours',valeur:'',anim:'perso:'+an.id,cote:'deux',zones:TOUT,couleurs:['#ffffff'],vitesse:1,duree:an.boucle?0:Math.min(60000,total(an)),priorite:100}:null;
+async function relancer(){if(!enTest)return;if(vue=='Blueprints')return bpSuivre();if(testEnVol){testEncore=true;return}testEnVol=true;
+  do{testEncore=false;if(minut)await garder();const r=regleTest();if(enTest)try{await poster('/essai',r?{regle:r,continu:true}:null)}catch{}}while(testEncore);testEnVol=false}
+function tester(oui){if(enTest==oui)return;enTest=oui;joue=oui&&vue=='Animations';if(oui)relancer();else{poster('/essai',null);if(vue=='Blueprints')bpSuivre()}
+  if(vue=='Effets')edit();if(vue=='Animations'){barre();dessine();montrerEtape()}if(vue=='Blueprints'){bpBarre();bpInfo()}etat()}
+const boutonTest=()=>el('button',{textContent:enTest?'Arrêter le test':'Tester en continu',className:enTest?'essai':'on',title:'Fait tourner en boucle sur les joysticks, sans le jeu. Tes modifications se voient aussitôt.',onclick(){tester(!enTest)}});
 function insere(l){const p=60-an.etapes.length;if(p<=0)return;an.etapes.splice(et+1,0,...l.slice(0,p));et=Math.min(an.etapes.length-1,et+1);anim();enreg()}
 function tourne2(sens){const b=an.etapes[et];insere([...Array(7)].map((_,k)=>{const e=clone(b);for(const c of'gd')AN.forEach((l,i)=>e[c][AN[(i+sens*(k+1)+16)%8]]=b[c][l]);return e}))}
 function barre(){const B=$('barre');if(!an){B.replaceChildren();return}
   const u=cfg.regles.filter(r=>r.anim=='perso:'+an.id);
   B.replaceChildren(el('input',{type:'text',value:an.nom,maxLength:40,ariaLabel:'Nom de l’animation',style:'width:210px;font-weight:600',oninput(e){an.nom=e.target.value;enreg();lesAnims()}}),
-   el('button',{textContent:joue?'Arrêter':'Jouer sur les sticks',className:'on',onclick:jouer2}),
+   boutonTest(),
    el('label',{className:'l'},el('input',{type:'checkbox',checked:an.boucle,onchange(e){an.boucle=e.target.checked;enreg()}}),'En boucle'),
    el('span',{style:'color:var(--g);margin-left:auto',textContent:(total(an)/1000).toFixed(2).replace('.',',')+' s, '+(u.length?u.length+(u.length>1?' effets l’utilisent':' effet l’utilise'):'pas encore utilisée')}),
    el('button',{textContent:u.length?'Voir l’effet':'Créer un effet avec',onclick(){if(u.length)sel=u[0];else{sel={nom:an.nom,page,actif:true,quand:'perso1',valeur:'',anim:'perso:'+an.id,cote:'deux',zones:[...TOUT],couleurs:['#ffffff'],vitesse:0,duree:0,priorite:85};cfg.regles.push(sel);enreg()}page=sel.page;aller('Effets')}}))}
-function lesAnims(){$('ans').replaceChildren(...(cfg.animations.length?cfg.animations.map(a=>el('button',{className:'an'+(a==an?' on':''),textContent:a.nom,onclick(){stop2();an=a;et=0;anim()}})):[el('p',{textContent:'Tu n’en as pas encore. Pars d’une page vide ou d’une animation toute prête avec le menu ci-dessous.'})]))}
-function boutonsEtape(){const n=an?an.etapes.length:0,B=(t,f,ok=true,x='')=>el('button',{textContent:t,disabled:!an||!ok,title:x,onclick(){stop2();f()}});
+function lesAnims(){$('ans').replaceChildren(...(cfg.animations.length?cfg.animations.map(a=>el('button',{className:'an'+(a==an?' on':''),textContent:a.nom,onclick(){an=a;et=0;anim()}})):[el('p',{textContent:'Tu n’en as pas encore. Pars d’une page vide ou d’une animation toute prête avec le menu ci-dessous.'})]))}
+function boutonsEtape(){const n=an?an.etapes.length:0,B=(t,f,ok=true,x='')=>el('button',{textContent:t,disabled:!an||!ok,title:x,onclick(){f()}});
   const bouge=d=>{const[e]=an.etapes.splice(et,1);et+=d;an.etapes.splice(et,0,e);anim();enreg()};
   $('etapes').replaceChildren(B('Ajouter une étape',()=>insere([clone(an.etapes[et])]),n<60,'Copie l’étape choisie'),B('Supprimer',()=>{an.etapes.splice(et,1);et=Math.max(0,et-1);anim();enreg()},n>1),B('‹ Reculer',()=>bouge(-1),et>0),B('Avancer ›',()=>bouge(1),et<n-1),
    B('Copier',()=>{copie=clone(an.etapes[et]);anim()}),B('Coller',()=>insere([clone(copie)]),!!copie&&n<60),
    el('span',{style:'color:var(--g);margin-left:auto',textContent:an?'Étape '+(et+1)+' sur '+n:''}))}
 function outils(){const O=$('outils');if(!an){O.replaceChildren(tit('Crée tes animations'),el('p',{textContent:'Une animation est une suite d’étapes. Sur chaque étape, tu peins les LED de la couleur que tu veux ; tes vrais joysticks les montrent en même temps.'}));return}
-  const e=an.etapes[et],B=(t,f,o={})=>el('button',{textContent:t,onclick(){stop2();f()},...o});
+  const e=an.etapes[et],B=(t,f,o={})=>el('button',{textContent:t,onclick(){f()},...o});
   const rempl=ls=>()=>{ls.forEach(l=>{e.g[l]=outil;e.d[l]=outil});change()};
   O.replaceChildren(tit('Couleur du constructeur'),
    el('div',{className:'pal'},...C.roles.slice(0,10).map(([k,n])=>el('button',{style:'background:'+rgb('@'+k),title:n+', suit le vaisseau',ariaLabel:n,className:outil&&outil.split(':')[0]=='@'+k?'on':'',onclick(){outil='@'+k;outils()}}))),
@@ -230,7 +238,7 @@ function outils(){const O=$('outils');if(!an){O.replaceChildren(tit('Crée tes a
    el('div',{className:'deux',style:'margin-top:8px'},B('Dupliquer',()=>{const a=clone(an);a.id=neufId();a.nom=nomLibre(an.nom);cfg.animations.push(a);an=a;anim();enreg()}),
      B('Supprimer',()=>{const u=cfg.regles.filter(r=>r.anim=='perso:'+an.id);u.forEach(r=>{const o=ori.regles.find(x=>x.nom==r.nom);if(o)Object.assign(r,{anim:o.anim,valeur:o.valeur,vitesse:o.vitesse,duree:o.duree});else{r.anim='fixe';r.valeur=''}});cfg.blueprints.forEach(b=>b.noeuds.forEach(n=>{if(n.p.anim=='perso:'+an.id)n.p.anim='fixe'}));
        cfg.animations=cfg.animations.filter(a=>a!=an);an=cfg.animations[0]||null;et=0;enreg();anim()},{ariaLabel:'Supprimer l’animation',title:'Supprimer l’animation (Annuler la rend)'})))}
-function anim(){lesAnims();barre();frise();boutonsEtape();outils();$('v2').style.visibility=an?'':'hidden';dessine();montrerEtape()}
+function anim(){relancer();lesAnims();barre();frise();boutonsEtape();outils();$('v2').style.visibility=an?'':'hidden';dessine();montrerEtape()}
 /* ---------- Constructeurs ---------- */
 function marques(){const auto=cfg.constructeur=='auto';mq||=codeActif();
   $('mqs').replaceChildren(el('button',{className:'mq'+(auto?' on':''),style:'margin-bottom:7px;grid-template-columns:1fr',onclick(){cfg.constructeur='auto';mq=F.marque||mq;enreg();marques()}},el('span',{textContent:'Automatique, selon le vaisseau'})),
@@ -250,6 +258,9 @@ function general(){
     ...C.touches.map(t=>{const l=cfg.touches[t]||=[];return el('div',{className:'t'},el('span',{textContent:NT[t]}),
       el('div',{className:'l'},...l.map((b,i)=>el('button',{title:'Retirer',textContent:(b[0]=='gauche'?'Gauche ':'Droite ')+b[1]+' ×',onclick(){l.splice(i,1);enreg();general()}}))),
       el('button',{textContent:appr==t?'Appuie…':'Apprendre',className:appr==t?'on':'',onclick(){appr=appr==t?null:t;general()}}))}));
+  const ph=el('input',{type:'password',placeholder:'Colle la phrase ici',ariaLabel:'Phrase secrète',autocomplete:'off',onkeydown(e){if(e.key=='Enter')bp2.click()}}),dit=el('p',{style:'margin:8px 0 0'}),
+    bp2=el('button',{textContent:'Relier',onclick:async()=>{if(!ph.value.trim())return;const r=await fetch('/phrase',{method:'PUT',headers:H,body:ph.value});if(r.ok)ph.value='';dit.textContent=r.ok?'Enregistrée, la liaison redémarre.':await r.text()}});
+  $('g1').append(el('h2',{style:'margin-top:22px',textContent:'Liaison avec Star Citizen'}),el('p',{textContent:'La phrase secrète est dans le jeu : Options, Comms, FOIP, VR. Elle reste sur ce PC. À refaire seulement si tu la changes.'}),el('div',{className:'l',style:'flex-wrap:nowrap'},ph,bp2),dit);
   $('g2').replaceChildren(tit('Général'),
     el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Luminosité',curseur(cfg.luminosite,0,1,.05,v=>Math.round(v*100)+' %',v=>cfg.luminosite=v)),
     el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Autodestruction',curseur(cfg.autodestruction_s,5,120,1,v=>v+' s',v=>cfg.autodestruction_s=v)),
@@ -257,7 +268,7 @@ function general(){
     el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Teintes des LED',curseur(cfg.teinte,1,4,.1,v=>v==1?'brutes':'× '+(+v).toFixed(1).replace('.',','),v=>cfg.teinte=v)),
     el('p',{style:'margin-top:8px',textContent:'Monte les teintes si les couleurs pastel paraissent blanches sur tes sticks. Le jeu n’annonce pas l’autodestruction : l’outil la déduit de ton bouton, et un second appui l’annule. Règle la durée sur celle affichée en jeu.'}),
     el('label',{className:'l',style:'margin-bottom:22px'},el('input',{type:'checkbox',checked:cfg.tir_arme_prete,onchange(e){cfg.tir_arme_prete=e.target.checked;enreg()}}),'Animer le tir seulement si une arme est prête'),
-    el('div',{className:'t',style:'grid-template-columns:140px 1fr;margin-bottom:16px'},'Dossier du jeu',el('input',{type:'text',value:cfg.dossier_jeu,title:'Le dossier LIVE, qui contient Game.log. Pris en compte au prochain lancement de l’outil.',ariaLabel:'Dossier du jeu',onchange(e){cfg.dossier_jeu=e.target.value;enreg()}})),
+    el('div',{className:'t',style:'grid-template-columns:140px 1fr;margin-bottom:16px'},'Dossier du jeu',el('input',{type:'text',value:cfg.dossier_jeu,title:'Le dossier LIVE, qui contient Game.log. ',ariaLabel:'Dossier du jeu',onchange(e){cfg.dossier_jeu=e.target.value;enreg()}})),
     tit('Sauvegarde'),el('div',{className:'l'},
      el('button',{textContent:'Exporter mes réglages',onclick(){const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(cfg,null,1)],{type:'application/json'})),download:'starled.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}),
      el('button',{textContent:'Importer',onclick(){$('fic').click()}}),
@@ -322,24 +333,27 @@ function test(){if(vue!='Test')return;
 setInterval(()=>{if(vue=='Test'){
     if(Date.now()-actif>120000&&!scene)return aller('Effets'); // ne pas masquer le vrai jeu
     const x={...S};delete x.fin;post('/simu',JSON.stringify(x))}
-  if(vue=='Animations')montrerEtape();if(vue=='Blueprints')bpSuivre()},1000);
+  if(vue=='Joysticks')jySuivre();if(vue=='Animations')montrerEtape();if(vue=='Blueprints')bpSuivre();else relancer()},1000);
+/* ---------- Application du bureau ---------- */
+if(window.starled){document.body.classList.add('appli');$('quit').remove();
+  document.querySelector('header').append(el('div',{className:'fen'},...[['reduire','Réduire','M2 9h8'],['agrandir','Agrandir','M2.5 2.5h7v7h-7Z'],['fermer','Fermer (Starled reste dans la barre)','M2.5 2.5l7 7M9.500 2.500l-7 7']].map(([a,t,d])=>{const b=el('button',{className:'nu',title:t,ariaLabel:t,onclick(){window.starled.fenetre(a)}}),s=svg('svg',{viewBox:'0 0 12 12',width:12,height:12});s.append(svg('path',{d,fill:'none',stroke:'currentColor','stroke-width':1.3}));b.append(s);return b})))}
 /* ---------- Commun ---------- */
 function aller(v){if(v==vue)return tout();
   if(vue=='Test'){stop();clearTimeout(adT);S=S0();post('/simu','null')}
-  if(vue=='Animations'){stop2()}
+  if(enTest)tester(false);
   if(vue=='Blueprints')bpQuitter();
   const av=vue;vue=v;if(av=='Animations')montrerEtape();if(v!='Réglages')appr=null;
   if(v=='Effets'&&!cfg.regles.includes(sel))sel=duPage()[0]||null;
   if(v=='Animations'&&!cfg.animations.includes(an)){an=cfg.animations[0]||null;et=0}
   document.querySelector('.pop')?.remove();tout();if(v=='Test')met(S0())}
-function tout(){nav();accent();history.replaceState(0,'','#'+vue);({Effets(){liste();edit()},Blueprints:bpOuvrir,Animations:anim,Constructeurs:marques,Test:test,'Réglages':general})[vue]()}
-let apprBp=null,V={},etaitRelie=false,avant=new Set();
+function tout(){nav();accent();history.replaceState(0,'','#'+vue);({Effets(){liste();edit()},Blueprints:bpOuvrir,Animations:anim,Constructeurs:marques,Test:test,Joysticks(){jyCle='';jySuivre();jyFlux()},'Réglages':general})[vue]()}
+let apprBp=null,V={},etaitRelie=false,vu1=false,avant=new Set();
 function flux(){const s=new EventSource('/flux');
   s.onmessage=e=>{const am=F.marque;F=JSON.parse(e.data);if(!F.g)return;
     if(am!=F.marque)accent();if(am!=F.marque&&!document.querySelector('.pop')){if(vue=='Effets'){liste();if(!$('ed').contains(document.activeElement))edit()}if(vue=='Animations')anim()}
-    if(F.relie&&!etaitRelie&&(vue=='Test'||vue=='Animations'))aller('Effets'); // le jeu arrive : on lui rend les LED
+    if(F.relie&&!etaitRelie&&vue=='Test'&&vu1)aller('Effets'); // le jeu arrive : on lui rend les LED
     if(F.relie&&!etaitRelie)bpSeul=false;
-    etaitRelie=F.relie;
+    etaitRelie=F.relie;vu1=true;
     const cible=vue=='Test'?V.Test:vue=='Effets'||vue=='Blueprints'?V[vue]:vue=='Animations'&&joue?D:null;
     if(cible)'gd'.split('').forEach((k,i)=>F[k].forEach((c,l)=>cible[i].mettre(l,'#'+c)));
     const a=F.etats.filter(x=>x!='toujours').map(lib).join(', ')+(F.bouton?'\nDernier bouton : '+F.bouton[1]+' '+F.bouton[2]:'');
@@ -347,7 +361,7 @@ function flux(){const s=new EventSource('/flux');
     const n=new Set(F.etats.filter(x=>x!='bouton')),plus=[...n].filter(x=>!avant.has(x));
     if(avant.size&&plus.length){hist.unshift(new Date().toLocaleTimeString('fr')+'  '+plus.map(lib).join(', '));hist.length=Math.min(hist.length,7);if($('hist'))$('hist').textContent=hist.join('\n')}avant=n;
     if(F.bouton&&F.bouton[0]!=vuB){vuB=F.bouton[0];if(apprBp){apprBp([F.bouton[1],F.bouton[2]]);apprBp=null}if(appr){const l=cfg.touches[appr],b=[F.bouton[1],F.bouton[2]];if(!l.some(x=>x+''==b+''))l.push(b);appr=null;enreg();general()}}
-    if(vue=='Blueprints')bpFlux();surligne();etat()};
+    if(vue=='Blueprints')bpFlux();jyFlux();surligne();etat()};
   s.onerror=()=>{F={erreur:'Outil arrêté, relance-le'};etat()}}
 (async()=>{[C,cfg,ori]=await Promise.all(['/catalogue','/config','/defaut'].map(u=>fetch(u).then(r=>r.json())));
   sauve=JSON.stringify(cfg);
@@ -357,7 +371,7 @@ function flux(){const s=new EventSource('/flux');
   $('neuve').onchange=e=>{const v=e.target.value;e.target.value='';creer(v)};
   $('plus').onclick=()=>{const n={nom:'Nouvel effet',page,actif:true,quand:'perso1',valeur:'',anim:'flash',cote:'deux',zones:['anneau'],couleurs:['@vif','@base'],vitesse:0,duree:600,priorite:85};cfg.regles.push(n);sel=n;enreg();liste();edit()};
   $('av').onclick=()=>{dec-=parP();liste()};$('ap').onclick=()=>{dec+=parP();liste()};
-  $('quit').onclick=()=>{if(confirm('Éteindre l’outil ? Les LED ne réagiront plus au jeu.'))fetch('/quitter',{method:'POST',headers:H})};
+  if($('quit'))$('quit').onclick=()=>{if(confirm('Éteindre l’outil ? Les LED ne réagiront plus au jeu.'))fetch('/quitter',{method:'POST',headers:H})};
   $('undo').onclick=annuler;$('undo').disabled=true;
   for(const t of['pointerdown','keydown'])addEventListener(t,()=>actif=Date.now(),true);
   addEventListener('keydown',e=>{if(e.ctrlKey&&e.key=='z'&&!/^(text)$/.test(e.target.type||'')){e.preventDefault();annuler()}});
