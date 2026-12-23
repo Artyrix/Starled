@@ -1,5 +1,6 @@
 //! Page de réglage, servie sur ce PC seulement (127.0.0.1).
 use crate::{anim::{position, ANIMS}, config::{Config, Regle, PAGES, TOUCHES, ZONES}, signaux::CATALOGUE};
+use crate::simu::Simu;
 use serde_json::json;
 use std::{io, sync::Arc, time::Duration};
 use tokio::{
@@ -12,6 +13,10 @@ pub enum Ordre {
     Lire(oneshot::Sender<String>),
     Ecrire(Box<Config>, oneshot::Sender<Result<(), String>>),
     Essai(Box<Regle>),
+    /// État simulé, à renouveler ; None = fin du test.
+    Simu(Option<Box<Simu>>),
+    /// Évènement simulé que la télémétrie ne porte pas dans son état.
+    Evt(String),
     Quitter,
 }
 
@@ -113,6 +118,7 @@ async fn client(mut s: TcpStream, p: Arc<Partage>) -> io::Result<()> {
     const J: &str = "application/json";
     match (verbe, chemin) {
         ("GET", "/") => repondre(&mut s, "200 OK", "text/html", PAGE).await,
+        ("GET", "/qui") => repondre(&mut s, "200 OK", "text/plain", "solr-telemetrie").await,
         ("GET", "/catalogue") => repondre(&mut s, "200 OK", J, &catalogue()).await,
         ("GET", "/defaut") => {
             repondre(&mut s, "200 OK", J, &serde_json::to_string(&Config::defaut())?).await
@@ -155,6 +161,17 @@ async fn client(mut s: TcpStream, p: Arc<Partage>) -> io::Result<()> {
             }
             Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
         },
+        ("POST", "/simu") => match serde_json::from_slice(&corps) {
+            Ok(x) => {
+                let _ = p.ordres.send(Ordre::Simu(x));
+                repondre(&mut s, "200 OK", "text/plain", "ok").await
+            }
+            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
+        },
+        ("POST", "/evt") => {
+            let _ = p.ordres.send(Ordre::Evt(String::from_utf8_lossy(&corps).into_owned()));
+            repondre(&mut s, "200 OK", "text/plain", "ok").await
+        }
         ("POST", "/quitter") => {
             let r = repondre(&mut s, "200 OK", "text/plain", "ok").await;
             let _ = p.ordres.send(Ordre::Quitter);

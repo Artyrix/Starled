@@ -26,6 +26,9 @@ pub struct Moteur {
     derniere_arme_prete: Option<Instant>,
     aux_commandes_vu: Option<Instant>,
     essai: Option<(Regle, Instant)>,
+    /// Page de test : le jeu est simulé.
+    pub simu: bool,
+    pub tir_force: bool,
 }
 
 impl Moteur {
@@ -41,6 +44,8 @@ impl Moteur {
             derniere_arme_prete: None,
             aux_commandes_vu: None,
             essai: None,
+            simu: false,
+            tir_force: false,
         }
     }
 
@@ -87,6 +92,30 @@ impl Moteur {
         mien
     }
 
+    /// Entre dans la simulation ou en sort, en repartant de zéro.
+    pub fn simuler(&mut self, oui: bool) {
+        if self.simu != oui {
+            let cfg = self.cfg.clone();
+            let boutons = std::mem::take(&mut self.boutons);
+            *self = Self { simu: oui, boutons, ..Self::new(cfg) };
+        }
+    }
+
+    pub fn armer(&mut self, oui: bool, t: Instant) {
+        if oui != self.autodestruction.is_some() {
+            self.autodestruction = oui.then_some(t);
+        }
+    }
+
+    pub fn evenement(&mut self, id: &'static str, t: Instant) {
+        self.debut.insert(id, t);
+    }
+
+    /// En test, le compte à rebours est raccourci.
+    pub fn rebours_s(&self) -> f32 {
+        if self.simu { 10.0 } else { self.cfg.autodestruction_s }
+    }
+
     pub fn essayer(&mut self, r: Regle, t: Instant) {
         self.essai = Some((r, t));
     }
@@ -103,6 +132,9 @@ impl Moteur {
         if !self.relie {
             e.insert("jeu_absent");
         }
+        if !e.contains("aux_commandes") {
+            e.insert("hors_vaisseau");
+        }
         if !self.boutons.is_empty() {
             e.insert("bouton");
         }
@@ -111,7 +143,7 @@ impl Moteur {
                 e.insert(p);
             }
         }
-        if self.tenu("tir").is_some() {
+        if self.tir_force || self.tenu("tir").is_some() {
             if e.contains("op_minage") {
                 e.insert("tir_minage");
             } else if e.contains("op_recup") {
@@ -144,11 +176,11 @@ impl Moteur {
         if let Some(d) = self.autodestruction {
             let s = t.duration_since(d).as_secs_f32();
             // Au-delà, elle a été annulée autrement (clavier, autre joueur).
-            if s > self.cfg.autodestruction_s + 5.0 {
+            if s > self.rebours_s() + 5.0 {
                 self.autodestruction = None;
             } else {
                 e.insert("autodestruction");
-                self.s.valeurs.insert("rebours", (s / self.cfg.autodestruction_s).min(1.0));
+                self.s.valeurs.insert("rebours", (s / self.rebours_s()).min(1.0));
             }
         }
         self.debut.retain(|id, _| genre(id) == Some('p') || e.contains(id));
@@ -360,6 +392,36 @@ mod tests {
         m.trame(Some(m.s.clone()), s(20_000));
         m.aux_commandes_vu = None;
         assert!(!m.destruction("AEGS_Gladius", false, s(20_000)), "celui d'un autre joueur");
+    }
+
+    #[test]
+    fn cycle_du_vaisseau_simule() {
+        use crate::simu::Simu;
+        let (mut m, t) = moteur();
+        m.simuler(true);
+        let mut x = Simu::default();
+        let pas = |m: &mut Moteur, x: &Simu| passer(m, x.trame(), t);
+        assert!(pas(&mut m, &x).is_empty());
+        assert!(m.etats(t).contains("hors_vaisseau"));
+        let i = m.images(t).0;
+        assert!(i[0].values().all(|c| *c == i[0][&0] && c[0] > 0 && c[0] < 80), "blanc tamisé partout");
+        x.vaisseau = true;
+        assert_eq!(pas(&mut m, &x), ["monte"]);
+        assert!(m.etats(t).contains("moteur_coupe") && !m.etats(t).contains("hors_vaisseau"));
+        x.allume = true;
+        assert_eq!(pas(&mut m, &x), ["allumage"]);
+        x.boucliers_coupes = true;
+        assert_eq!(pas(&mut m, &x), ["bouclier_off"]);
+        x.boucliers_coupes = false;
+        assert_eq!(pas(&mut m, &x), ["bouclier_on"]);
+        x.boucliers[0] = 0.6;
+        assert_eq!(pas(&mut m, &x), ["degat_bouclier"]);
+        x.allume = false;
+        assert_eq!(pas(&mut m, &x), ["extinction"]);
+        x.vaisseau = false;
+        assert_eq!(pas(&mut m, &x), ["descend"]);
+        m.simuler(false);
+        assert!(m.etats(t).contains("jeu_absent"));
     }
 
     #[test]

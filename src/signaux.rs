@@ -15,6 +15,7 @@ pub const CATALOGUE: &[(&str, char, &str)] = &[
     ("armistice", 'e', "Zone d'armistice"),
     ("recherche", 'e', "Recherché (crimestat)"),
     ("oxygene_bas", 'e', "Oxygène bas"),
+    ("hors_vaisseau", 'e', "Hors d'un vaisseau (repos)"),
     ("aux_commandes", 'e', "Aux commandes"),
     ("moteur_coupe", 'e', "Vaisseau éteint"),
     ("mode_scm", 'e', "Mode SCM"),
@@ -70,6 +71,14 @@ pub const CATALOGUE: &[(&str, char, &str)] = &[
     ("change_armes", 'p', "Changement de groupe d'armes"),
     ("monte", 'p', "Prise des commandes"),
     ("descend", 'p', "Quitte les commandes"),
+    ("allumage", 'p', "Vaisseau : allumage"),
+    ("extinction", 'p', "Vaisseau : extinction"),
+    ("bouclier_on", 'p', "Boucliers rallumés"),
+    ("bouclier_off", 'p', "Boucliers coupés à l'instant"),
+    ("decollage", 'p', "Décollage"),
+    ("atterrissage", 'p', "Atterrissage"),
+    ("boost_debut", 'p', "Boost : départ"),
+    ("cale_quantum", 'p', "Quantum : calibration prête"),
     ("detruit", 'p', "Vaisseau détruit"),
     ("qt_depart", 'p', "Quantum : départ"),
     ("qt_arrivee", 'p', "Quantum : arrivée"),
@@ -405,11 +414,35 @@ pub fn lire(f: &TelemetryStreamResponse, av: &Signaux) -> Signaux {
         s.valeurs.extend(ids.into_iter().zip(f));
         s.valeurs.insert("bouclier", b.level);
         // Couper les boucliers fait aussi baisser leur niveau : pas un impact.
-        if meme && baisse && bouclier && allume && !av.etats.contains("bouclier_coupe") {
+        if meme && baisse && bouclier && allume && !av.etats.contains("bouclier_coupe") && !av.etats.contains("moteur_coupe") {
             s.evts.push("degat_bouclier");
         }
     }
     s.etats.extend(e);
+    if meme {
+        // (état, évènement quand il apparaît, évènement quand il disparaît)
+        for (id, debut, fin) in [
+            ("moteur_coupe", "extinction", "allumage"),
+            ("bouclier_coupe", "bouclier_off", if allume { "bouclier_on" } else { "" }),
+            ("pose", "atterrissage", "decollage"),
+            ("boost", "boost_debut", ""),
+        ] {
+            let ev = match (av.etats.contains(id), s.etats.contains(id)) {
+                (false, true) => debut,
+                (true, false) => fin,
+                _ => "",
+            };
+            if !ev.is_empty() {
+                s.evts.push(ev);
+            }
+        }
+        let cal = |x: &Signaux| {
+            x.etats.contains("qt_alignement") && x.valeurs.get("qt_calibration").is_some_and(|c| *c >= 0.999)
+        };
+        if cal(&s) && !cal(av) {
+            s.evts.push("cale_quantum");
+        }
+    }
     if s.etats.contains("alerte_impact") && !av.etats.contains("alerte_impact")
         && meme && !s.evts.contains(&"degat_coque") && !s.evts.contains(&"degat_bouclier")
     {

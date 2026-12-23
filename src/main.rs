@@ -4,6 +4,7 @@ use solr_telemetrie::{
     entrees, journal,
     moteur::Moteur,
     signaux::lire,
+    simu::Simu,
     usb::{self, Cible, Cote, Image},
     web::{self, Ordre, Partage},
 };
@@ -15,15 +16,17 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::{
-    net::TcpListener,
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
     signal::unix::{signal, SignalKind},
     sync::{mpsc, watch},
 };
 
 const AIDE: &str = "solr-telemetrie : LED des SOL-R selon ce qui se passe en jeu (outil non officiel)
 
-  solr-telemetrie           suit le jeu et sert la page de réglage http://127.0.0.1:8472
+  solr-telemetrie           suit le jeu et sert la page de réglage http://127.0.0.1:8490
   solr-telemetrie ouvrir    pareil, et ouvre la page
+  solr-telemetrie test      pareil, sur la page de test
   solr-telemetrie demo      joue tous les effets actifs, sans le jeu
   solr-telemetrie sticks    vérifie l'accès aux deux sticks
 
@@ -36,8 +39,9 @@ const COTES: [Cote; 2] = [Cote::Gauche, Cote::Droite];
 async fn main() {
     let a: Vec<String> = env::args().skip(1).collect();
     let r = match a.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [] => suivre(false).await,
-        ["ouvrir"] => suivre(true).await,
+        [] => suivre(None).await,
+        ["ouvrir"] => suivre(Some("")).await,
+        ["test"] => suivre(Some("#Test")).await,
         ["demo"] => demo(),
         ["sticks"] => sticks(),
         _ => {
@@ -118,9 +122,21 @@ fn phrase() -> Result<Passphrase, String> {
         .ok_or_else(|| format!("{p} est vide"))
 }
 
-fn ouvrir_page(port: u16) {
+/// Est-ce notre outil qui écoute sur ce port ?
+async fn est_nous(port: u16) -> bool {
+    let essai = async {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).await?;
+        s.write_all(format!("GET /qui HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n").as_bytes()).await?;
+        let mut r = Vec::new();
+        s.take(1000).read_to_end(&mut r).await?;
+        std::io::Result::Ok(r.ends_with(b"solr-telemetrie"))
+    };
+    matches!(tokio::time::timeout(Duration::from_secs(1), essai).await, Ok(Ok(true)))
+}
+
+fn ouvrir_page(port: u16, ancre: &str) {
     let r = Command::new("xdg-open")
-        .arg(format!("http://127.0.0.1:{port}"))
+        .arg(format!("http://127.0.0.1:{port}/{ancre}"))
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn();
@@ -129,23 +145,32 @@ fn ouvrir_page(port: u16) {
     }
 }
 
-async fn suivre(page: bool) -> Result<(), String> {
-    let port: u16 = env::var("SOLR_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8472);
-    let ecoute = match TcpListener::bind(("127.0.0.1", port)).await {
-        Ok(l) => l,
-        Err(_) if page => {
-            println!("Déjà lancé : j'ouvre la page.");
-            ouvrir_page(port);
-            return Ok(());
+async fn suivre(page: Option<&str>) -> Result<(), String> {
+    let fixe: Option<u16> = env::var("SOLR_PORT").ok().and_then(|p| p.parse().ok());
+    let mut trouve = None;
+    for port in fixe.map_or(8490..=8499, |p| p..=p) {
+        match TcpListener::bind(("127.0.0.1", port)).await {
+            Ok(l) => {
+                trouve = Some((l, port));
+                break;
+            }
+            Err(_) if est_nous(port).await => {
+                println!("Déjà lancé : http://127.0.0.1:{port}");
+                if let Some(a) = page {
+                    ouvrir_page(port, a);
+                }
+                return Ok(());
+            }
+            Err(_) => {} // pris par un autre programme
         }
-        Err(e) => return Err(format!("port {port} : {e} (outil déjà lancé ?)")),
-    };
+    }
+    let (ecoute, port) = trouve.ok_or("aucun port libre pour la page de réglage")?;
     let (otx, mut ordres) = mpsc::unbounded_channel();
     let (ftx, flux) = watch::channel("{}".to_owned());
     tokio::spawn(web::servir(ecoute, Arc::new(Partage { ordres: otx, flux, port })));
     println!("Réglages : http://127.0.0.1:{port}");
-    if page {
-        ouvrir_page(port);
+    if let Some(a) = page {
+        ouvrir_page(port, a);
     }
 
     let mut m = Moteur::new(Config::charger());
@@ -179,6 +204,7 @@ async fn suivre(page: bool) -> Result<(), String> {
     let mut relie = false;
     let mut dernier = serde_json::Value::Null;
     let mut appuis = 0u64;
+    let mut simu: Option<(Box<Simu>, Instant)> = None;
     println!("En attente du jeu…");
     loop {
         tokio::select! {
@@ -187,6 +213,8 @@ async fn suivre(page: bool) -> Result<(), String> {
             r = rx.frames.changed(), if tache.is_some() && erreur.is_empty() => {
                 if r.is_err() {
                     erreur = "le client de télémétrie s'est arrêté".into();
+                } else if simu.is_some() {
+                    let _ = rx.frames.borrow_and_update(); // le test a la main
                 } else {
                     let s = rx.frames.borrow_and_update().as_ref().map(|f| lire(f, &m.s));
                     for e in m.trame(s, Instant::now()) {
@@ -214,9 +242,27 @@ async fn suivre(page: bool) -> Result<(), String> {
                     let _ = tx.send(r);
                 }
                 Ordre::Essai(r) => m.essayer(*r, Instant::now()),
+                Ordre::Simu(x) => {
+                    m.simuler(x.is_some());
+                    simu = x.map(|x| (x, Instant::now()));
+                }
+                Ordre::Evt(id) => if simu.is_some() { evenement(&mut m, &id) },
                 Ordre::Quitter => break,
             },
-            _ = tic.tick() => {}
+            _ = tic.tick() => {
+                // Page de test fermée : on revient au vrai jeu.
+                if simu.as_ref().is_some_and(|x| x.1.elapsed() > Duration::from_secs(5)) {
+                    simu = None;
+                    m.simuler(false);
+                }
+                if let Some((x, _)) = &simu {
+                    let t = Instant::now();
+                    m.tir_force = x.tir;
+                    m.armer(x.autodestruction && x.vaisseau, t);
+                    let s = lire(&x.trame(), &m.s);
+                    m.trame(Some(s), t);
+                }
+            }
         }
         let (img, etats) = m.images(Instant::now());
         if ftx.receiver_count() > 1 {
@@ -224,7 +270,7 @@ async fn suivre(page: bool) -> Result<(), String> {
             e.sort_unstable();
             let h = |i: &Image| i.values().map(|[r, v, b]| format!("{r:02x}{v:02x}{b:02x}")).collect::<Vec<_>>();
             let t = serde_json::json!({
-                "g": h(&img[0]), "d": h(&img[1]), "etats": e, "bouton": dernier, "relie": relie,
+                "g": h(&img[0]), "d": h(&img[1]), "etats": e, "bouton": dernier, "relie": relie, "simu": simu.is_some(),
                 "vaisseau": m.s.vaisseau, "erreur": erreur,
                 "sticks": cibles.each_ref().map(|c| c.erreur.lock().unwrap().clone()),
             }).to_string();
@@ -255,6 +301,27 @@ async fn suivre(page: bool) -> Result<(), String> {
     tokio::time::sleep(Duration::from_millis(500)).await;
     // Les fils de lecture bloquent sur les joysticks : on n'attend pas leur fin.
     std::process::exit(0)
+}
+
+fn evenement(m: &mut Moteur, id: &str) {
+    let t = Instant::now();
+    match id {
+        "detruit" => {
+            m.armer(false, t);
+            m.evenement("detruit", t);
+        }
+        "mort" | "a_terre" => {
+            m.s.etats.remove("mort");
+            m.s.etats.remove("a_terre");
+            m.s.etats.insert(if id == "mort" { "mort" } else { "a_terre" });
+        }
+        "reapparition" => {
+            m.s.etats.remove("mort");
+            m.s.etats.remove("a_terre");
+            m.evenement("reapparition", t);
+        }
+        _ => {}
+    }
 }
 
 fn journaliser(e: &str, m: &Moteur) {

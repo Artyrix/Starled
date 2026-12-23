@@ -39,6 +39,10 @@ input[type=color]{width:38px;height:30px;padding:2px}
 input{accent-color:var(--a)}input[type=checkbox]{width:15px;height:15px}
 #gen{grid-column:2/4;display:none;grid-template-columns:1fr 1fr;gap:26px;align-content:start}
 .gen #gen{display:grid}.gen #liste,.gen #edit{display:none}
+.test #gen{grid-template-columns:1fr 1fr;gap:12px 26px}
+fieldset{border:0;border-top:1px solid var(--b);padding:8px 0 0;min-width:0}legend{color:var(--g);font-size:12px;font-weight:600;padding-right:8px}
+fieldset .l{gap:6px}fieldset button{padding:7px 12px;user-select:none}button:disabled{opacity:.35;cursor:default;border-color:var(--b)}
+#gen .large{grid-column:1/3}#sc.on{min-width:190px}
 .t{display:grid;grid-template-columns:125px 1fr auto;gap:10px;align-items:center;min-height:40px;border-bottom:1px solid var(--b)}
 p{color:var(--g);font-size:12.5px;margin:6px 0 10px}
 .err{color:#ff7a6b}
@@ -72,9 +76,9 @@ function enreg(){clearTimeout(minut);minut=setTimeout(async()=>{
   etat();setTimeout(()=>{if(msg=='Enregistré'){msg='';etat()}},1500)},250)}
 const essai=r=>fetch('/essai',{method:'POST',headers:H,body:JSON.stringify(r)});
 function etat(){const e=msg&&msg!='Enregistré'||F.erreur||(F.sticks||[]).filter(Boolean).join(', ');
-  $('st').textContent=msg||F.erreur||((F.sticks||[]).some(Boolean)?'Sticks : '+e:F.relie?'Relié au jeu'+((F.etats||[]).includes('aux_commandes')?' · '+F.vaisseau:''):'En attente du jeu');
+  $('st').textContent=msg||F.erreur||((F.sticks||[]).some(Boolean)?'Sticks : '+e:F.simu?'Test en cours, jeu simulé':F.relie?'Relié au jeu'+((F.etats||[]).includes('aux_commandes')?' · '+F.vaisseau:''):'En attente du jeu');
   $('st').className='s'+(e?' err':'');$('st').title=$('st').textContent}
-function nav(){$('nav').replaceChildren(...[...C.pages,'Boutons et réglages'].map(p=>el('button',{textContent:p,className:p==page?'on':'',onclick(){page=p;dec=0;sel=cfg.regles.find(r=>r.page==p)||null;tout()}})))}
+function nav(){$('nav').replaceChildren(...['Test',...C.pages,'Boutons et réglages'].map(p=>el('button',{textContent:p,className:p==page?'on':'',onclick(){page=p;dec=0;sel=cfg.regles.find(r=>r.page==p)||null;tout()}})))}
 const duPage=()=>cfg.regles.filter(r=>r.page==page).sort((a,b)=>b.priorite-a.priorite);
 const parP=()=>Math.max(4,Math.floor(($('m').clientHeight-105)/31));
 function liste(){
@@ -130,7 +134,62 @@ function general(){
     el('p',{textContent:'Le jeu n’indique pas l’autodestruction : l’outil la déduit de ton bouton. Un second appui annule. Règle le rebours sur la durée affichée en jeu.'}),
     el('label',{className:'l'},el('input',{type:'checkbox',checked:cfg.tir_arme_prete,onchange(e){cfg.tir_arme_prete=e.target.checked;enreg()}}),'Tir animé seulement si une arme est prête'),
     el('div',{className:'bas'},el('button',{textContent:'Remettre tous les effets d’origine',onclick(){if(confirm('Remplacer tous tes effets par ceux d’origine ?')){cfg.regles=structuredClone(ori.regles);sel=null;enreg();tout()}}}))))}
-function tout(){const g=page=='Boutons et réglages';$('m').className=g?'gen':'';if(!g)appr=null;nav();g?general():(liste(),edit())}
+const S0=()=>({vaisseau:false,allume:false,mode:2,siege:3,coque:1,boucliers:[1,1,1,1],boucliers_coupes:false,leurres:50,brouilleurs:50,arme:'Laser Repeater',groupe:0,tir:false,autodestruction:false,missile:false,proximite:false,boost:false,reserve:1,train:1,pose:false,decouple:false,hydrogene:1,oxygene:1,crime:0,argent:10000,qt:2,qt_charge:0,qt_calibration:0,qt_trajet:0});
+let S=S0(),file=Promise.resolve(),seq=0,scene='',adT=0;
+const post=(u,b)=>file=file.then(()=>fetch(u,{method:'POST',headers:H,body:b})).catch(()=>{});
+const evt=i=>post('/evt',i),dodo=ms=>new Promise(r=>setTimeout(r,ms));
+function met(o){Object.assign(S,o);if(!S.vaisseau){const c=S;S=S0();S.crime=c.crime;S.argent=c.argent;S.oxygene=c.oxygene}
+  clearTimeout(adT);if(S.autodestruction){const d=S.fin||=Date.now()+10000;adT=setTimeout(boum,d-Date.now())}else delete S.fin;
+  const x={...S};delete x.fin;if(page=='Test')post('/simu',JSON.stringify(x));test()}
+async function boum(){evt('detruit');met({vaisseau:false,autodestruction:false})}
+const touche=i=>{const b=[...S.boucliers],plein=!S.boucliers_coupes&&S.allume&&b[i]>0;if(plein){b[i]=Math.max(0,+(b[i]-.25).toFixed(2));met({boucliers:b})}else met({coque:Math.max(.05,+(S.coque-.15).toFixed(2))})};
+async function saut(k=()=>true){
+  for(let i=0;i<=20&&k();i++){met({mode:1,qt:3,qt_charge:Math.min(1,i/12),qt_calibration:i/20});await dodo(140)}
+  await dodo(600);
+  for(let i=0;i<=40&&k();i++){met({qt:4,qt_trajet:i/40});await dodo(130)}
+  if(k()){met({qt:5,qt_charge:0,qt_calibration:0,qt_trajet:0});await dodo(1500);met({qt:2})}}
+async function jouer(nom,etapes){const n=++seq,k=()=>n==seq&&page=='Test';
+  for(const[t,f,ms]of etapes){if(!k())return;scene=nom+' : '+t;await f(k);test();await dodo(ms)}
+  if(k()){scene='';test()}}
+const tourne=()=>jouer('Scène',[
+ ['à pied, au repos',()=>met(S0()),2500],['montée à bord',()=>met({vaisseau:true}),3600],['allumage',()=>met({allume:true}),3200],
+ ['décollage',()=>{met({pose:true});return dodo(900).then(()=>met({pose:false}))},1600],['boost',()=>met({boost:true,reserve:.6}),1500],
+ ['saut quantum',async k=>{met({boost:false,reserve:1});await saut(k)},700],['passage en SCM',()=>met({mode:2}),1400],
+ ['missile en approche',()=>met({missile:true}),1600],['leurre',()=>met({leurres:S.leurres-1}),1000],['on riposte',()=>met({missile:false,tir:true}),2500],
+ ['bouclier avant touché',()=>{met({tir:false});touche(0)},900],['encore',()=>touche(0),700],['encore',()=>met({boucliers:[0,1,1,1]}),1200],
+ ['coque touchée',()=>met({coque:.6}),1200],['coque critique',()=>met({coque:.18}),2200],
+ ['autodestruction',()=>met({autodestruction:true}),10300],['explosion',()=>{},3200]]);
+const stop=()=>{seq++;scene=''};
+function test(){if(page!='Test')return;
+  const G=$('gen'),v=S.vaisseau,a=v&&S.allume;
+  const B=(t,f,on,ok=true)=>el('button',{textContent:t,className:on?'on':'',disabled:!ok,onclick(){stop();f()}});
+  const Q=(t,...b)=>el('fieldset',{},el('legend',{textContent:t}),el('div',{className:'l'},...b));
+  const T=(t,k,ok=a)=>B(t,()=>met({[k]:!S[k]}),S[k],ok);
+  const tir=el('button',{textContent:'Tirer (maintenir)',className:S.tir?'on':'',disabled:!a,id:'tir'});
+  const go=x=>{if(S.tir!=x){stop();S.tir=x;const y={...S};delete y.fin;post('/simu',JSON.stringify(y));tir.className=x?'on':''}};
+  tir.onpointerdown=e=>{go(true);try{tir.setPointerCapture(e.pointerId)}catch{}};tir.onpointerup=tir.onpointercancel=()=>go(false);
+  tir.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();go(true)}};tir.onkeyup=()=>go(false);tir.onblur=()=>go(false);
+  const pc=x=>Math.round(x*100)+' %',f=document.activeElement?.textContent;
+  G.replaceChildren(
+   el('div',{className:'large l'},el('button',{id:'sc',className:scene?'on':'',textContent:scene?'Arrêter la scène':'Jouer une scène complète',onclick(){if(scene){stop();met(S0())}else tourne()}}),
+     el('span',{textContent:scene||'Clique dans l’ordre : monter, allumer, puis ce que tu veux. Les joysticks réagissent en vrai.',style:'color:var(--g)'})),
+   Q('Vaisseau',B('Au repos, à pied',()=>met(S0()),!v),B('Monter à bord',()=>met({vaisseau:true}),false,!v),B('Allumer',()=>met({allume:true}),false,v&&!S.allume),B('Éteindre',()=>met({allume:false}),false,a),B('Descendre',()=>met({vaisseau:false}),false,v)),
+   Q('Mode de vol',...[[2,'SCM'],[1,'NAV'],[3,'Furtif']].map(([m,t])=>B(t,()=>met({mode:m}),a&&S.mode==m,a))),
+   Q('Siège',...[[3,'Combat'],[5,'Missiles'],[6,'Scan'],[7,'Minage'],[11,'Récupération']].map(([m,t])=>B(t,()=>met({siege:m}),a&&S.siege==m,a))),
+   Q('Arme',tir,...[['Gatling','Gatling'],['Laser Repeater','Répéteur'],['Laser Cannon','Canon']].map(([m,t])=>B(t,()=>met({arme:m}),a&&S.arme==m,a)),B('Changer de groupe',()=>met({groupe:S.groupe+1}),false,a)),
+   Q('Impact sur le bouclier',...['avant','arrière','gauche','droit'].map((t,i)=>B(t[0].toUpperCase()+t.slice(1)+' '+pc(S.boucliers[i]),()=>touche(i),false,a)),T('Couper','boucliers_coupes')),
+   Q('Coque',B('Toucher la coque',()=>met({coque:Math.max(.05,+(S.coque-.15).toFixed(2))}),false,v),B('Tout réparer',()=>met({coque:1,boucliers:[1,1,1,1]}),false,v),el('span',{textContent:pc(S.coque),style:'color:var(--g)'})),
+   Q('Défense',T('Missile en approche','missile'),B('Leurre',()=>met({leurres:S.leurres-1}),false,a),B('Brouilleur',()=>met({brouilleurs:S.brouilleurs-1}),false,a)),
+   Q('Vol',B('Boost',()=>met({boost:!S.boost,reserve:S.boost?1:.7}),S.boost,a),B('Train',async()=>{const s=S.train==3;met({train:s?4:2});await dodo(1800);met({train:s?1:3})},S.train==3,a),B(S.pose?'Décoller':'Se poser',()=>met({pose:!S.pose}),S.pose,a),T('Découplé','decouple')),
+   Q('Quantum',B('Saut complet',()=>{const n=++seq;saut(()=>n==seq&&page=='Test')},S.qt==3||S.qt==4,a)),
+   Q('Alertes',T('Proximité','proximite'),B('Hydrogène bas',()=>met({hydrogene:S.hydrogene<.5?1:.1}),S.hydrogene<.5,a),B('Oxygène bas',()=>met({oxygene:S.oxygene<.5?1:.1}),S.oxygene<.5),B('Crimestat +1',()=>met({crime:S.crime+1})),B('Argent gagné',()=>met({argent:S.argent+500}))),
+   Q('Autodestruction (10 s)',B(S.autodestruction?'Annuler':'Armer',()=>met({autodestruction:!S.autodestruction}),S.autodestruction,a),B('Exploser maintenant',boum,false,v)),
+   Q('Personnage',B('À terre',()=>evt('a_terre')),B('Mort',()=>evt('mort')),B('Réapparaître',()=>evt('reapparition'))));
+  if(f)[...G.querySelectorAll('button')].find(b=>b.textContent==f)?.focus()}
+setInterval(()=>{if(page=='Test'){const x={...S};delete x.fin;post('/simu',JSON.stringify(x))}},1000);
+function tout(){const g=page=='Boutons et réglages',t=page=='Test';if(!t&&enTest){stop();clearTimeout(adT);S=S0();post('/simu','null')}
+  if(t&&!enTest)met(S0());enTest=t;$('m').className=t?'gen test':g?'gen':'';if(!g)appr=null;nav();t?test():g?general():(liste(),edit())}
+let enTest=false;
 function flux(){const s=new EventSource('/flux');
   s.onmessage=e=>{F=JSON.parse(e.data);if(!F.g)return;
     for(const k of 'gd')F[k].forEach((c,l)=>{const x=$(k+l);if(x.dataset.c!=c){x.dataset.c=c;x.setAttribute('fill','#'+c)}});
@@ -144,6 +203,6 @@ function flux(){const s=new EventSource('/flux');
   $('plus').onclick=()=>{const n={nom:'Nouvel effet',page,actif:true,quand:'perso1',valeur:'',anim:'flash',cote:'deux',zones:['anneau'],couleurs:['#ffffff'],vitesse:0,duree:600,priorite:85};cfg.regles.push(n);sel=n;enreg();liste();edit()};
   $('av').onclick=()=>{dec-=parP();liste()};$('ap').onclick=()=>{dec+=parP();liste()};
   $('quit').onclick=()=>fetch('/quitter',{method:'POST',headers:H});
-  const h=decodeURIComponent(location.hash.slice(1));if(h=='Boutons et réglages'||C.pages.includes(h))page=h;
+  const h=decodeURIComponent(location.hash.slice(1));if(['Test','Boutons et réglages'].includes(h)||C.pages.includes(h))page=h;
   sel=duPage()[0]||null;tout();flux();addEventListener('resize',()=>{if(!$('m').className)liste()})})();
 </script></body></html>

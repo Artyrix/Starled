@@ -4,5 +4,6 @@ pub mod entrees;
 pub mod journal;
 pub mod moteur;
 pub mod signaux;
+pub mod simu;
 pub mod usb;
 pub mod web;

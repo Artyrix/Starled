@@ -12,6 +12,9 @@ pub const ANIMS: &[(&str, &str)] = &[
     ("alterne", "Gyrophare"),
     ("etincelles", "Étincelles"),
     ("flash", "Flash"),
+    ("initialisation", "Initialisation des systèmes"),
+    ("demarrage", "Montée en puissance"),
+    ("extinction", "Extinction progressive"),
     ("balayage", "Balayage"),
     ("explosion", "Explosion"),
     ("jauge", "Jauge"),
@@ -108,6 +111,46 @@ pub fn led(anim: &str, led: u8, i: usize, n: usize, ctx: &Ctx) -> (C, f32) {
             entre(hasard(led as u32, pas as u32).powi(2) * (1.0 - pas.fract() * 0.6))
         }
         "flash" => (liste(ctx, ctx.p), (1.0 - ctx.p.powi(2)).max(0.0)),
+        // Chaque LED grésille à son tour, se stabilise, puis tout valide en deux éclats.
+        "initialisation" => {
+            let seuil = 0.05 + hasard(led as u32, 3) * 0.55;
+            let bruit = hasard(led as u32 + 40, (ctx.dt * 20.0) as u32);
+            let k = if ctx.p < seuil {
+                if bruit > 0.9 { 0.3 } else { 0.0 }
+            } else if ctx.p < seuil + 0.2 {
+                if bruit > 0.45 { 1.0 } else { 0.05 }
+            } else if ctx.p > 0.84 {
+                if ((ctx.p - 0.84) / 0.16 * 2.0).fract() < 0.5 { 0.0 } else { 1.0 }
+            } else {
+                0.55
+            };
+            (liste(ctx, ctx.p).map(|v| v * k), ((1.0 - ctx.p) * 25.0).clamp(0.0, 1.0))
+        }
+        // L'anneau se remplit, les boutons suivent, le pouce s'allume en dernier.
+        "demarrage" => {
+            let seuil = match led {
+                0x00 => 0.8,
+                0x01..=0x03 => 0.02,
+                _ if ANNEAU.contains(&led) => 0.08 + rang * 0.45,
+                _ => 0.55 + (359.0 - y + (x - CENTRE.0).abs()) / 1000.0,
+            };
+            let d = ctx.p - seuil;
+            let k = if d < 0.0 { 0.0 } else { 0.55 + 0.45 * (1.0 - d * 9.0).max(0.0) };
+            let eclat = if ctx.p > 0.88 { 1.0 - k } else { 0.0 };
+            (liste(ctx, ctx.p).map(|v| v * (k + eclat)), ((1.0 - ctx.p) * 10.0).clamp(0.0, 1.0))
+        }
+        "extinction" => {
+            let seuil = 0.12 + hasard(led as u32, 11) * 0.6;
+            let bruit = hasard(led as u32 + 90, (ctx.dt * 18.0) as u32);
+            let k = if ctx.p < seuil {
+                1.0 - ctx.p * 0.5
+            } else if ctx.p < seuil + 0.14 && bruit > 0.5 {
+                0.5
+            } else {
+                0.0
+            };
+            (liste(ctx, ctx.p).map(|v| v * k), 1.0)
+        }
         "balayage" => {
             let front = 370.0 - ctx.p * 420.0; // du bas vers le pouce
             let d = y - front;

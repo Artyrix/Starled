@@ -5,7 +5,8 @@ Star Citizen. Il lit la télémétrie officielle, les boutons des deux joysticks
 Il n'agit jamais dans le jeu, et rien ne sort de ce PC. Contact (support, vie privée) : l'auteur du projet.
 
 ## Utilisation
-Raccourci « LED SOL-R (Star Citizen) », ou `solr-telemetrie ouvrir` : page http://127.0.0.1:8472.
+Raccourci « LED SOL-R (Star Citizen) », ou `solr-telemetrie ouvrir` : page http://127.0.0.1:8490.
+Page de test : raccourci « Test LED SOL-R » ou onglet Test (jeu simulé, vraies LED).
 Fermer la page laisse l'outil tourner ; le bouton Arrêter l'éteint.
 
 Un effet = **quand** (état ou évènement) + **animation** + **zones** + **couleurs** + vitesse, durée,
