@@ -204,6 +204,10 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
     let mut relie = false;
     let mut dernier = serde_json::Value::Null;
     let mut appuis = 0u64;
+    // SOLR_JOURNAL=1 : note chaque changement d'état, pour comprendre ce que le jeu envoie.
+    let suivi = env::var_os("SOLR_JOURNAL").is_some();
+    let mut avant = std::collections::HashSet::new();
+    let origine = Instant::now();
     let mut simu: Option<(Box<Simu>, Instant)> = None;
     println!("En attente du jeu…");
     loop {
@@ -241,7 +245,9 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
                     if r.is_ok() { m.cfg = *c; }
                     let _ = tx.send(r);
                 }
-                Ordre::Essai(r) => m.essayer(*r, Instant::now()),
+                Ordre::Essai(Some(r)) => m.essayer(*r, Instant::now()),
+                Ordre::Essai(None) => m.arreter_essai(),
+                Ordre::Etape(e) => m.apercu(e.map(|e| *e), Instant::now()),
                 Ordre::Simu(x) => {
                     m.simuler(x.is_some());
                     simu = x.map(|x| (x, Instant::now()));
@@ -265,6 +271,12 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
             }
         }
         let (img, etats) = m.images(Instant::now());
+        if suivi && etats != avant {
+            let plus: Vec<_> = etats.difference(&avant).collect();
+            let moins: Vec<_> = avant.difference(&etats).collect();
+            println!("[{:.1}] +{plus:?} -{moins:?}", origine.elapsed().as_secs_f32());
+            avant = etats.clone();
+        }
         if ftx.receiver_count() > 1 {
             let mut e: Vec<_> = etats.into_iter().collect();
             e.sort_unstable();

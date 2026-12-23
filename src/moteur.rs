@@ -1,7 +1,7 @@
 //! Applique les règles : quel effet est actif, et la couleur finale de chaque LED.
 use crate::{
     anim::{self, Ctx},
-    config::{leds, Config, Cotes, Regle},
+    config::{leds, Animation, Config, Cotes, Etape, Hex, Regle},
     entrees::{led_du_bouton, Bouton},
     signaux::{genre, Signaux},
     usb::{Cote, Image, Rgb},
@@ -26,6 +26,8 @@ pub struct Moteur {
     derniere_arme_prete: Option<Instant>,
     aux_commandes_vu: Option<Instant>,
     essai: Option<(Regle, Instant)>,
+    /// Étape en cours de dessin dans l'éditeur, à renouveler.
+    apercu: Option<(Etape, Instant)>,
     /// Page de test : le jeu est simulé.
     pub simu: bool,
     pub tir_force: bool,
@@ -44,6 +46,7 @@ impl Moteur {
             derniere_arme_prete: None,
             aux_commandes_vu: None,
             essai: None,
+            apercu: None,
             simu: false,
             tir_force: false,
         }
@@ -118,6 +121,14 @@ impl Moteur {
 
     pub fn essayer(&mut self, r: Regle, t: Instant) {
         self.essai = Some((r, t));
+    }
+
+    pub fn arreter_essai(&mut self) {
+        self.essai = None;
+    }
+
+    pub fn apercu(&mut self, e: Option<Etape>, t: Instant) {
+        self.apercu = e.map(|e| (e, t));
     }
 
     fn tenu(&self, touche: &str) -> Option<Instant> {
@@ -209,6 +220,12 @@ impl Moteur {
             };
             self.peindre(&mut toile, r, dt, v);
         }
+        // Dans l'éditeur, on ne voit que l'animation dessinée.
+        self.apercu.take_if(|(_, d)| t.duration_since(*d) > Duration::from_secs(4));
+        if let Some((e, _)) = &self.apercu {
+            let vu = |l: &[Option<Hex>; 20]| l.map(|c| c.map_or([0.0; 3], |c| c.0.map(f32::from)));
+            toile = if self.essai.is_some() { [[[0.0; 3]; 20]; 2] } else { [vu(&e.g), vu(&e.d)] };
+        }
         if let Some((r, d)) = &self.essai {
             let dt = t.duration_since(*d);
             let fin = if r.duree > 0 { Duration::from_millis(r.duree as u64) } else { ESSAI };
@@ -238,6 +255,21 @@ impl Moteur {
             _ if r.quand == "tir" => 8.0,
             _ => 1.0,
         };
+        let perso = self.cfg.animation(&r.anim).map(|a| {
+            let total = a.total();
+            let ms = dt.as_secs_f32() * 1000.0;
+            let t = if !r.valeur.is_empty() {
+                // L'avancement suit la valeur ; juste sous la fin, pour ne pas reboucler.
+                valeur.clamp(0.0, 0.9999) * total
+            } else if r.vitesse > 0.0 {
+                ms * r.vitesse
+            } else if r.quand == "tir" && a.boucle {
+                ms * hz * total / 1000.0 // un tour par coup
+            } else {
+                ms
+            };
+            (a, t)
+        });
         let couleurs: Vec<Rgb> = r.couleurs.iter().map(|c| c.0).collect();
         let ctx = Ctx {
             couleurs: &couleurs,
@@ -258,12 +290,69 @@ impl Moteur {
                 .collect();
             let l = leds(&r.zones, &appuyes);
             for (i, led) in l.iter().enumerate() {
-                let (c, a) = anim::led(&r.anim, *led, i, l.len(), &ctx);
+                let (c, a) = match perso {
+                    Some((x, t)) => x.led(k == 1, *led as usize, t),
+                    None => anim::led(&r.anim, *led, i, l.len(), &ctx),
+                };
                 let x = &mut toile[k][*led as usize];
                 *x = std::array::from_fn(|j| x[j] + (c[j] - x[j]) * a);
             }
         }
     }
+}
+
+/// Transforme un effet d'origine en étapes modifiables.
+pub fn decouper(r: &Regle) -> Animation {
+    let couleurs: Vec<Rgb> = r.couleurs.iter().map(|c| c.0).collect();
+    let hz = if r.vitesse > 0.0 { r.vitesse } else if r.quand == "tir" { 8.0 } else { 1.0 };
+    let a = r.anim.as_str();
+    let valeur = matches!(a, "jauge" | "degrade");
+    let boucle = matches!(a, "respiration" | "clignote" | "impulsion" | "coeur" | "rotation" | "alterne" | "etincelles" | "rebours");
+    let net = matches!(a, "fixe" | "clignote" | "alterne" | "etincelles" | "initialisation" | "extinction");
+    let total = match a {
+        "fixe" => 1000.0,
+        "etincelles" => 12_000.0 / hz,
+        "rebours" => 1000.0,
+        _ if boucle => 1000.0 / hz,
+        _ if valeur || r.duree == 0 => 1000.0,
+        _ => r.duree as f32,
+    }
+    .min(60_000.0);
+    let n = match a {
+        "fixe" => 1,
+        "clignote" | "alterne" => 2,
+        "etincelles" => 24,
+        _ if valeur => 16,
+        _ if boucle => ((total / 25.0) as usize).clamp(2, 16),
+        _ => ((total / 70.0) as usize).clamp(4, 40),
+    };
+    let l = match leds(&r.zones, &[]) {
+        l if l.is_empty() => (0..20).collect(),
+        l => l,
+    };
+    let etapes = (0..n)
+        .map(|i| {
+            let k = (i as f32 + if net { 0.5 } else { 0.0 }) / n as f32;
+            // La dernière image d'une jauge doit être la valeur pleine.
+            let valeur = if a == "rebours" { 0.0 } else { i as f32 / (n - 1).max(1) as f32 };
+            let ctx = Ctx { couleurs: &couleurs, dt: k * total / 1000.0, p: k, hz, valeur };
+            let mut x = [None; 20];
+            for (i, led) in l.iter().enumerate() {
+                let (c, o) = anim::led(a, *led, i, l.len(), &ctx);
+                if o > 0.06 {
+                    x[*led as usize] = Some(Hex(c.map(|v| (v * o).round().clamp(0.0, 255.0) as u8)));
+                }
+            }
+            let cote = |c| if r.cote == Cotes::Deux || r.cote == c { x } else { [None; 20] };
+            Etape {
+                ms: ((total / n as f32) as u32).clamp(20, 10_000),
+                fondu: !net,
+                g: cote(Cotes::Gauche),
+                d: cote(Cotes::Droite),
+            }
+        })
+        .collect();
+    Animation { id: "x".into(), nom: r.nom.clone(), boucle, etapes }
 }
 
 #[cfg(test)]
@@ -422,6 +511,44 @@ mod tests {
         assert_eq!(pas(&mut m, &x), ["descend"]);
         m.simuler(false);
         assert!(m.etats(t).contains("jeu_absent"));
+    }
+
+    #[test]
+    fn effets_convertis_en_etapes() {
+        for r in Config::defaut().regles {
+            let mut c = Config::defaut();
+            let a = decouper(&r);
+            let visible = a.etapes.iter().any(|e| e.g.iter().chain(&e.d).any(|c| c.is_some()));
+            assert!(visible, "{}", r.nom);
+            let mut s = r.clone();
+            s.anim = "perso:x".into();
+            c.animations = vec![a];
+            c.regles = vec![s];
+            c.verifier().unwrap();
+        }
+    }
+
+    #[test]
+    fn animation_perso_jouee_par_un_effet() {
+        let (mut m, t) = moteur();
+        let e = |c| Etape { ms: 100, fondu: false, g: [Some(Hex(c)); 20], d: [None; 20] };
+        m.cfg.animations = vec![Animation { id: "x".into(), nom: "x".into(), boucle: true, etapes: vec![e([240, 0, 0]), e([0, 240, 0])] }];
+        let mut r = m.cfg.regles.iter().find(|r| r.quand == "toujours").unwrap().clone();
+        (r.anim, r.zones) = ("perso:x".into(), vec!["led:0".into()]);
+        m.cfg.regles = vec![r];
+        let ms = Duration::from_millis;
+        m.images(t);
+        assert_eq!(m.images(t + ms(50)).0[0][&0], [240, 0, 0]);
+        let i = m.images(t + ms(150)).0;
+        assert_eq!((i[0][&0], i[0][&1], i[1][&0]), ([0, 240, 0], [0; 3], [0; 3]));
+        // Suivi d'une valeur : plein = dernière étape.
+        m.cfg.regles[0].valeur = "coque".into();
+        m.s.valeurs.insert("coque", 1.0);
+        assert_eq!(m.images(t + ms(20)).0[0][&0], [0, 240, 0]);
+        // L'éditeur passe devant, puis rend la main.
+        m.apercu(Some(e([0, 0, 240])), t);
+        assert_eq!(m.images(t + ms(20)).0[0][&5], [0, 0, 240]);
+        assert_eq!(m.images(t + ms(5000)).0[0][&5], [0; 3]);
     }
 
     #[test]

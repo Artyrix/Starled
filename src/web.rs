@@ -1,5 +1,5 @@
 //! Page de réglage, servie sur ce PC seulement (127.0.0.1).
-use crate::{anim::{position, ANIMS}, config::{Config, Regle, PAGES, TOUCHES, ZONES}, signaux::CATALOGUE};
+use crate::{anim::{position, ANIMS}, config::{Config, Etape, Regle, PAGES, TOUCHES, ZONES}, moteur::decouper, signaux::CATALOGUE};
 use crate::simu::Simu;
 use serde_json::json;
 use std::{io, sync::Arc, time::Duration};
@@ -12,7 +12,9 @@ use tokio::{
 pub enum Ordre {
     Lire(oneshot::Sender<String>),
     Ecrire(Box<Config>, oneshot::Sender<Result<(), String>>),
-    Essai(Box<Regle>),
+    /// None = arrêter l'essai.
+    Essai(Option<Box<Regle>>),
+    Etape(Option<Box<Etape>>),
     /// État simulé, à renouveler ; None = fin du test.
     Simu(Option<Box<Simu>>),
     /// Évènement simulé que la télémétrie ne porte pas dans son état.
@@ -27,7 +29,7 @@ pub struct Partage {
 }
 
 const PAGE: &str = include_str!("page.html");
-const MAX: usize = 1 << 20;
+const MAX: usize = 8 << 20;
 
 pub async fn servir(l: TcpListener, p: Arc<Partage>) {
     loop {
@@ -159,6 +161,17 @@ async fn client(mut s: TcpStream, p: Arc<Partage>) -> io::Result<()> {
                 let _ = p.ordres.send(Ordre::Essai(r));
                 repondre(&mut s, "200 OK", "text/plain", "ok").await
             }
+            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
+        },
+        ("POST", "/etape") => match serde_json::from_slice(&corps) {
+            Ok(e) => {
+                let _ = p.ordres.send(Ordre::Etape(e));
+                repondre(&mut s, "200 OK", "text/plain", "ok").await
+            }
+            Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
+        },
+        ("POST", "/convertir") => match serde_json::from_slice(&corps) {
+            Ok(r) => repondre(&mut s, "200 OK", J, &serde_json::to_string(&decouper(&r))?).await,
             Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
         },
         ("POST", "/simu") => match serde_json::from_slice(&corps) {

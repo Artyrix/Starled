@@ -2,145 +2,280 @@
 <html lang="fr"><head><meta charset="utf-8"><title>LED SOL-R</title>
 <meta name="viewport" content="width=device-width">
 <style>
-:root{--f:#0d1013;--p:#15191e;--b:#272e36;--t:#dfe5ea;--g:#8b96a1;--a:#e8883a}
+/* Châssis neutre : les seules couleurs à l'écran sont celles des LED. */
+:root{--f:#121314;--p:#1a1c1e;--h:#25282b;--b:#303438;--t:#e9eaeb;--g:#969ca2;--on:#e9eaeb;--sur:#121314}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden}
-body{background:var(--f);color:var(--t);font:14px/1.35 system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr}
-button,select,input{font:inherit;color:inherit;background:#1d2329;border:1px solid var(--b);border-radius:5px;padding:5px 9px}
-button{cursor:pointer}button:hover{border-color:#46525e}
-button.on{background:var(--a);border-color:var(--a);color:#14100b}
-:focus-visible{outline:2px solid var(--a);outline-offset:1px}
-header{display:flex;gap:6px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--b)}
-header h1{font-size:15px;font-weight:600;margin-right:14px}
-header .s{margin-left:auto;color:var(--g);text-align:right;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-main{display:grid;grid-template-columns:minmax(300px,1.15fr) minmax(250px,.9fr) minmax(380px,1.3fr);min-height:0}
-main>section{padding:14px 16px;border-right:1px solid var(--b);min-height:0;min-width:0;overflow:hidden}
-h2{font-size:12px;font-weight:600;color:var(--g);margin-bottom:10px}
-#vue{display:flex;flex-direction:column}
-#sticks{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1;min-height:0}
-#sticks figure{min-height:0;display:flex;flex-direction:column}
-#sticks svg{flex:1;min-height:0;width:100%}
-figcaption{text-align:center;color:var(--g);font-size:12px}
-#actifs{color:var(--g);height:58px;overflow:hidden;font-size:12px;margin-top:8px}
-.r{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;height:31px;padding:0 8px;border-radius:5px;cursor:pointer}
-.r:hover{background:var(--p)}.r.sel{background:#222a32}
-.r.off span{color:#5d6771}.r.joue span{color:var(--a)}
-.r i{display:flex}.r i b{width:11px;height:14px}
-.r button{padding:1px 8px;font-size:12px}
-.bas{display:flex;gap:6px;margin-top:10px;align-items:center}
-#ed{display:grid;grid-template-columns:104px 1fr;gap:9px 12px;align-items:center;align-content:start}
-#ed>label,#ed>em{color:var(--g);font-style:normal}
-#ed select,#ed input[type=text]{width:100%}
-.l{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
-.l input[type=range]{flex:1;min-width:60px;padding:0}.l output{width:112px;color:var(--g);text-align:right}
-.l button.z{padding:3px 8px;font-size:12.5px}
-input[type=color]{width:38px;height:30px;padding:2px}
-.c{position:relative}.c button{position:absolute;top:-6px;right:-6px;padding:0;width:16px;height:16px;line-height:12px;border-radius:8px;font-size:11px}
-input{accent-color:var(--a)}input[type=checkbox]{width:15px;height:15px}
-#gen{grid-column:2/4;display:none;grid-template-columns:1fr 1fr;gap:26px;align-content:start}
-.gen #gen{display:grid}.gen #liste,.gen #edit{display:none}
-.test #gen{grid-template-columns:1fr 1fr;gap:12px 26px}
-fieldset{border:0;border-top:1px solid var(--b);padding:8px 0 0;min-width:0}legend{color:var(--g);font-size:12px;font-weight:600;padding-right:8px}
-fieldset .l{gap:6px}fieldset button{padding:7px 12px;user-select:none}button:disabled{opacity:.35;cursor:default;border-color:var(--b)}
-#gen .large{grid-column:1/3}#sc.on{min-width:190px}
-.t{display:grid;grid-template-columns:125px 1fr auto;gap:10px;align-items:center;min-height:40px;border-bottom:1px solid var(--b)}
-p{color:var(--g);font-size:12.5px;margin:6px 0 10px}
-.err{color:#ff7a6b}
+body{background:var(--f);color:var(--t);font:14px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template-rows:54px minmax(0,1fr)}
+button,select,input{font:inherit;color:inherit;background:var(--h);border:1px solid transparent;border-radius:6px;padding:6px 10px}
+button{cursor:pointer;white-space:nowrap}button:hover{border-color:#5a6066}
+button.on{background:var(--on);color:var(--sur)}
+button:disabled{opacity:.35;cursor:default;border-color:transparent}
+button.nu{background:none}
+:focus-visible{outline:2px solid #fff;outline-offset:1px}
+input{accent-color:var(--on)}input[type=checkbox]{width:15px;height:15px}
+header{display:flex;align-items:stretch;gap:4px;padding:0 18px;background:var(--p)}
+header h1{font-size:16px;font-weight:650;align-self:center;margin-right:22px}
+header nav{display:flex}
+header nav button{background:none;border:0;border-radius:0;padding:0 15px;color:var(--g);box-shadow:none}
+header nav button:hover{color:var(--t)}
+header nav button.on{background:none;color:var(--t);box-shadow:inset 0 -3px var(--on)}
+#st{margin-left:auto;align-self:center;color:var(--g);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 12px}
+#st.err{color:#ff8d80}header>button{align-self:center}
+main{display:none;min-height:0;gap:1px}
+main>*{padding:18px 20px;min-width:0;min-height:0;overflow:hidden}
+main>*+*{border-left:1px solid var(--b)}
+body[data-v=Effets] #Effets{display:grid;grid-template-columns:minmax(280px,1fr) minmax(300px,.95fr) minmax(400px,1.25fr)}
+body[data-v=Animations] #Animations{display:grid;grid-template-columns:222px minmax(0,1fr) 276px}
+body[data-v=Test] #Test{display:grid;grid-template-columns:minmax(280px,1fr) minmax(0,2.2fr)}
+body[data-v=Réglages] #Réglages{display:grid;grid-template-columns:1fr 1fr}
+h2{font-size:15px;font-weight:600;margin-bottom:12px}
+p{color:var(--g);font-size:13px;margin:4px 0 12px;max-width:62ch}
+.l{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.col{display:flex;flex-direction:column}
+.sticks{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:0}
+.sticks figure{min-height:0;display:flex;flex-direction:column}
+.sticks svg,.carte svg{flex:1;min-height:0;width:100%;touch-action:none}
+figcaption{text-align:center;color:var(--g);font-size:12.5px}
+.halo{opacity:.34;pointer-events:none}
+.peint .led{cursor:crosshair}.peint .led:hover{stroke:#fff;stroke-width:3}
+.actifs{color:var(--g);font-size:12.5px;height:70px;overflow:hidden;margin-top:10px;white-space:pre-line}
+.r{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;height:34px;padding:0 8px;border-radius:6px;cursor:pointer}
+.r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r:hover{background:var(--p)}.r.sel{background:var(--h)}.r.off span{color:#6b7177}
+.r.joue span{font-weight:650}.r.joue span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:4px;background:var(--on);margin-right:7px;vertical-align:1px}
+.r .band{width:44px;height:12px;border-radius:3px}
+.r button{padding:2px 9px;font-size:12.5px;background:none;color:var(--g)}.r:hover button,.r.sel button{background:#34383c;color:var(--t)}
+.cat{margin-bottom:12px;gap:4px}.cat button{padding:4px 10px}.cat button:not(.on){background:none;color:var(--g)}
+.bas{margin-top:12px}
+.form{display:grid;grid-template-columns:92px minmax(0,1fr);gap:9px 14px;align-items:center;align-content:start}
+.form>em{color:var(--g);font-style:normal}
+.form select,.form input[type=text],.outils select,.outils input[type=text]{width:100%}
+.form button.z{padding:4px 9px;font-size:13px}
+.carte{display:flex;gap:12px;height:158px;align-items:center}.carte svg{flex:0 0 128px;height:100%}.carte .l{flex:1}
+.cur{display:flex;gap:10px;align-items:center}.cur input{flex:1;min-width:50px;padding:0}.cur output{width:108px;color:var(--g);text-align:right}
+input[type=color]{width:40px;height:32px;padding:3px}
+.c{position:relative}.c button{position:absolute;top:-6px;right:-6px;padding:0;width:16px;height:16px;line-height:13px;border-radius:8px;font-size:11px;background:#4a4f54}
+.outils{display:flex;flex-direction:column;gap:7px}.outils h2{margin:9px 0 1px}.outils h2:first-child{margin-top:0}
+.pal{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}.pal button{height:24px;padding:0;border-radius:5px}
+.pal button.on{outline:2px solid #fff;outline-offset:2px}
+.outils .deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.outils .deux button{padding:5px 6px;font-size:13px}
+.vide{background:repeating-linear-gradient(45deg,#2b2f32 0 4px,#1a1c1e 4px 8px)!important;color:var(--t)}
+#frise{display:flex;gap:3px;height:74px;margin-top:12px}
+#frise button{flex:1 1 0;min-width:0;max-width:92px;padding:3px;display:flex;flex-direction:column;gap:2px;background:var(--p);overflow:hidden}
+#frise button.on{background:var(--on)}
+#frise i{flex:1;width:100%;border-radius:2px;min-height:0}
+#frise small{font-size:11px;color:var(--g);text-align:center}#frise .on small{color:var(--sur)}
+#frise.serre small{display:none}
+.an{display:block;width:100%;text-align:left;background:none;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis}
+.t{display:grid;grid-template-columns:140px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:44px;border-bottom:1px solid var(--b)}
+#essais{display:grid;grid-template-columns:1fr 1fr;gap:10px 30px;align-content:start}
+#essais .large{grid-column:1/3;margin-bottom:4px}
+fieldset{border:0;padding:0;min-width:0}legend{color:var(--g);font-size:13px;margin-bottom:5px;padding:0}
+#essais button{user-select:none}.scene button{font-weight:600}
+.hist{color:var(--g);font-size:13px;white-space:pre-line;height:150px;overflow:hidden}
+@media(max-height:800px){main>*{padding:13px 18px}.form{gap:7px 14px}.carte{height:136px}.outils{gap:5px}#essais{gap:7px 26px}#essais button{padding:5px 9px}}
+@media(prefers-reduced-motion:no-preference){button,.r{transition:background .12s,color .12s}}
 </style></head><body>
-<header><h1>LED SOL-R</h1><nav id="nav" class="l"></nav><div class="s" id="st" role="status"></div><button id="quit">Arrêter</button></header>
-<main id="m">
-<section id="vue"><h2>En direct</h2><div id="sticks"></div><div id="actifs"></div></section>
-<section id="liste"><h2 id="tl"></h2><div id="rs"></div><div class="bas"><button id="plus">Ajouter un effet</button><button id="av" aria-label="Page précédente">‹</button><button id="ap" aria-label="Page suivante">›</button></div></section>
-<section id="edit"><h2>Effet choisi</h2><div id="ed"></div></section>
-<section id="gen"></section>
-</main>
+<header><h1>LED SOL-R</h1><nav id="nav"></nav><div id="st" role="status"></div><button class="nu" id="undo" title="Ctrl+Z">Annuler</button><button class="nu" id="quit" title="Éteint l’outil, les LED reviennent au bleu">Arrêter l’outil</button></header>
+<div style="display:contents">
+<main id="Effets"><section class="col"><h2>En direct</h2><div class="sticks" id="v1"></div><div class="actifs"></div></section>
+<section><div class="l cat" id="cat"></div><div id="rs"></div><div class="l bas"><button id="plus">Nouvel effet</button><button id="av" aria-label="Page précédente">‹</button><button id="ap" aria-label="Page suivante">›</button></div></section>
+<section class="form" id="ed"></section></main>
+<main id="Animations"><section class="col"><h2>Mes animations</h2><div id="ans" style="flex:1;min-height:0;overflow:hidden"></div><select id="neuve" aria-label="Nouvelle animation"></select></section>
+<section class="col"><div class="l" id="barre"></div><div class="sticks peint" id="v2" style="margin-top:8px"></div><div id="frise"></div><div class="l bas" id="etapes"></div></section>
+<section class="outils" id="outils"></section></main>
+<main id="Test"><section class="col"><h2>En direct</h2><div class="sticks" id="v3"></div><div class="actifs"></div></section><section id="essais"></section></main>
+<main id="Réglages"><section id="g1"></section><section id="g2"></section></main>
+</div>
+<input type="file" id="fic" accept=".json" hidden>
 <script>
 const $=i=>document.getElementById(i),H={'X-Solr':'1','Content-Type':'application/json'};
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
 const NT={tir:'Tir',autodestruction:'Autodestruction',perso1:'Perso 1',perso2:'Perso 2',perso3:'Perso 3',perso4:'Perso 4'};
-let C,cfg,ori,page='Combat',sel=null,dec=0,appr=null,vuB=0,F={},minut,msg='';
+const VUES=['Effets','Animations','Test','Réglages'],AN=[4,5,6,11,12,13,14,15],TOUT=['pouce','logo','anneau','boutons_gauche','boutons_droite'];
+const PAL=['#ffffff','#ffd080','#ffa020','#ff4000','#ff0000','#ff0060','#ff20ff','#8020ff','#2040ff','#0090ff','#20ffff','#00ff90','#40ff20','#c0ff00','#38342c','#000000'];
+let C,cfg,ori,vue='Effets',page='Combat',sel=null,dec=0,appr=null,vuB=0,F={},minut,msg='',sauve='',passe=[],actif=Date.now(),hist=[];
+let an=null,et=0,outil='#ffffff',jumeau=true,joue=false,finJeu=0,copie=null;
 const lib=i=>(C.signaux.find(s=>s[0]==i)||[])[2]||i, gen=i=>(C.signaux.find(s=>s[0]==i)||[])[1];
-const N='http://www.w3.org/2000/svg';
-function stick(id,nom){
-  const s=document.createElementNS(N,'svg');s.setAttribute('viewBox','20 20 300 360');
-  s.innerHTML='<path d="M128 40q42-34 84 0l-8 130q58 28 58 92t-58 96q-34 24-68 0-58-32-58-96t58-92z" fill="#15191e" stroke="#2b333b"/>';
-  C.positions.forEach(([x,y],l)=>{
-    const b=l>=7&&l<=10||l>=16,r=document.createElementNS(N,b?'rect':'circle');
-    const A=b?{x:x-13,y:y-10,width:26,height:20,rx:4}:{cx:x,cy:y,r:l==0?17:l<4?7:11};
-    for(const k in A)r.setAttribute(k,A[k]);
-    r.setAttribute('stroke','#39434d');r.id=id+l;s.append(r)});
-  return el('figure',{},s,el('figcaption',{textContent:nom}))}
-function enreg(){clearTimeout(minut);minut=setTimeout(async()=>{
-  try{const r=await fetch('/config',{method:'PUT',headers:H,body:JSON.stringify(cfg)});
-  msg=r.ok?'Enregistré':'Non enregistré : '+await r.text()}catch{msg='Outil arrêté'}
-  etat();setTimeout(()=>{if(msg=='Enregistré'){msg='';etat()}},1500)},250)}
-const essai=r=>fetch('/essai',{method:'POST',headers:H,body:JSON.stringify(r)});
-function etat(){const e=msg&&msg!='Enregistré'||F.erreur||(F.sticks||[]).filter(Boolean).join(', ');
-  $('st').textContent=msg||F.erreur||((F.sticks||[]).some(Boolean)?'Sticks : '+e:F.simu?'Test en cours, jeu simulé':F.relie?'Relié au jeu'+((F.etats||[]).includes('aux_commandes')?' · '+F.vaisseau:''):'En attente du jeu');
-  $('st').className='s'+(e?' err':'');$('st').title=$('st').textContent}
-function nav(){$('nav').replaceChildren(...['Test',...C.pages,'Boutons et réglages'].map(p=>el('button',{textContent:p,className:p==page?'on':'',onclick(){page=p;dec=0;sel=cfg.regles.find(r=>r.page==p)||null;tout()}})))}
+const clone=x=>structuredClone(x),persoDe=r=>r.anim.startsWith('perso:')?cfg.animations.find(a=>'perso:'+a.id==r.anim):null;
+const total=a=>a.etapes.reduce((s,e)=>s+e.ms,0),neufId=()=>Math.random().toString(36).slice(2,10);
+const N='http://www.w3.org/2000/svg',svg=(t,a)=>{const e=document.createElementNS(N,t);for(const k in a)e.setAttribute(k,a[k]);return e};
+/* Dessin d'un stick ; rend {fig, mettre(led,couleur|null)} */
+function stick(nom,surLed){
+  const s=svg('svg',{viewBox:'22 24 296 350'}),L=[],HA=[];
+  s.append(svg('path',{d:'M128 44q42-34 84 0l-9 126q59 28 59 92t-58 96q-34 24-68 0-58-32-58-96t59-92z',fill:'#1e2123',stroke:'#3a3f43','stroke-width':1.5}),svg('circle',{cx:170,cy:262,r:28,fill:'#17191b',stroke:'#303438'}));
+  C.positions.forEach(([x,y],l)=>{const b=l>=7&&l<=10||l>=16,r=l==0?18:l<4?7.5:12,
+    f=(k,o)=>b?svg('rect',{x:x-14*k,y:y-11*k,width:28*k,height:22*k,rx:4*k,...o}):svg('circle',{cx:x,cy:y,r:r*k,...o});
+    HA[l]=f(b?1.17:1.38,{class:'halo',fill:'none'});L[l]=f(1,{class:'led',fill:'#000',stroke:'#4b5156','stroke-width':1.2});
+    L[l].dataset.l=l;s.append(HA[l])});
+  s.append(...L);
+  if(surLed)surLed(s);
+  const vu=[];
+  return{fig:nom?el('figure',{},s,el('figcaption',{textContent:nom})):s,s,L,mettre(l,c){if(vu[l]===c)return;vu[l]=c;
+    L[l].setAttribute('fill',c||'#1a1c1e');L[l].setAttribute('stroke-dasharray',c?'':'3 3');HA[l].setAttribute('fill',!c||c=='#000000'?'none':c)}}}
+/* Enregistrement et annulation */
+const poster=(u,b)=>fetch(u,{method:'POST',headers:H,body:JSON.stringify(b)});
+async function garder(){clearTimeout(minut);minut=0;const t=JSON.stringify(cfg);if(t==sauve)return;
+  try{const r=await fetch('/config',{method:'PUT',headers:H,body:t});
+    if(r.ok){passe.push(sauve);if(passe.length>60)passe.shift();sauve=t;msg='Enregistré'}else msg='Non enregistré : '+await r.text()}
+  catch{msg='Outil arrêté'}
+  $('undo').disabled=!passe.length;etat();if(msg=='Enregistré')setTimeout(()=>{if(msg=='Enregistré'){msg='';etat()}},1200)}
+function enreg(){clearTimeout(minut);minut=setTimeout(garder,300)}
+async function annuler(){if(minut)await garder();if(!passe.length)return;const t=passe.pop();
+  const nom=sel&&sel.nom,i=an&&an.id;cfg=JSON.parse(t);
+  await fetch('/config',{method:'PUT',headers:H,body:t});sauve=t;$('undo').disabled=!passe.length;
+  sel=cfg.regles.find(r=>r.nom==nom&&r.page==page)||duPage()[0]||null;an=cfg.animations.find(a=>a.id==i)||cfg.animations[0]||null;et=Math.min(et,an?an.etapes.length-1:0);tout()}
+async function essai(r){if(minut)await garder();return poster('/essai',r)}
+function etat(){const st=(F.sticks||[]).filter(Boolean),e=F.erreur||st.join(', '),m=msg&&msg!='Enregistré';
+  $('st').textContent=msg||(st.length?'Sticks : ':'')+e||(F.simu?'Jeu simulé':F.relie?'Relié au jeu'+((F.etats||[]).includes('aux_commandes')?', '+F.vaisseau:''):'En attente du jeu');
+  $('st').className=m||e?'err':'';$('st').title=$('st').textContent}
+function nav(){$('nav').replaceChildren(...VUES.map(v=>el('button',{textContent:v,className:v==vue?'on':'',onclick(){aller(v)}})));document.body.dataset.v=vue}
+const choix=(v,o,f)=>{const s=el('select',{onchange(){f(s.value)}},...o);s.value=v;return s};
+const opt=(v,t)=>el('option',{value:v,textContent:t}),tit=t=>el('h2',{textContent:t});
+function curseur(v,min,max,pas,txt,f){const o=el('output',{textContent:txt(v)});
+  return el('div',{className:'cur'},el('input',{type:'range',min,max,step:pas,value:v,oninput(e){const x=+e.target.value;o.textContent=txt(x);f(x);enreg()}}),o)}
+/* ---------- Effets ---------- */
 const duPage=()=>cfg.regles.filter(r=>r.page==page).sort((a,b)=>b.priorite-a.priorite);
-const parP=()=>Math.max(4,Math.floor(($('m').clientHeight-105)/31));
+const parP=()=>Math.max(4,Math.floor(($('Effets').clientHeight-140)/34));
+const bande=cs=>cs.length>1?'linear-gradient(90deg,'+cs.join()+')':cs[0];
+const coulDe=r=>{const a=persoDe(r);if(!a)return r.couleurs;const s=[...new Set(a.etapes.flatMap(e=>[...e.g,...e.d]).filter(c=>c&&c!='#000000'))];return s.length?s.filter((_,i)=>i%Math.ceil(s.length/6)==0):['#000000']};
 function liste(){
+  $('cat').replaceChildren(...C.pages.map(p=>el('button',{textContent:p,className:p==page?'on':'',onclick(){page=p;dec=0;sel=duPage()[0]||null;liste();edit()}})));
   const l=duPage(),n=parP();dec=Math.max(0,Math.min(dec,Math.floor((l.length-1)/n)*n));
-  $('tl').textContent='Effets, du plus prioritaire au moins prioritaire';
   $('rs').replaceChildren(...l.slice(dec,dec+n).map(r=>{
     const d=el('div',{className:'r'+(r==sel?' sel':'')+(r.actif?'':' off'),tabIndex:0,onclick(){sel=r;liste();edit()},onkeydown(e){if(e.key=='Enter'&&e.target==d)d.click()}},
       el('input',{type:'checkbox',checked:r.actif,ariaLabel:'Activer '+r.nom,onclick(e){e.stopPropagation();r.actif=e.target.checked;enreg();liste()}}),
-      el('span',{textContent:r.nom}),
-      el('i',{},...r.couleurs.map(c=>el('b',{style:'background:'+c}))),
+      el('span',{textContent:r.nom}),el('div',{className:'band',style:'background:'+bande(coulDe(r))}),
       el('button',{textContent:'Essayer',onclick(e){e.stopPropagation();essai(r)}}));
     d.r=r;return d}));
   $('av').hidden=$('ap').hidden=l.length<=n;surligne()}
 function surligne(){const e=F.etats||[];for(const d of $('rs').children)d.classList.toggle('joue',d.r.actif&&d.r.quand!='toujours'&&e.includes(d.r.quand))}
-const choix=(v,o,f)=>{const s=el('select',{onchange(){f(s.value)}},...o);s.value=v;return s};
-const opt=(v,t)=>el('option',{value:v,textContent:t});
-function curseur(v,min,max,pas,txt,f){const o=el('output',{textContent:txt(v)});
-  return el('div',{className:'l'},el('input',{type:'range',min,max,step:pas,value:v,oninput(e){const x=+e.target.value;o.textContent=txt(x);f(x);enreg()}}),o)}
+const ledsDe=z=>new Set(z.flatMap(x=>x.startsWith('led:')?[+x.slice(4)]:(C.zones.find(c=>c[0]==x)||[,,[]])[2]));
+function zonesDe(s,touche){const z=[],reste=new Set(s);for(const n of TOUT){const l=C.zones.find(c=>c[0]==n)[2];if(l.every(x=>s.has(x))){z.push(n);l.forEach(x=>reste.delete(x))}}
+  return[...z,...[...reste].sort((a,b)=>a-b).map(x=>'led:'+x),...(touche?['touche']:[])]}
+const suitValeur=a=>['jauge','degrade','rebours'].includes(a);
 function edit(){
-  const r=sel,E=$('ed');if(!r){E.replaceChildren(el('p',{textContent:'Choisis un effet dans la liste, ou ajoute-en un.'}));return}
+  const r=sel,E=$('ed');if(!r){E.replaceChildren(el('p',{style:'grid-column:1/3',textContent:'Aucun effet ici. Clique sur Nouvel effet pour en créer un.'}));return}
   const L=(t,x)=>[el('em',{textContent:t}),x],maj=(k,re)=>v=>{r[k]=v;enreg();liste();if(re)edit()};
-  const ponct=gen(r.quand)=='p',auto=r.quand=='tir'?'auto (arme)':r.anim=='coeur'?'auto (cœur)':'1 par s';
-  const bas=t=>['jauge','degrade','rebours'].includes(t);
+  const ponct=gen(r.quand)=='p',A=persoDe(r);
+  const auto=A?(r.quand=='tir'&&A.boucle?'un tour par coup':'normale'):r.quand=='tir'?'auto (arme)':r.anim=='coeur'?'auto (cœur)':'1 par s';
   const sg=g=>C.signaux.filter(s=>s[1]==g).map(s=>opt(s[0],s[2]));
+  const s=ledsDe(r.zones),t=r.zones.includes('touche'),pose=(x,b)=>{const z=zonesDe(x,b);if(z.length)maj('zones',1)(z)};
+  const carte=stick('',sv=>{sv.onclick=e=>{const l=e.target.dataset.l;if(l==null)return;const x=new Set(s);x.has(+l)?x.delete(+l):x.add(+l);pose(x,t)}});
+  const cc=coulDe(r).find(c=>c!='#000000')||'#ffffff';for(let l=0;l<20;l++){carte.mettre(l,s.has(l)?cc:null);carte.L[l].style.cursor='pointer'}
+  const change=v=>{r.anim=v;const a=persoDe(r);if(suitValeur(v)&&!r.valeur)r.valeur=v=='rebours'?'rebours':'coque';if(!suitValeur(v)&&!a)r.valeur='';if(a){r.vitesse=0;if(ponct)r.duree=Math.min(60000,total(a))}enreg();liste();edit()};
   E.replaceChildren(
-   ...L('Nom',el('input',{type:'text',value:r.nom,maxLength:40,oninput(e){r.nom=e.target.value;enreg();liste()}})),
-   ...L('Quand',choix(r.quand,[el('optgroup',{label:'Évènements'},...sg('p')),el('optgroup',{label:'États'},...sg('e'))],v=>{r.quand=v;if(gen(v)=='p'&&!r.duree)r.duree=600;enreg();liste();edit()})),
-   ...L('Animation',choix(r.anim,C.anims.map(a=>opt(...a)),v=>{r.anim=v;if(bas(v)&&!r.valeur)r.valeur=v=='rebours'?'rebours':'coque';if(!bas(v))r.valeur='';enreg();liste();edit()})),
-   ...(bas(r.anim)?L('Valeur suivie',choix(r.valeur,sg('v'),maj('valeur'))):[]),
-   ...L('Joystick',el('div',{className:'l'},...[['deux','Les deux'],['gauche','Gauche'],['droite','Droite']].map(([v,t])=>el('button',{textContent:t,className:'z'+(r.cote==v?' on':''),onclick(){maj('cote',1)(v)}})))),
-   ...L('Zones',el('div',{className:'l'},...C.zones.map(([z,t])=>el('button',{textContent:t,className:'z'+(r.zones.includes(z)?' on':''),onclick(){const x=r.zones.includes(z)?r.zones.filter(a=>a!=z):[...r.zones,z];if(x.length)maj('zones',1)(x)}})))),
-   ...L('Couleurs',el('div',{className:'l',style:'gap:12px'},...r.couleurs.map((c,i)=>el('div',{className:'c'},el('input',{type:'color',value:c,ariaLabel:'Couleur '+(i+1),oninput(e){r.couleurs[i]=e.target.value;enreg();liste()}}),...(r.couleurs.length>1?[el('button',{textContent:'×',ariaLabel:'Retirer la couleur '+(i+1),onclick(){r.couleurs.splice(i,1);enreg();liste();edit()}})]:[]))),
-     ...(r.couleurs.length<6?[el('button',{textContent:'+',ariaLabel:'Ajouter une couleur',onclick(){r.couleurs.push('#ffffff');enreg();liste();edit()}})]:[]))),
-   ...L('',el('p',{style:'margin:0',textContent:bas(r.anim)&&r.anim!='rebours'?'Première couleur : valeur vide. Dernière : valeur pleine.':r.couleurs.length>1?'La première est la plus vive.':'Une seule couleur : entre deux, on voit les effets du dessous.'})),
-   ...L('Vitesse',curseur(r.vitesse,0,15,.1,v=>v?(+v).toFixed(1)+' par s':auto,v=>r.vitesse=v)),
-   ...L('Durée',curseur(r.duree,ponct?100:0,5000,50,v=>v?(v/1000).toFixed(2)+' s':'tant que ça dure',v=>r.duree=v)),
+   ...L('Nom',el('input',{type:'text',value:r.nom,maxLength:40,ariaLabel:'Nom',oninput(e){r.nom=e.target.value;enreg();liste()}})),
+   ...L('Quand',choix(r.quand,[el('optgroup',{label:'Évènements'},...sg('p')),el('optgroup',{label:'États'},...sg('e'))],v=>{r.quand=v;if(gen(v)=='p'&&!r.duree)r.duree=A?Math.min(60000,total(A)):600;enreg();liste();edit()})),
+   ...L('Animation',el('div',{className:'l',style:'flex-wrap:nowrap'},choix(r.anim,[...(cfg.animations.length?[el('optgroup',{label:'Mes animations'},...cfg.animations.map(a=>opt('perso:'+a.id,a.nom)))]:[]),el('optgroup',{label:'Prêtes à l’emploi'},...C.anims.map(a=>opt(...a)))],change),
+     el('button',{textContent:A?'Modifier':'Personnaliser',title:A?'Ouvrir dans l’éditeur':'En faire une animation à toi, modifiable étape par étape',onclick(){A?ouvrir(A):personnaliser(r)}}))),
+   ...(suitValeur(r.anim)||A?L('Avance selon',choix(r.valeur,[...(A?[opt('','Le temps')]:[]),...sg('v')],maj('valeur',1))):[]),
+   ...L('Joystick',el('div',{className:'l'},...[['deux','Les deux'],['gauche','Gauche'],['droite','Droite']].map(([v,x])=>el('button',{textContent:x,className:'z'+(r.cote==v?' on':''),onclick(){maj('cote',1)(v)}})))),
+   ...L('LED',el('div',{className:'carte'},carte.s,el('div',{className:'l'},...C.zones.map(([z,x,ls])=>{const o=z=='touche'?t:ls.every(a=>s.has(a));return el('button',{textContent:x,className:'z'+(o?' on':''),onclick(){if(z=='touche')return pose(s,!t);const n=new Set(s);ls.forEach(a=>o?n.delete(a):n.add(a));pose(n,t)}})})))),
+   ...(A?[]:L('Couleurs',el('div',{className:'l',style:'gap:12px'},...r.couleurs.map((c,i)=>el('div',{className:'c'},el('input',{type:'color',value:c,ariaLabel:'Couleur '+(i+1),oninput(e){r.couleurs[i]=e.target.value;enreg();liste()}}),...(r.couleurs.length>1?[el('button',{textContent:'×',ariaLabel:'Retirer la couleur '+(i+1),onclick(){r.couleurs.splice(i,1);enreg();liste();edit()}})]:[]))),
+     ...(r.couleurs.length<6?[el('button',{textContent:'+',ariaLabel:'Ajouter une couleur',onclick(){r.couleurs.push('#ffffff');enreg();liste();edit()}})]:[])))),
+   ...(A&&r.valeur?[]:L('Vitesse',curseur(r.vitesse,0,A?5:15,.1,v=>v?(A?'× ':'')+(+v).toFixed(1).replace('.',',')+(A?'':' par s'):auto,v=>r.vitesse=v))),
+   ...L('Durée',curseur(r.duree,ponct?100:0,Math.max(5000,r.duree),50,v=>v?(v/1000).toFixed(2).replace('.',',')+' s':'tant que ça dure',v=>r.duree=v)),
    ...L('Priorité',curseur(r.priorite,0,100,1,v=>v,v=>{r.priorite=v;liste()})),
-   ...L('Page',choix(r.page,C.pages.map(p=>opt(p,p)),v=>{r.page=v;page=v;enreg();tout()})),
+   ...L('Rangé dans',choix(r.page,C.pages.map(p=>opt(p,p)),v=>{r.page=v;page=v;enreg();liste();edit()})),
    ...L('',el('div',{className:'l'},el('button',{textContent:'Essayer sur les sticks',className:'on',onclick(){essai(r)}}),
-     el('button',{textContent:'Dupliquer',onclick(){const n=structuredClone(r);n.nom=(r.nom+' (copie)').slice(0,40);cfg.regles.push(n);sel=n;enreg();liste();edit()}}),
-     ...(ori.regles.some(o=>o.nom==r.nom)?[el('button',{textContent:'Rétablir',onclick(){Object.assign(r,structuredClone(ori.regles.find(o=>o.nom==r.nom)));enreg();tout()}})]:[]),
-     el('button',{textContent:'Supprimer',onclick(){if(confirm('Supprimer « '+r.nom+' » ?')){cfg.regles=cfg.regles.filter(x=>x!=r);sel=duPage()[0]||null;enreg();liste();edit()}}}))))}
+     el('button',{textContent:'Dupliquer',onclick(){const n=clone(r);n.nom=(r.nom+' (copie)').slice(0,40);cfg.regles.push(n);sel=n;enreg();liste();edit()}}),
+     ...(ori.regles.some(o=>o.nom==r.nom)?[el('button',{textContent:'D’origine',title:'Remettre cet effet comme au départ',onclick(){Object.assign(r,clone(ori.regles.find(o=>o.nom==r.nom)));page=r.page;enreg();liste();edit()}})]:[]),
+     el('button',{textContent:'Supprimer',onclick(){cfg.regles=cfg.regles.filter(x=>x!=r);sel=duPage()[0]||null;enreg();liste();edit()}}))))}
+/* ---------- Animations ---------- */
+function nomLibre(n){n=n.slice(0,34);let x=n,i=2;while(cfg.animations.some(a=>a.nom==x))x=n+' '+i++;return x}
+function ouvrir(a){an=a;et=0;aller('Animations')}
+async function convertir(r){return(await poster('/convertir',r)).json()}
+async function personnaliser(r){const av=r.anim,a=await convertir(r);a.id=neufId();a.nom=nomLibre(r.nom);cfg.animations.push(a);
+  r.anim='perso:'+a.id;r.vitesse=0;if(!['jauge','degrade'].includes(av))r.valeur='';enreg();ouvrir(a)}
+const nue=()=>({ms:200,fondu:true,g:Array(20).fill('#000000'),d:Array(20).fill('#000000')});
+async function creer(v){let a;if(!v)return;
+  if(v=='vide')a={nom:'Mon animation',boucle:true,etapes:[nue()]};
+  else a=await convertir({nom:C.anims.find(x=>x[0]==v)[1],page,actif:true,quand:'perso1',valeur:'',anim:v,cote:'deux',zones:TOUT,couleurs:v=='explosion'?['#ffffff','#ffc040','#ff3000','#300000']:['#60c0ff','#001030'],vitesse:0,duree:1500,priorite:50});
+  a.id=neufId();a.nom=nomLibre(a.nom);cfg.animations.push(a);enreg();ouvrir(a)}
+let enVol=false,aEnvoyer;
+async function montrerEtape(){ // garde l'étape affichée sur les vrais sticks
+  aEnvoyer=vue=='Animations'&&an&&Date.now()-actif<90000?an.etapes[et]:null;if(enVol)return;enVol=true;
+  while(aEnvoyer!==undefined){const x=aEnvoyer;aEnvoyer=undefined;try{await poster('/etape',x)}catch{}}enVol=false}
+let D=[];
+function dessine(){if(!an||joue)return;const e=an.etapes[et];'gd'.split('').forEach((k,i)=>e[k].forEach((c,l)=>D[i].mettre(l,c)))}
+function change(){enreg();dessine();frise();montrerEtape()}
+function peindre(i,l,c=outil){const e=an.etapes[et];stop2();e['gd'[i]][l]=c;if(jumeau)e['gd'[1-i]][l]=c}
+function surStick(i){return s=>{const f=e=>{const l=e.target.dataset&&e.target.dataset.l;if(l==null||!an)return;peindre(i,+l);change()};
+  s.onpointerdown=e=>{if(e.button==2)return;if(e.target.hasPointerCapture(e.pointerId))e.target.releasePointerCapture(e.pointerId);f(e)};s.onpointerover=e=>{if(e.buttons==1)f(e)};
+  s.oncontextmenu=e=>{e.preventDefault();const l=e.target.dataset.l;if(l!=null&&an){outil=an.etapes[et]['gd'[i]][l];outils()}}}}
+const moy=(e,ls)=>{const c=ls.flatMap(l=>[e.g[l],e.d[l]]).filter(Boolean);if(!c.length)return null;
+  return'rgb('+[1,3,5].map(k=>Math.round(c.reduce((s,x)=>s+parseInt(x.substr(k,2),16),0)/c.length))+')'};
+function frise(){const Fz=$('frise');if(!an){Fz.replaceChildren();return}
+  Fz.className=an.etapes.length>14?'serre':'';
+  Fz.replaceChildren(...an.etapes.map((e,i)=>el('button',{className:i==et?'on':'',ariaLabel:'Étape '+(i+1),title:'Étape '+(i+1)+', '+e.ms+' ms',onclick(){stop2();et=i;anim()}},
+    ...[[0],[15,4,5],[14,6],[11,12,13],[16,17,18,19,7,8,9,10],[1,2,3]].map(z=>{const m=moy(e,z);return el('i',m?{style:'background:'+m}:{className:'vide'})}),el('small',{textContent:e.ms}))))}
+function stop2(){if(joue){joue=false;poster('/essai',null);barre();dessine()}}
+async function jouer2(){if(joue)return stop2();const t=total(an);joue=true;actif=Date.now();barre();
+  const d=Math.min(60000,an.boucle?Math.max(1,Math.ceil(4000/t))*t:t+400);finJeu=Date.now()+d;
+  await essai({nom:'essai',page:'Combat',actif:true,quand:'toujours',valeur:'',anim:'perso:'+an.id,cote:'deux',zones:TOUT,couleurs:['#ffffff'],vitesse:1,duree:d,priorite:100});
+  const f=finJeu;setTimeout(()=>{if(joue&&f==finJeu){joue=false;barre();dessine()}},d+150)}
+function insere(l){const p=60-an.etapes.length;if(p<=0)return;an.etapes.splice(et+1,0,...l.slice(0,p));et=Math.min(an.etapes.length-1,et+1);anim();enreg()}
+function tourne2(sens){const b=an.etapes[et];insere([...Array(7)].map((_,k)=>{const e=clone(b);for(const c of'gd')AN.forEach((l,i)=>e[c][AN[(i+sens*(k+1)+16)%8]]=b[c][l]);return e}))}
+function barre(){const B=$('barre');if(!an){B.replaceChildren();return}
+  const u=cfg.regles.filter(r=>r.anim=='perso:'+an.id);
+  B.replaceChildren(el('input',{type:'text',value:an.nom,maxLength:40,ariaLabel:'Nom de l’animation',style:'width:210px;font-weight:600',oninput(e){an.nom=e.target.value;enreg();lesAnims()}}),
+   el('button',{textContent:joue?'Arrêter':'Jouer sur les sticks',className:'on',onclick:jouer2}),
+   el('label',{className:'l'},el('input',{type:'checkbox',checked:an.boucle,onchange(e){an.boucle=e.target.checked;enreg()}}),'En boucle'),
+   el('span',{style:'color:var(--g);margin-left:auto',textContent:(total(an)/1000).toFixed(2).replace('.',',')+' s, '+(u.length?u.length+(u.length>1?' effets l’utilisent':' effet l’utilise'):'pas encore utilisée')}),
+   el('button',{textContent:u.length?'Voir l’effet':'Créer un effet avec',onclick(){if(u.length)sel=u[0];else{sel={nom:an.nom,page,actif:true,quand:'perso1',valeur:'',anim:'perso:'+an.id,cote:'deux',zones:[...TOUT],couleurs:['#ffffff'],vitesse:0,duree:0,priorite:85};cfg.regles.push(sel);enreg()}page=sel.page;aller('Effets')}}))}
+function lesAnims(){$('ans').replaceChildren(...(cfg.animations.length?cfg.animations.map(a=>el('button',{className:'an'+(a==an?' on':''),textContent:a.nom,onclick(){stop2();an=a;et=0;anim()}})):[el('p',{textContent:'Tu n’en as pas encore. Pars d’une page vide ou d’une animation toute prête avec le menu ci-dessous.'})]))}
+function boutonsEtape(){const n=an?an.etapes.length:0,B=(t,f,ok=true,x='')=>el('button',{textContent:t,disabled:!an||!ok,title:x,onclick(){stop2();f()}});
+  const bouge=d=>{const[e]=an.etapes.splice(et,1);et+=d;an.etapes.splice(et,0,e);anim();enreg()};
+  $('etapes').replaceChildren(B('Ajouter une étape',()=>insere([clone(an.etapes[et])]),n<60,'Copie l’étape choisie'),B('Supprimer',()=>{an.etapes.splice(et,1);et=Math.max(0,et-1);anim();enreg()},n>1),B('‹ Reculer',()=>bouge(-1),et>0),B('Avancer ›',()=>bouge(1),et<n-1),
+   B('Copier',()=>{copie=clone(an.etapes[et]);anim()}),B('Coller',()=>insere([clone(copie)]),!!copie&&n<60),
+   el('span',{style:'color:var(--g);margin-left:auto',textContent:an?'Étape '+(et+1)+' sur '+n:''}))}
+function outils(){const O=$('outils');if(!an){O.replaceChildren(tit('Crée tes animations'),el('p',{textContent:'Une animation est une suite d’étapes. Sur chaque étape, tu peins les LED de la couleur que tu veux ; tes vrais joysticks les montrent en même temps.'}));return}
+  const e=an.etapes[et],B=(t,f,o={})=>el('button',{textContent:t,onclick(){stop2();f()},...o});
+  const rempl=ls=>()=>{ls.forEach(l=>{e.g[l]=outil;e.d[l]=outil});change()};
+  O.replaceChildren(tit('Couleur'),
+   el('div',{className:'pal'},...PAL.map(c=>el('button',{style:'background:'+c,className:c==outil?'on':'',ariaLabel:c=='#000000'?'Éteint':c,title:c=='#000000'?'Éteint':c,onclick(){outil=c;outils()}}))),
+   el('div',{className:'l'},el('input',{type:'color',value:outil||'#ffffff',ariaLabel:'Autre couleur',oninput(x){outil=x.target.value},onchange(){outils()}}),
+     el('button',{textContent:'Transparent',title:'Laisse voir les effets moins prioritaires',className:outil===null?'on':'vide',onclick(){outil=null;outils()}})),
+   el('label',{className:'l'},el('input',{type:'checkbox',checked:jumeau,onchange(x){jumeau=x.target.checked}}),'Peindre les deux sticks'),
+   tit('Remplir'),el('div',{className:'deux'},B('Tout',rempl([...Array(20).keys()])),...['pouce','logo','anneau','boutons_gauche','boutons_droite'].map(z=>{const c=C.zones.find(x=>x[0]==z);return B(c[1],rempl(c[2]))})),
+   tit('Cette étape'),curseur(e.ms,20,2000,10,v=>v+' ms',v=>{e.ms=v;frise()}),
+   el('div',{className:'deux'},B('Passage net',()=>{e.fondu=false;outils();enreg()},{className:e.fondu?'':'on'}),B('Fondu',()=>{e.fondu=true;outils();enreg()},{className:e.fondu?'on':''})),
+   B('Même durée partout',()=>{an.etapes.forEach(x=>{x.ms=e.ms;x.fondu=e.fondu});anim();enreg()},{title:'Applique durée et passage à toutes les étapes'}),
+   tit('Générer'),el('div',{className:'deux'},B('Tourner ↻',()=>tourne2(1),{title:'Ajoute 7 étapes où l’anneau tourne'}),B('Tourner ↺',()=>tourne2(-1)),
+     B('Aller-retour',()=>{const r=clone(an.etapes).slice(1,-1).reverse();an.etapes.push(...r.slice(0,60-an.etapes.length));anim();enreg()}),B('Inverser',()=>{an.etapes.reverse();anim();enreg()})),
+   el('div',{className:'deux',style:'margin-top:8px'},B('Dupliquer',()=>{const a=clone(an);a.id=neufId();a.nom=nomLibre(an.nom);cfg.animations.push(a);an=a;anim();enreg()}),
+     B('Supprimer',()=>{const u=cfg.regles.filter(r=>r.anim=='perso:'+an.id);u.forEach(r=>{const o=ori.regles.find(x=>x.nom==r.nom);if(o)Object.assign(r,{anim:o.anim,valeur:o.valeur,vitesse:o.vitesse,duree:o.duree});else{r.anim='fixe';r.valeur=''}});
+       cfg.animations=cfg.animations.filter(a=>a!=an);an=cfg.animations[0]||null;et=0;enreg();anim()},{ariaLabel:'Supprimer l’animation',title:'Supprimer l’animation (Annuler la rend)'})))}
+function anim(){lesAnims();barre();frise();boutonsEtape();outils();$('v2').style.visibility=an?'':'hidden';dessine();montrerEtape()}
+/* ---------- Réglages ---------- */
 function general(){
-  const G=$('gen');
-  G.replaceChildren(el('div',{},el('h2',{textContent:'Boutons suivis'}),el('p',{textContent:'Clique sur Apprendre, puis appuie sur le bouton du joystick. L’outil observe les boutons, il n’appuie jamais à ta place.'}),
+  $('g1').replaceChildren(tit('Boutons suivis'),el('p',{textContent:'Clique sur Apprendre, puis appuie sur le bouton du joystick. L’outil regarde tes boutons, il n’appuie jamais à ta place.'}),
     ...C.touches.map(t=>{const l=cfg.touches[t]||=[];return el('div',{className:'t'},el('span',{textContent:NT[t]}),
-      el('div',{className:'l'},...l.map((b,i)=>el('button',{className:'z',title:'Retirer',textContent:(b[0]=='gauche'?'Gauche ':'Droite ')+b[1]+' ×',onclick(){l.splice(i,1);enreg();general()}}))),
-      el('button',{textContent:appr==t?'Appuie…':'Apprendre',className:appr==t?'on':'',onclick(){appr=appr==t?null:t;general()}}))})),
-   el('div',{},el('h2',{textContent:'Réglages'}),
-    el('div',{className:'t'},el('span',{textContent:'Luminosité'}),curseur(cfg.luminosite,0,1,.05,v=>Math.round(v*100)+' %',v=>cfg.luminosite=v)),
-    el('div',{className:'t'},el('span',{textContent:'Rebours'}),curseur(cfg.autodestruction_s,5,120,1,v=>v+' s',v=>cfg.autodestruction_s=v)),
-    el('div',{className:'t'},el('span',{textContent:'Appui pour armer'}),curseur(cfg.autodestruction_appui_ms,0,4000,100,v=>(v/1000).toFixed(1)+' s',v=>cfg.autodestruction_appui_ms=v)),
-    el('p',{textContent:'Le jeu n’indique pas l’autodestruction : l’outil la déduit de ton bouton. Un second appui annule. Règle le rebours sur la durée affichée en jeu.'}),
-    el('label',{className:'l'},el('input',{type:'checkbox',checked:cfg.tir_arme_prete,onchange(e){cfg.tir_arme_prete=e.target.checked;enreg()}}),'Tir animé seulement si une arme est prête'),
-    el('div',{className:'bas'},el('button',{textContent:'Remettre tous les effets d’origine',onclick(){if(confirm('Remplacer tous tes effets par ceux d’origine ?')){cfg.regles=structuredClone(ori.regles);sel=null;enreg();tout()}}}))))}
+      el('div',{className:'l'},...l.map((b,i)=>el('button',{title:'Retirer',textContent:(b[0]=='gauche'?'Gauche ':'Droite ')+b[1]+' ×',onclick(){l.splice(i,1);enreg();general()}}))),
+      el('button',{textContent:appr==t?'Appuie…':'Apprendre',className:appr==t?'on':'',onclick(){appr=appr==t?null:t;general()}}))}));
+  $('g2').replaceChildren(tit('Général'),
+    el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Luminosité',curseur(cfg.luminosite,0,1,.05,v=>Math.round(v*100)+' %',v=>cfg.luminosite=v)),
+    el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Autodestruction',curseur(cfg.autodestruction_s,5,120,1,v=>v+' s',v=>cfg.autodestruction_s=v)),
+    el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Appui pour armer',curseur(cfg.autodestruction_appui_ms,0,4000,100,v=>(v/1000).toFixed(1).replace('.',',')+' s',v=>cfg.autodestruction_appui_ms=v)),
+    el('p',{style:'margin-top:8px',textContent:'Le jeu n’annonce pas l’autodestruction : l’outil la déduit de ton bouton, et un second appui l’annule. Règle la durée sur celle affichée en jeu.'}),
+    el('label',{className:'l',style:'margin-bottom:22px'},el('input',{type:'checkbox',checked:cfg.tir_arme_prete,onchange(e){cfg.tir_arme_prete=e.target.checked;enreg()}}),'Animer le tir seulement si une arme est prête'),
+    tit('Sauvegarde'),el('div',{className:'l'},
+     el('button',{textContent:'Exporter mes réglages',onclick(){const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(cfg,null,1)],{type:'application/json'})),download:'led-solr.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}),
+     el('button',{textContent:'Importer',onclick(){$('fic').click()}}),
+     el('button',{textContent:'Remettre les effets d’origine',title:'Tes animations sont gardées ; Annuler revient en arrière',onclick(){if(confirm('Remplacer tous tes effets par ceux d’origine ? Tes animations sont gardées.')){cfg.regles=clone(ori.regles);sel=null;enreg();general()}}})),
+    el('h2',{style:'margin-top:24px',textContent:'Derniers évènements'}),el('div',{className:'hist',id:'hist',textContent:hist.join('\n')||'Rien pour l’instant.'}))}
+$('fic').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=JSON.parse(await f.text());if(!Array.isArray(n.regles)||!n.touches)throw 0;
+  n.animations||=[];n.dossier_jeu=cfg.dossier_jeu;const av=cfg;cfg=n;await garder();if(sauve!=JSON.stringify(n))cfg=av;else{sel=null;an=cfg.animations[0]||null;et=0}tout()}catch{msg='Ce fichier n’est pas une sauvegarde LED SOL-R';etat()}};
+/* ---------- Test ---------- */
 const S0=()=>({vaisseau:false,allume:false,mode:2,siege:3,coque:1,boucliers:[1,1,1,1],boucliers_coupes:false,leurres:50,brouilleurs:50,arme:'Laser Repeater',groupe:0,tir:false,autodestruction:false,missile:false,proximite:false,boost:false,reserve:1,train:1,pose:false,decouple:false,hydrogene:1,oxygene:1,crime:0,argent:10000,qt:2,qt_charge:0,qt_calibration:0,qt_trajet:0});
 let S=S0(),file=Promise.resolve(),seq=0,scene='',adT=0;
 const post=(u,b)=>file=file.then(()=>fetch(u,{method:'POST',headers:H,body:b})).catch(()=>{});
 const evt=i=>post('/evt',i),dodo=ms=>new Promise(r=>setTimeout(r,ms));
 function met(o){Object.assign(S,o);if(!S.vaisseau){const c=S;S=S0();S.crime=c.crime;S.argent=c.argent;S.oxygene=c.oxygene}
   clearTimeout(adT);if(S.autodestruction){const d=S.fin||=Date.now()+10000;adT=setTimeout(boum,d-Date.now())}else delete S.fin;
-  const x={...S};delete x.fin;if(page=='Test')post('/simu',JSON.stringify(x));test()}
+  const x={...S};delete x.fin;if(vue=='Test')post('/simu',JSON.stringify(x));test()}
 async function boum(){evt('detruit');met({vaisseau:false,autodestruction:false})}
 const touche=i=>{const b=[...S.boucliers],plein=!S.boucliers_coupes&&S.allume&&b[i]>0;if(plein){b[i]=Math.max(0,+(b[i]-.25).toFixed(2));met({boucliers:b})}else met({coque:Math.max(.05,+(S.coque-.15).toFixed(2))})};
 async function saut(k=()=>true){
@@ -148,7 +283,7 @@ async function saut(k=()=>true){
   await dodo(600);
   for(let i=0;i<=40&&k();i++){met({qt:4,qt_trajet:i/40});await dodo(130)}
   if(k()){met({qt:5,qt_charge:0,qt_calibration:0,qt_trajet:0});await dodo(1500);met({qt:2})}}
-async function jouer(nom,etapes){const n=++seq,k=()=>n==seq&&page=='Test';
+async function jouer(nom,etapes){const n=++seq,k=()=>n==seq&&vue=='Test';
   for(const[t,f,ms]of etapes){if(!k())return;scene=nom+' : '+t;await f(k);test();await dodo(ms)}
   if(k()){scene='';test()}}
 const tourne=()=>jouer('Scène',[
@@ -160,8 +295,8 @@ const tourne=()=>jouer('Scène',[
  ['coque touchée',()=>met({coque:.6}),1200],['coque critique',()=>met({coque:.18}),2200],
  ['autodestruction',()=>met({autodestruction:true}),10300],['explosion',()=>{},3200]]);
 const stop=()=>{seq++;scene=''};
-function test(){if(page!='Test')return;
-  const G=$('gen'),v=S.vaisseau,a=v&&S.allume;
+function test(){if(vue!='Test')return;
+  const G=$('essais'),v=S.vaisseau,a=v&&S.allume;
   const B=(t,f,on,ok=true)=>el('button',{textContent:t,className:on?'on':'',disabled:!ok,onclick(){stop();f()}});
   const Q=(t,...b)=>el('fieldset',{},el('legend',{textContent:t}),el('div',{className:'l'},...b));
   const T=(t,k,ok=a)=>B(t,()=>met({[k]:!S[k]}),S[k],ok);
@@ -171,7 +306,7 @@ function test(){if(page!='Test')return;
   tir.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();go(true)}};tir.onkeyup=()=>go(false);tir.onblur=()=>go(false);
   const pc=x=>Math.round(x*100)+' %',f=document.activeElement?.textContent;
   G.replaceChildren(
-   el('div',{className:'large l'},el('button',{id:'sc',className:scene?'on':'',textContent:scene?'Arrêter la scène':'Jouer une scène complète',onclick(){if(scene){stop();met(S0())}else tourne()}}),
+   el('div',{className:'large l scene'},el('button',{id:'sc',className:scene?'on':'',textContent:scene?'Arrêter la scène':'Jouer une scène complète',onclick(){if(scene){stop();met(S0())}else tourne()}}),
      el('span',{textContent:scene||'Clique dans l’ordre : monter, allumer, puis ce que tu veux. Les joysticks réagissent en vrai.',style:'color:var(--g)'})),
    Q('Vaisseau',B('Au repos, à pied',()=>met(S0()),!v),B('Monter à bord',()=>met({vaisseau:true}),false,!v),B('Allumer',()=>met({allume:true}),false,v&&!S.allume),B('Éteindre',()=>met({allume:false}),false,a),B('Descendre',()=>met({vaisseau:false}),false,v)),
    Q('Mode de vol',...[[2,'SCM'],[1,'NAV'],[3,'Furtif']].map(([m,t])=>B(t,()=>met({mode:m}),a&&S.mode==m,a))),
@@ -181,28 +316,53 @@ function test(){if(page!='Test')return;
    Q('Coque',B('Toucher la coque',()=>met({coque:Math.max(.05,+(S.coque-.15).toFixed(2))}),false,v),B('Tout réparer',()=>met({coque:1,boucliers:[1,1,1,1]}),false,v),el('span',{textContent:pc(S.coque),style:'color:var(--g)'})),
    Q('Défense',T('Missile en approche','missile'),B('Leurre',()=>met({leurres:S.leurres-1}),false,a),B('Brouilleur',()=>met({brouilleurs:S.brouilleurs-1}),false,a)),
    Q('Vol',B('Boost',()=>met({boost:!S.boost,reserve:S.boost?1:.7}),S.boost,a),B('Train',async()=>{const s=S.train==3;met({train:s?4:2});await dodo(1800);met({train:s?1:3})},S.train==3,a),B(S.pose?'Décoller':'Se poser',()=>met({pose:!S.pose}),S.pose,a),T('Découplé','decouple')),
-   Q('Quantum',B('Saut complet',()=>{const n=++seq;saut(()=>n==seq&&page=='Test')},S.qt==3||S.qt==4,a)),
+   Q('Quantum',B('Saut complet',()=>{const n=++seq;saut(()=>n==seq&&vue=='Test')},S.qt==3||S.qt==4,a)),
    Q('Alertes',T('Proximité','proximite'),B('Hydrogène bas',()=>met({hydrogene:S.hydrogene<.5?1:.1}),S.hydrogene<.5,a),B('Oxygène bas',()=>met({oxygene:S.oxygene<.5?1:.1}),S.oxygene<.5),B('Crimestat +1',()=>met({crime:S.crime+1})),B('Argent gagné',()=>met({argent:S.argent+500}))),
    Q('Autodestruction (10 s)',B(S.autodestruction?'Annuler':'Armer',()=>met({autodestruction:!S.autodestruction}),S.autodestruction,a),B('Exploser maintenant',boum,false,v)),
    Q('Personnage',B('À terre',()=>evt('a_terre')),B('Mort',()=>evt('mort')),B('Réapparaître',()=>evt('reapparition'))));
   if(f)[...G.querySelectorAll('button')].find(b=>b.textContent==f)?.focus()}
-setInterval(()=>{if(page=='Test'){const x={...S};delete x.fin;post('/simu',JSON.stringify(x))}},1000);
-function tout(){const g=page=='Boutons et réglages',t=page=='Test';if(!t&&enTest){stop();clearTimeout(adT);S=S0();post('/simu','null')}
-  if(t&&!enTest)met(S0());enTest=t;$('m').className=t?'gen test':g?'gen':'';if(!g)appr=null;nav();t?test():g?general():(liste(),edit())}
-let enTest=false;
+
+setInterval(()=>{if(vue=='Test'){
+    if(Date.now()-actif>120000&&!scene)return aller('Effets'); // ne pas masquer le vrai jeu
+    const x={...S};delete x.fin;post('/simu',JSON.stringify(x))}
+  if(vue=='Animations')montrerEtape()},1000);
+/* ---------- Commun ---------- */
+function aller(v){if(v==vue)return tout();
+  if(vue=='Test'){stop();clearTimeout(adT);S=S0();post('/simu','null')}
+  if(vue=='Animations'){stop2()}
+  const av=vue;vue=v;if(av=='Animations')montrerEtape();if(v!='Réglages')appr=null;
+  if(v=='Effets'&&!cfg.regles.includes(sel))sel=duPage()[0]||null;
+  if(v=='Animations'&&!cfg.animations.includes(an)){an=cfg.animations[0]||null;et=0}
+  tout();if(v=='Test')met(S0())}
+function tout(){nav();history.replaceState(0,'','#'+vue);({Effets(){liste();edit()},Animations:anim,Test:test,'Réglages':general})[vue]()}
+let V={},etaitRelie=false,avant=new Set();
 function flux(){const s=new EventSource('/flux');
   s.onmessage=e=>{F=JSON.parse(e.data);if(!F.g)return;
-    for(const k of 'gd')F[k].forEach((c,l)=>{const x=$(k+l);if(x.dataset.c!=c){x.dataset.c=c;x.setAttribute('fill','#'+c)}});
-    const a=F.etats.filter(x=>x!='toujours').map(lib).join(' · ')+(F.bouton?'\nDernier bouton : '+F.bouton[1]+' '+F.bouton[2]:'');
-    if($('actifs').innerText!=a)$('actifs').innerText=a;
+    if(F.relie&&!etaitRelie&&(vue=='Test'||vue=='Animations'))aller('Effets'); // le jeu arrive : on lui rend les LED
+    etaitRelie=F.relie;
+    const cible=vue=='Test'?V.Test:vue=='Effets'?V.Effets:vue=='Animations'&&joue?D:null;
+    if(cible)'gd'.split('').forEach((k,i)=>F[k].forEach((c,l)=>cible[i].mettre(l,'#'+c)));
+    const a=F.etats.filter(x=>x!='toujours').map(lib).join(', ')+(F.bouton?'\nDernier bouton : '+F.bouton[1]+' '+F.bouton[2]:'');
+    for(const d of document.querySelectorAll('.actifs'))if(d.textContent!=a)d.textContent=a;
+    const n=new Set(F.etats.filter(x=>x!='bouton')),plus=[...n].filter(x=>!avant.has(x));
+    if(avant.size&&plus.length){hist.unshift(new Date().toLocaleTimeString('fr')+'  '+plus.map(lib).join(', '));hist.length=Math.min(hist.length,7);if($('hist'))$('hist').textContent=hist.join('\n')}avant=n;
     if(F.bouton&&F.bouton[0]!=vuB){vuB=F.bouton[0];if(appr){const l=cfg.touches[appr],b=[F.bouton[1],F.bouton[2]];if(!l.some(x=>x+''==b+''))l.push(b);appr=null;enreg();general()}}
     surligne();etat()};
   s.onerror=()=>{F={erreur:'Outil arrêté, relance-le'};etat()}}
 (async()=>{[C,cfg,ori]=await Promise.all(['/catalogue','/config','/defaut'].map(u=>fetch(u).then(r=>r.json())));
-  $('sticks').append(stick('g','Gauche'),stick('d','Droite'));
+  sauve=JSON.stringify(cfg);
+  for(const[v,i]of[['Effets','v1'],['Test','v3']]){V[v]=[stick('Gauche'),stick('Droite')];$(i).append(...V[v].map(x=>x.fig))}
+  D=[stick('Gauche',surStick(0)),stick('Droite',surStick(1))];$('v2').append(...D.map(x=>x.fig));
+  $('neuve').append(opt('','Nouvelle animation…'),opt('vide','Page vide'),el('optgroup',{label:'À partir de'},...C.anims.filter(a=>a[0]!='rebours').map(a=>opt(...a))));
+  $('neuve').onchange=e=>{const v=e.target.value;e.target.value='';creer(v)};
   $('plus').onclick=()=>{const n={nom:'Nouvel effet',page,actif:true,quand:'perso1',valeur:'',anim:'flash',cote:'deux',zones:['anneau'],couleurs:['#ffffff'],vitesse:0,duree:600,priorite:85};cfg.regles.push(n);sel=n;enreg();liste();edit()};
   $('av').onclick=()=>{dec-=parP();liste()};$('ap').onclick=()=>{dec+=parP();liste()};
-  $('quit').onclick=()=>fetch('/quitter',{method:'POST',headers:H});
-  const h=decodeURIComponent(location.hash.slice(1));if(['Test','Boutons et réglages'].includes(h)||C.pages.includes(h))page=h;
-  sel=duPage()[0]||null;tout();flux();addEventListener('resize',()=>{if(!$('m').className)liste()})})();
+  $('quit').onclick=()=>{if(confirm('Éteindre l’outil ? Les LED ne réagiront plus au jeu.'))fetch('/quitter',{method:'POST',headers:H})};
+  $('undo').onclick=annuler;$('undo').disabled=true;
+  for(const t of['pointerdown','keydown'])addEventListener(t,()=>actif=Date.now(),true);
+  addEventListener('keydown',e=>{if(e.ctrlKey&&e.key=='z'&&!/^(text)$/.test(e.target.type||'')){e.preventDefault();annuler()}});
+  addEventListener('pagehide',()=>{if(minut)fetch('/config',{method:'PUT',headers:H,body:JSON.stringify(cfg),keepalive:true})});
+  addEventListener('resize',()=>{if(vue=='Effets')liste()});
+  sel=duPage()[0]||null;an=cfg.animations[0]||null;
+  const h=decodeURIComponent(location.hash.slice(1));vue='';aller(VUES.includes(h)?h:'Effets');flux()})();
 </script></body></html>

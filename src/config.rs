@@ -35,6 +35,58 @@ impl<'de> Deserialize<'de> for Hex {
     }
 }
 
+/// Une image de l'animation. Une LED absente (null) laisse voir l'effet du dessous.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Etape {
+    pub ms: u32,
+    /// Fondu vers l'étape suivante, sinon passage net.
+    pub fondu: bool,
+    pub g: [Option<Hex>; 20],
+    pub d: [Option<Hex>; 20],
+}
+
+/// Animation créée par l'utilisateur ; un effet la désigne par « perso:<id> ».
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Animation {
+    pub id: String,
+    pub nom: String,
+    pub boucle: bool,
+    pub etapes: Vec<Etape>,
+}
+
+impl Animation {
+    pub fn total(&self) -> f32 {
+        self.etapes.iter().map(|e| e.ms as f32).sum()
+    }
+
+    /// Couleur et opacité d'une LED à l'instant `t` (ms).
+    pub fn led(&self, droite: bool, led: usize, t: f32) -> ([f32; 3], f32) {
+        let n = self.etapes.len();
+        let total = self.total();
+        if n == 0 || total <= 0.0 {
+            return ([0.0; 3], 0.0);
+        }
+        let mut t = if self.boucle { t.rem_euclid(total) } else { t.clamp(0.0, total) };
+        let mut i = 0;
+        while i + 1 < n && t >= self.etapes[i].ms as f32 {
+            t -= self.etapes[i].ms as f32;
+            i += 1;
+        }
+        let e = &self.etapes[i];
+        let lire = |e: &Etape| if droite { e.d[led] } else { e.g[led] }.map(|c| c.0.map(f32::from));
+        let a = lire(e);
+        let suivante = if i + 1 < n { i + 1 } else if self.boucle { 0 } else { i };
+        let b = if e.fondu { lire(&self.etapes[suivante]) } else { a };
+        let k = (t / e.ms as f32).clamp(0.0, 1.0);
+        match (a, b) {
+            (Some(a), Some(b)) => (std::array::from_fn(|j| a[j] + (b[j] - a[j]) * k), 1.0),
+            (Some(a), None) => (a, 1.0 - k),
+            (None, Some(b)) => (b, k),
+            (None, None) => ([0.0; 3], 0.0),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Regle {
     pub nom: String,
@@ -71,6 +123,8 @@ pub struct Config {
     /// tir, autodestruction, perso1 à perso4
     pub touches: BTreeMap<String, Vec<Bouton>>,
     pub regles: Vec<Regle>,
+    #[serde(default)]
+    pub animations: Vec<Animation>,
 }
 
 pub const TOUCHES: [&str; 6] = ["tir", "autodestruction", "perso1", "perso2", "perso3", "perso4"];
@@ -88,6 +142,11 @@ pub const ZONES: &[(&str, &str, &[u8])] = &[
     ("touche", "Bouton appuyé", &[]),
 ];
 
+/// Zone « led:N » : une seule LED.
+fn led_seule(z: &str) -> Option<u8> {
+    z.strip_prefix("led:")?.parse().ok().filter(|l| *l < 20)
+}
+
 pub fn leds(zones: &[String], appuyes: &[u8]) -> Vec<u8> {
     let mut v: Vec<u8> = Vec::new();
     for z in zones {
@@ -95,6 +154,8 @@ pub fn leds(zones: &[String], appuyes: &[u8]) -> Vec<u8> {
             v.extend(appuyes);
         } else if let Some(x) = ZONES.iter().find(|x| x.0 == z) {
             v.extend(x.2);
+        } else if let Some(l) = led_seule(z) {
+            v.push(l);
         }
     }
     v.sort_by(|a, b| {
@@ -106,12 +167,32 @@ pub fn leds(zones: &[String], appuyes: &[u8]) -> Vec<u8> {
 }
 
 impl Config {
+    pub fn animation(&self, anim: &str) -> Option<&Animation> {
+        let id = anim.strip_prefix("perso:")?;
+        self.animations.iter().find(|a| a.id == id)
+    }
+
     pub fn verifier(&self) -> Result<(), String> {
         if !(0.0..=1.0).contains(&self.luminosite) || !(1.0..=600.0).contains(&self.autodestruction_s) {
             return Err("réglage général hors limites".into());
         }
         if self.regles.len() > 200 {
             return Err("trop d'effets".into());
+        }
+        if self.animations.len() > 60 {
+            return Err("trop d'animations".into());
+        }
+        for (i, a) in self.animations.iter().enumerate() {
+            let e = |m: &str| Err(format!("animation « {} » : {m}", a.nom));
+            if a.id.is_empty() || self.animations[..i].iter().any(|b| b.id == a.id) {
+                return e("identifiant vide ou en double");
+            }
+            if a.etapes.is_empty() || a.etapes.len() > 60 {
+                return e("il faut 1 à 60 étapes");
+            }
+            if a.etapes.iter().any(|x| !(20..=10_000).contains(&x.ms)) {
+                return e("durée d'étape hors limites");
+            }
         }
         for r in &self.regles {
             let e = |m: &str| Err(format!("« {} » : {m}", r.nom));
@@ -124,10 +205,10 @@ impl Config {
             if !r.valeur.is_empty() && genre(&r.valeur) != Some('v') {
                 return e("valeur inconnue");
             }
-            if !ANIMS.iter().any(|a| a.0 == r.anim) {
+            if !ANIMS.iter().any(|a| a.0 == r.anim) && self.animation(&r.anim).is_none() {
                 return e("animation inconnue");
             }
-            if r.zones.is_empty() || r.zones.iter().any(|z| !ZONES.iter().any(|x| x.0 == z)) {
+            if r.zones.is_empty() || r.zones.iter().any(|z| !ZONES.iter().any(|x| x.0 == z) && led_seule(z).is_none()) {
                 return e("zone inconnue ou absente");
             }
             if r.couleurs.is_empty() || r.couleurs.len() > 6 {
@@ -172,6 +253,7 @@ impl Config {
             dossier_jeu,
             touches,
             regles: regles(),
+            animations: Vec::new(),
         }
     }
 
@@ -315,6 +397,42 @@ mod tests {
         assert!(c.regles.iter().all(|r| PAGES.contains(&r.page.as_str())));
         // Un évènement sans durée ne s'afficherait jamais.
         assert!(c.regles.iter().all(|r| genre(&r.quand) != Some('p') || r.duree > 0));
+    }
+
+    #[test]
+    fn anciens_reglages_sans_animations() {
+        let mut v = serde_json::to_value(Config::defaut()).unwrap();
+        v.as_object_mut().unwrap().remove("animations");
+        serde_json::from_value::<Config>(v).unwrap().verifier().unwrap();
+    }
+
+    #[test]
+    fn zones_led_par_led() {
+        assert_eq!(leds(&["led:3".into(), "pouce".into()], &[]), [0, 3]);
+        let mut c = Config::defaut();
+        c.regles[0].zones = vec!["led:19".into()];
+        c.verifier().unwrap();
+        c.regles[0].zones = vec!["led:20".into()];
+        assert!(c.verifier().is_err());
+        c.regles[0].zones = vec!["pouce".into()];
+        c.regles[0].anim = "perso:absente".into();
+        assert!(c.verifier().is_err());
+    }
+
+    #[test]
+    fn animation_etape_par_etape() {
+        let e = |c: Option<Rgb>, fondu| Etape { ms: 100, fondu, g: [c.map(Hex); 20], d: [None; 20] };
+        let mut a = Animation {
+            id: "a".into(), nom: "a".into(), boucle: true,
+            etapes: vec![e(Some([200, 0, 0]), true), e(Some([0, 100, 0]), false), e(None, true)],
+        };
+        assert_eq!(a.led(false, 0, 50.0), ([100.0, 50.0, 0.0], 1.0));
+        assert_eq!(a.led(false, 0, 199.0), ([0.0, 100.0, 0.0], 1.0));
+        assert_eq!(a.led(false, 0, 250.0), ([200.0, 0.0, 0.0], 0.5));
+        assert_eq!(a.led(false, 0, 350.0), a.led(false, 0, 50.0));
+        assert_eq!(a.led(true, 0, 50.0).1, 0.0);
+        a.boucle = false;
+        assert_eq!(a.led(false, 0, 9999.0).1, 0.0);
     }
 
     #[test]

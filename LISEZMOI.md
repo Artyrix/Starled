@@ -9,6 +9,10 @@ Raccourci « LED SOL-R (Star Citizen) », ou `solr-telemetrie ouvrir` : page htt
 Page de test : raccourci « Test LED SOL-R » ou onglet Test (jeu simulé, vraies LED).
 Fermer la page laisse l'outil tourner ; le bouton Arrêter l'éteint.
 
+Onglet Animations : on peint les LED étape par étape (durée, passage net ou fondu, boucle) ; « Personnaliser »
+transforme un effet d'origine en étapes modifiables. Chaque effet peut viser des LED une par une.
+Réglages : boutons, luminosité, export et import. `SOLR_JOURNAL=1` note chaque changement d'état.
+
 Un effet = **quand** (état ou évènement) + **animation** + **zones** + **couleurs** + vitesse, durée,
 priorité. L'effet le plus prioritaire passe devant. Réglages : `~/.config/solr-telemetrie/effets.json`.
 
