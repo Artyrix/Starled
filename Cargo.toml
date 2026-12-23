@@ -1,6 +1,6 @@
 [package]
 name = "solr-telemetrie"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 publish = false
 description = "Relie les LED des Thrustmaster SOL-R à l'état du vaisseau dans Star Citizen (outil non officiel)"

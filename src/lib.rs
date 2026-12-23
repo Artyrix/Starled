@@ -3,6 +3,7 @@ pub mod config;
 pub mod entrees;
 pub mod journal;
 pub mod moteur;
+pub mod palette;
 pub mod signaux;
 pub mod simu;
 pub mod usb;

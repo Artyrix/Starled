@@ -93,7 +93,7 @@ fn demo() -> Result<(), String> {
         let d = Instant::now();
         m.essayer(r, d);
         while d.elapsed() < Duration::from_millis(n) {
-            montrer(&cibles, m.images(Instant::now()).0);
+            montrer(&cibles, pour_led(m.images(Instant::now()).0, m.cfg.teinte));
             thread::sleep(Duration::from_millis(20));
         }
     }
@@ -104,6 +104,10 @@ fn demo() -> Result<(), String> {
 
 fn fond() -> Image {
     (0..20).map(|l| (l, [0, 8, 24])).collect()
+}
+
+fn pour_led(i: [Image; 2], force: f32) -> [Image; 2] {
+    i.map(|i| i.into_iter().map(|(l, c)| (l, solr_telemetrie::palette::pour_led(c, force))).collect())
 }
 
 fn montrer(c: &[Arc<Cible>; 2], i: [Image; 2]) {
@@ -247,6 +251,10 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
                 }
                 Ordre::Essai(Some(r)) => m.essayer(*r, Instant::now()),
                 Ordre::Essai(None) => m.arreter_essai(),
+                Ordre::Convertir(r, tx) => {
+                    let a = solr_telemetrie::moteur::decouper(&m.resoudre(*r), &m.cfg.palette(m.marque()));
+                    let _ = tx.send(serde_json::to_string(&a).unwrap_or_default());
+                }
                 Ordre::Etape(e) => m.apercu(e.map(|e| *e), Instant::now()),
                 Ordre::Simu(x) => {
                     m.simuler(x.is_some());
@@ -283,12 +291,12 @@ async fn suivre(page: Option<&str>) -> Result<(), String> {
             let h = |i: &Image| i.values().map(|[r, v, b]| format!("{r:02x}{v:02x}{b:02x}")).collect::<Vec<_>>();
             let t = serde_json::json!({
                 "g": h(&img[0]), "d": h(&img[1]), "etats": e, "bouton": dernier, "relie": relie, "simu": simu.is_some(),
-                "vaisseau": m.s.vaisseau, "erreur": erreur,
+                "vaisseau": m.s.vaisseau, "marque": m.marque(), "erreur": erreur,
                 "sticks": cibles.each_ref().map(|c| c.erreur.lock().unwrap().clone()),
             }).to_string();
             ftx.send_if_modified(|v| { let n = *v != t; if n { *v = t } n });
         }
-        montrer(&cibles, img);
+        montrer(&cibles, pour_led(img, m.cfg.teinte));
         let etat = rx.status.borrow().clone();
         match etat {
             ConnectionStatus::Unauthenticated if erreur.is_empty() => {

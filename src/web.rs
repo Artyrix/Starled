@@ -1,5 +1,5 @@
 //! Page de réglage, servie sur ce PC seulement (127.0.0.1).
-use crate::{anim::{position, ANIMS}, config::{Config, Etape, Regle, PAGES, TOUCHES, ZONES}, moteur::decouper, signaux::CATALOGUE};
+use crate::{anim::{position, ANIMS}, config::{Config, Etape, Regle, PAGES, TOUCHES, ZONES}, palette::{MARQUES, ROLES}, signaux::CATALOGUE};
 use crate::simu::Simu;
 use serde_json::json;
 use std::{io, sync::Arc, time::Duration};
@@ -15,6 +15,7 @@ pub enum Ordre {
     /// None = arrêter l'essai.
     Essai(Option<Box<Regle>>),
     Etape(Option<Box<Etape>>),
+    Convertir(Box<Regle>, oneshot::Sender<String>),
     /// État simulé, à renouveler ; None = fin du test.
     Simu(Option<Box<Simu>>),
     /// Évènement simulé que la télémétrie ne porte pas dans son état.
@@ -48,7 +49,7 @@ pub async fn servir(l: TcpListener, p: Arc<Partage>) {
 fn catalogue() -> String {
     json!({
         "signaux": CATALOGUE.iter().map(|c| json!([c.0, c.1, c.2])).collect::<Vec<_>>(),
-        "anims": ANIMS, "zones": ZONES, "pages": PAGES, "touches": TOUCHES,
+        "anims": ANIMS, "zones": ZONES, "pages": PAGES, "touches": TOUCHES, "marques": *MARQUES, "roles": ROLES,
         "positions": (0u8..20).map(position).collect::<Vec<_>>(),
     })
     .to_string()
@@ -171,7 +172,11 @@ async fn client(mut s: TcpStream, p: Arc<Partage>) -> io::Result<()> {
             Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
         },
         ("POST", "/convertir") => match serde_json::from_slice(&corps) {
-            Ok(r) => repondre(&mut s, "200 OK", J, &serde_json::to_string(&decouper(&r))?).await,
+            Ok(r) => {
+                let (tx, rx) = oneshot::channel();
+                let _ = p.ordres.send(Ordre::Convertir(r, tx));
+                repondre(&mut s, "200 OK", J, &rx.await.unwrap_or_default()).await
+            }
             Err(e) => repondre(&mut s, "400 Bad Request", "text/plain", &e.to_string()).await,
         },
         ("POST", "/simu") => match serde_json::from_slice(&corps) {

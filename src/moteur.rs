@@ -1,7 +1,8 @@
 //! Applique les règles : quel effet est actif, et la couleur finale de chaque LED.
 use crate::{
     anim::{self, Ctx},
-    config::{leds, Animation, Config, Cotes, Etape, Hex, Regle},
+    config::{leds, Animation, Config, Cotes, Etape, Regle},
+    palette::{self, Couleur, Palette},
     entrees::{led_du_bouton, Bouton},
     signaux::{genre, Signaux},
     usb::{Cote, Image, Rgb},
@@ -28,6 +29,8 @@ pub struct Moteur {
     essai: Option<(Regle, Instant)>,
     /// Étape en cours de dessin dans l'éditeur, à renouveler.
     apercu: Option<(Etape, Instant)>,
+    /// Par effet : déclenchement, dernier calcul, tours accomplis.
+    phases: HashMap<usize, (Instant, Instant, f32)>,
     /// Page de test : le jeu est simulé.
     pub simu: bool,
     pub tir_force: bool,
@@ -47,6 +50,7 @@ impl Moteur {
             aux_commandes_vu: None,
             essai: None,
             apercu: None,
+            phases: HashMap::new(),
             simu: false,
             tir_force: false,
         }
@@ -121,6 +125,53 @@ impl Moteur {
 
     pub fn essayer(&mut self, r: Regle, t: Instant) {
         self.essai = Some((r, t));
+    }
+
+    /// Constructeur dont on utilise les couleurs : celui du vaisseau (ou du dernier piloté).
+    pub fn marque(&self) -> &str {
+        if self.cfg.constructeur != "auto" {
+            return &self.cfg.constructeur;
+        }
+        palette::code(&self.s.classe).unwrap_or("RSI")
+    }
+
+    /// « Signature » et « mise en route » deviennent l'animation de la marque du vaisseau.
+    pub fn resoudre(&self, mut r: Regle) -> Regle {
+        if !matches!(r.anim.as_str(), "signature" | "entree") {
+            return r;
+        }
+        let code = self.marque();
+        if let Some(m) = palette::MARQUES.iter().find(|m| m.code == code) {
+            if r.anim == "entree" {
+                r.anim = m.entree.clone();
+            } else {
+                r.anim = m.signature.clone();
+                r.vitesse = m.rythme * if r.vitesse > 0.0 { r.vitesse } else { 1.0 };
+            }
+        }
+        r
+    }
+
+    fn hz(&self, r: &Regle, v: f32) -> f32 {
+        let hz = match r.vitesse {
+            v if v > 0.0 => v,
+            _ if r.anim == "coeur" && self.s.coeur > 20.0 => (self.s.coeur / 60.0).min(4.0),
+            _ if r.quand == "tir" && self.s.cadence > 0.0 => self.s.cadence,
+            _ if r.quand == "tir" => 8.0,
+            _ => 1.0,
+        };
+        // Une animation répétée qui suit une valeur accélère avec elle.
+        if r.valeur.is_empty() || r.anim.starts_with("perso:") { hz } else { hz * (0.3 + 2.7 * v) }
+    }
+
+    fn phase(&mut self, k: usize, debut: Instant, t: Instant, hz: f32) -> f32 {
+        let e = self.phases.entry(k).or_insert((debut, debut, 0.0));
+        if e.0 != debut {
+            *e = (debut, debut, 0.0);
+        }
+        e.2 += t.duration_since(e.1).as_secs_f32() * hz;
+        e.1 = t;
+        e.2
     }
 
     pub fn arreter_essai(&mut self) {
@@ -204,9 +255,10 @@ impl Moteur {
     pub fn images(&mut self, t: Instant) -> ([Image; 2], HashSet<&'static str>) {
         let etats = self.etats(t);
         let mut toile = [[[0f32; 3]; 20]; 2];
-        let mut ordre: Vec<&Regle> = self.cfg.regles.iter().filter(|r| r.actif).collect();
-        ordre.sort_by_key(|r| r.priorite);
-        for r in ordre {
+        let palette = self.cfg.palette(self.marque());
+        let mut ordre: Vec<(usize, Regle)> = self.cfg.regles.iter().cloned().enumerate().filter(|(_, r)| r.actif).map(|(k, r)| (k, self.resoudre(r))).collect();
+        ordre.sort_by_key(|(_, r)| r.priorite);
+        for (k, r) in &ordre {
             let Some(d) = self.debut.get(r.quand.as_str()) else { continue };
             let dt = t.duration_since(*d);
             if r.duree > 0 && dt.as_millis() >= r.duree as u128 {
@@ -216,25 +268,30 @@ impl Moteur {
             let v = match self.s.valeurs.get(r.valeur.as_str()) {
                 Some(v) => *v,
                 None if r.valeur.is_empty() => 1.0,
-                None => continue,
+                None if matches!(r.anim.as_str(), "jauge" | "remplissage" | "degrade" | "rebours") => continue,
+                None => 0.3,
             };
-            self.peindre(&mut toile, r, dt, v);
+            let (d, hz) = (*d, self.hz(r, v));
+            let phase = self.phase(*k, d, t, hz);
+            self.peindre(&mut toile, &palette, r, dt, phase, v);
         }
         // Dans l'éditeur, on ne voit que l'animation dessinée.
         self.apercu.take_if(|(_, d)| t.duration_since(*d) > Duration::from_secs(4));
         if let Some((e, _)) = &self.apercu {
-            let vu = |l: &[Option<Hex>; 20]| l.map(|c| c.map_or([0.0; 3], |c| c.0.map(f32::from)));
+            let vu = |l: &[Option<Couleur>; 20]| l.map(|c| c.map_or([0.0; 3], |c| c.rgb(&palette).map(f32::from)));
             toile = if self.essai.is_some() { [[[0.0; 3]; 20]; 2] } else { [vu(&e.g), vu(&e.d)] };
         }
-        if let Some((r, d)) = &self.essai {
-            let dt = t.duration_since(*d);
+        if let Some((r, d)) = self.essai.clone() {
+            let r = self.resoudre(r);
+            let dt = t.duration_since(d);
             let fin = if r.duree > 0 { Duration::from_millis(r.duree as u64) } else { ESSAI };
             if dt < fin {
                 // Pendant un essai, la valeur balaie de plein à vide (ou l'inverse).
                 let k = dt.as_secs_f32() / fin.as_secs_f32();
                 let v = if r.anim == "rebours" || r.valeur.starts_with("qt") { k } else { 1.0 - k };
-                let r = r.clone();
-                self.peindre(&mut toile, &r, dt, v);
+                let hz = self.hz(&r, v);
+                let phase = self.phase(usize::MAX, d, t, hz);
+                self.peindre(&mut toile, &palette, &r, dt, phase, v);
             } else {
                 self.essai = None;
             }
@@ -247,14 +304,7 @@ impl Moteur {
         (img, etats)
     }
 
-    fn peindre(&self, toile: &mut [[[f32; 3]; 20]; 2], r: &Regle, dt: Duration, valeur: f32) {
-        let hz = match r.vitesse {
-            v if v > 0.0 => v,
-            _ if r.anim == "coeur" && self.s.coeur > 20.0 => (self.s.coeur / 60.0).min(4.0),
-            _ if r.quand == "tir" && self.s.cadence > 0.0 => self.s.cadence,
-            _ if r.quand == "tir" => 8.0,
-            _ => 1.0,
-        };
+    fn peindre(&self, toile: &mut [[[f32; 3]; 20]; 2], palette: &Palette, r: &Regle, dt: Duration, phase: f32, valeur: f32) {
         let perso = self.cfg.animation(&r.anim).map(|a| {
             let total = a.total();
             let ms = dt.as_secs_f32() * 1000.0;
@@ -264,18 +314,18 @@ impl Moteur {
             } else if r.vitesse > 0.0 {
                 ms * r.vitesse
             } else if r.quand == "tir" && a.boucle {
-                ms * hz * total / 1000.0 // un tour par coup
+                phase * total // un tour par coup
             } else {
                 ms
             };
             (a, t)
         });
-        let couleurs: Vec<Rgb> = r.couleurs.iter().map(|c| c.0).collect();
+        let couleurs: Vec<Rgb> = r.couleurs.iter().map(|c| c.rgb(palette)).collect();
         let ctx = Ctx {
             couleurs: &couleurs,
             dt: dt.as_secs_f32(),
             p: if r.duree > 0 { dt.as_secs_f32() * 1000.0 / r.duree as f32 } else { (dt.as_secs_f32() / 1.0).min(1.0) },
-            hz,
+            phase,
             valeur,
         };
         for (k, cote) in COTES.into_iter().enumerate() {
@@ -291,7 +341,7 @@ impl Moteur {
             let l = leds(&r.zones, &appuyes);
             for (i, led) in l.iter().enumerate() {
                 let (c, a) = match perso {
-                    Some((x, t)) => x.led(k == 1, *led as usize, t),
+                    Some((x, t)) => x.led(palette, k == 1, *led as usize, t),
                     None => anim::led(&r.anim, *led, i, l.len(), &ctx),
                 };
                 let x = &mut toile[k][*led as usize];
@@ -301,17 +351,18 @@ impl Moteur {
     }
 }
 
-/// Transforme un effet d'origine en étapes modifiables.
-pub fn decouper(r: &Regle) -> Animation {
-    let couleurs: Vec<Rgb> = r.couleurs.iter().map(|c| c.0).collect();
+/// Transforme un effet d'origine en étapes modifiables, avec les couleurs du moment.
+pub fn decouper(r: &Regle, palette: &Palette) -> Animation {
+    let couleurs: Vec<Rgb> = r.couleurs.iter().map(|c| c.rgb(palette)).collect();
     let hz = if r.vitesse > 0.0 { r.vitesse } else if r.quand == "tir" { 8.0 } else { 1.0 };
     let a = r.anim.as_str();
-    let valeur = matches!(a, "jauge" | "degrade");
-    let boucle = matches!(a, "respiration" | "clignote" | "impulsion" | "coeur" | "rotation" | "alterne" | "etincelles" | "rebours");
+    let valeur = matches!(a, "jauge" | "remplissage" | "degrade");
+    let boucle = matches!(a, "helice" | "defilement" | "convergence" | "balancier" | "respiration" | "clignote" | "impulsion" | "coeur" | "rotation" | "alterne" | "etincelles" | "neon" | "braise" | "lanternes" | "vague" | "rebours");
     let net = matches!(a, "fixe" | "clignote" | "alterne" | "etincelles" | "initialisation" | "extinction");
     let total = match a {
         "fixe" => 1000.0,
         "etincelles" => 12_000.0 / hz,
+        "neon" | "braise" | "lanternes" => 6000.0 / hz,
         "rebours" => 1000.0,
         _ if boucle => 1000.0 / hz,
         _ if valeur || r.duree == 0 => 1000.0,
@@ -321,7 +372,7 @@ pub fn decouper(r: &Regle) -> Animation {
     let n = match a {
         "fixe" => 1,
         "clignote" | "alterne" => 2,
-        "etincelles" => 24,
+        "etincelles" | "neon" | "braise" | "lanternes" => 24,
         _ if valeur => 16,
         _ if boucle => ((total / 25.0) as usize).clamp(2, 16),
         _ => ((total / 70.0) as usize).clamp(4, 40),
@@ -335,12 +386,12 @@ pub fn decouper(r: &Regle) -> Animation {
             let k = (i as f32 + if net { 0.5 } else { 0.0 }) / n as f32;
             // La dernière image d'une jauge doit être la valeur pleine.
             let valeur = if a == "rebours" { 0.0 } else { i as f32 / (n - 1).max(1) as f32 };
-            let ctx = Ctx { couleurs: &couleurs, dt: k * total / 1000.0, p: k, hz, valeur };
+            let ctx = Ctx { couleurs: &couleurs, dt: k * total / 1000.0, p: k, phase: k * total / 1000.0 * hz, valeur };
             let mut x = [None; 20];
             for (i, led) in l.iter().enumerate() {
                 let (c, o) = anim::led(a, *led, i, l.len(), &ctx);
                 if o > 0.06 {
-                    x[*led as usize] = Some(Hex(c.map(|v| (v * o).round().clamp(0.0, 255.0) as u8)));
+                    x[*led as usize] = Some(Couleur::Fixe(c.map(|v| (v * o).round().clamp(0.0, 255.0) as u8)));
                 }
             }
             let cote = |c| if r.cote == Cotes::Deux || r.cote == c { x } else { [None; 20] };
@@ -517,7 +568,7 @@ mod tests {
     fn effets_convertis_en_etapes() {
         for r in Config::defaut().regles {
             let mut c = Config::defaut();
-            let a = decouper(&r);
+            let a = decouper(&r, &c.palette("CRUS"));
             let visible = a.etapes.iter().any(|e| e.g.iter().chain(&e.d).any(|c| c.is_some()));
             assert!(visible, "{}", r.nom);
             let mut s = r.clone();
@@ -529,9 +580,80 @@ mod tests {
     }
 
     #[test]
+    fn signature_de_chaque_marque() {
+        let t0 = Instant::now();
+        let mut vues = HashSet::new();
+        for q in palette::MARQUES.iter() {
+            let (mut m, _) = moteur();
+            m.cfg.constructeur = q.code.clone();
+            let r = m.cfg.regles.iter().find(|r| r.anim == "signature").unwrap().clone();
+            let x = m.resoudre(r);
+            assert_eq!(x.anim, q.signature);
+            assert_eq!(x.vitesse, q.rythme * 0.6);
+            let r = m.cfg.regles.iter().find(|r| r.anim == "entree").unwrap().clone();
+            assert_eq!(m.resoudre(r.clone()).anim, q.entree);
+            // La mise en route touche toutes les LED.
+            let mut allumees = HashSet::new();
+            m.essayer(r, t0);
+            for k in 0..60 {
+                for (l, c) in m.images(t0 + Duration::from_millis(k * 40)).0[0].iter() {
+                    if *c != [0; 3] {
+                        allumees.insert(*l);
+                    }
+                }
+            }
+            assert_eq!(allumees.len(), 20, "{}", q.code);
+            vues.insert((q.signature.clone(), q.couleurs["lumiere"].rgb(&[[0; 3]; 12])));
+        }
+        assert_eq!(vues.len(), palette::MARQUES.len(), "deux marques identiques");
+    }
+
+    #[test]
+    fn couleurs_du_constructeur() {
+        let (mut m, t) = moteur();
+        let mut x = crate::simu::Simu { vaisseau: true, allume: true, classe: "DRAK_Cutlass_Black".into(), ..Default::default() };
+        m.simuler(true);
+        m.cfg.regles.retain(|r| r.nom == "Logo du constructeur");
+        // Couleur seule : l'animation propre à chaque marque a son test.
+        m.cfg.regles[0].anim = "fixe".into();
+        passer(&mut m, x.trame(), t);
+        assert_eq!(m.marque(), "DRAK");
+        let orange = m.images(t).0[0][&1];
+        assert!(orange[0] > orange[2] + 100, "{orange:?}");
+        x.classe = "CRUS_Spirit_C1".into();
+        passer(&mut m, x.trame(), t);
+        let bleu = m.images(t).0[0][&1];
+        assert!(bleu[2] > bleu[0] + 80, "{bleu:?}");
+        m.cfg.constructeur = "DRAK".into();
+        assert_eq!(m.images(t).0[0][&1], orange);
+        m.cfg.palettes.insert("DRAK".into(), [("lumiere".to_owned(), Couleur::Fixe([0, 240, 0]))].into());
+        m.cfg.verifier().unwrap();
+        assert_eq!(m.images(t).0[0][&1], [0, 240, 0]);
+    }
+
+    #[test]
+    fn quantum_utilise_toutes_les_led() {
+        let (mut m, t) = moteur();
+        let mut x = crate::simu::Simu { vaisseau: true, allume: true, mode: 1, qt: 3, qt_charge: 1.0, ..Default::default() };
+        m.simuler(true);
+        passer(&mut m, x.trame(), t);
+        let mut avant = 0;
+        for k in 1..=8 {
+            x.qt_calibration = k as f32 / 8.0;
+            passer(&mut m, x.trame(), t);
+            let t = t + Duration::from_millis(4000 + k * 200);
+            let i = &m.images(t).0[0];
+            assert!(i.values().all(|c| c.iter().any(|v| *v > 0)), "LED éteinte : {i:?}");
+            let plein: u32 = anim::ANNEAU.iter().map(|l| i[l].iter().map(|v| *v as u32).sum::<u32>()).sum();
+            assert!(plein > avant, "l'anneau doit se remplir");
+            avant = plein;
+        }
+    }
+
+    #[test]
     fn animation_perso_jouee_par_un_effet() {
         let (mut m, t) = moteur();
-        let e = |c| Etape { ms: 100, fondu: false, g: [Some(Hex(c)); 20], d: [None; 20] };
+        let e = |c| Etape { ms: 100, fondu: false, g: [Some(Couleur::Fixe(c)); 20], d: [None; 20] };
         m.cfg.animations = vec![Animation { id: "x".into(), nom: "x".into(), boucle: true, etapes: vec![e([240, 0, 0]), e([0, 240, 0])] }];
         let mut r = m.cfg.regles.iter().find(|r| r.quand == "toujours").unwrap().clone();
         (r.anim, r.zones) = ("perso:x".into(), vec!["led:0".into()]);
@@ -574,7 +696,7 @@ mod tests {
             for led in 0..20 {
                 for i in 0..200 {
                     let k = i as f32 / 100.0;
-                    let c = Ctx { couleurs: &[[255, 0, 10], [0, 255, 90]], dt: k * 5.0, p: k.min(1.0), hz: 3.0, valeur: k };
+                    let c = Ctx { couleurs: &[[255, 0, 10], [0, 255, 90]], dt: k * 5.0, p: k.min(1.0), phase: k * 15.0, valeur: k };
                     let (c, al) = anim::led(a, led, 1, 8, &c);
                     assert!((0.0..=1.0).contains(&al) && c.iter().all(|v| (0.0..=255.0).contains(v)), "{a}");
                 }

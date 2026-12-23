@@ -33,6 +33,8 @@ pub struct Simu {
     pub qt_charge: f32,
     pub qt_calibration: f32,
     pub qt_trajet: f32,
+    pub classe: String,
+    pub vitesse: f32,
 }
 
 impl Default for Simu {
@@ -43,7 +45,7 @@ impl Default for Simu {
             groupe: 0, tir: false, autodestruction: false, missile: false, proximite: false,
             boost: false, reserve: 1.0, train: 1, pose: false, decouple: false, hydrogene: 1.0,
             oxygene: 1.0, crime: 0, argent: 10_000, qt: 2, qt_charge: 0.0, qt_calibration: 0.0,
-            qt_trajet: 0.0,
+            qt_trajet: 0.0, classe: "AEGS_Gladius".into(), vitesse: 0.0,
         }
     }
 }
@@ -54,7 +56,7 @@ impl Simu {
         let marche = self.vaisseau && self.allume;
         let etat = VehicleState {
             name: "Vaisseau de test".into(),
-            class_name: "TEST".into(),
+            class_name: self.classe.clone(),
             health: Some(self.coque),
             shields: Some(VehicleShields {
                 level: self.boucliers.iter().sum::<f32>() / 4.0,
@@ -79,6 +81,7 @@ impl Simu {
                     ..Default::default()
                 }),
                 instruments: Some(VehicleFlightInstruments {
+                    speed: self.vitesse,
                     hydrogen_fuel: self.hydrogene,
                     boost: Some(VehicleThrusterBoost {
                         engaged: self.boost,

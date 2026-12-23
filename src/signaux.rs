@@ -96,6 +96,7 @@ pub const CATALOGUE: &[(&str, char, &str)] = &[
     ("hydrogene", 'v', "Hydrogène"),
     ("quantique", 'v', "Carburant quantique"),
     ("reserve_boost", 'v', "Réserve de boost"),
+    ("vitesse", 'v', "Vitesse du vaisseau"),
     ("force_g", 'v', "Force G (sur 10 G)"),
     ("qt_charge", 'v', "Quantum : charge"),
     ("qt_calibration", 'v', "Quantum : calibration"),
@@ -359,6 +360,8 @@ pub fn lire(f: &TelemetryStreamResponse, av: &Signaux) -> Signaux {
             si(x.ifcs_cruise_mode.as_ref().is_some_and(|a| a.active), "croisiere");
         }
         if let Some(x) = &fl.instruments {
+            // Racine : le SCM (200 m/s) reste lisible à côté du NAV (1200 m/s).
+            s.valeurs.insert("vitesse", (x.speed.abs() / 1200.0).sqrt().min(1.0));
             s.valeurs.insert("hydrogene", x.hydrogen_fuel);
             si(x.hydrogen_fuel < 0.15, "carburant_bas");
             if let Some(q) = x.quantum_fuel {

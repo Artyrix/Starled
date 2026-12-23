@@ -1,5 +1,5 @@
-use crate::{anim::{position, ANIMS}, entrees::{profil, Bouton}, signaux::genre, usb::{Cote, Rgb}};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use crate::{anim::{position, ANIMS}, entrees::{profil, Bouton}, signaux::genre, palette::{Couleur, Palette, MARQUES, ROLES}, usb::Cote};
+use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, env, fs, io, path::PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -10,39 +10,14 @@ pub enum Cotes {
     Droite,
 }
 
-/// Couleur écrite « #RRVVBB » dans le fichier.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Hex(pub Rgb);
-
-impl Serialize for Hex {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let [r, v, b] = self.0;
-        s.serialize_str(&format!("#{r:02x}{v:02x}{b:02x}"))
-    }
-}
-
-impl<'de> Deserialize<'de> for Hex {
-    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let t = String::deserialize(d)?;
-        let h = t.trim_start_matches('#');
-        if h.len() == 6 && h.is_ascii() {
-            if let Ok(n) = u32::from_str_radix(h, 16) {
-                let [_, r, v, b] = n.to_be_bytes();
-                return Ok(Hex([r, v, b]));
-            }
-        }
-        Err(serde::de::Error::custom(format!("couleur invalide : {t}")))
-    }
-}
-
 /// Une image de l'animation. Une LED absente (null) laisse voir l'effet du dessous.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Etape {
     pub ms: u32,
     /// Fondu vers l'étape suivante, sinon passage net.
     pub fondu: bool,
-    pub g: [Option<Hex>; 20],
-    pub d: [Option<Hex>; 20],
+    pub g: [Option<Couleur>; 20],
+    pub d: [Option<Couleur>; 20],
 }
 
 /// Animation créée par l'utilisateur ; un effet la désigne par « perso:<id> ».
@@ -60,7 +35,7 @@ impl Animation {
     }
 
     /// Couleur et opacité d'une LED à l'instant `t` (ms).
-    pub fn led(&self, droite: bool, led: usize, t: f32) -> ([f32; 3], f32) {
+    pub fn led(&self, p: &Palette, droite: bool, led: usize, t: f32) -> ([f32; 3], f32) {
         let n = self.etapes.len();
         let total = self.total();
         if n == 0 || total <= 0.0 {
@@ -73,7 +48,7 @@ impl Animation {
             i += 1;
         }
         let e = &self.etapes[i];
-        let lire = |e: &Etape| if droite { e.d[led] } else { e.g[led] }.map(|c| c.0.map(f32::from));
+        let lire = |e: &Etape| if droite { e.d[led] } else { e.g[led] }.map(|c| c.rgb(p).map(f32::from));
         let a = lire(e);
         let suivante = if i + 1 < n { i + 1 } else if self.boucle { 0 } else { i };
         let b = if e.fondu { lire(&self.etapes[suivante]) } else { a };
@@ -100,7 +75,7 @@ pub struct Regle {
     pub anim: String,
     pub cote: Cotes,
     pub zones: Vec<String>,
-    pub couleurs: Vec<Hex>,
+    pub couleurs: Vec<Couleur>,
     /// Répétitions par seconde ; 0 = automatique (cadence de tir, rythme cardiaque).
     #[serde(default)]
     pub vitesse: f32,
@@ -125,6 +100,27 @@ pub struct Config {
     pub regles: Vec<Regle>,
     #[serde(default)]
     pub animations: Vec<Animation>,
+    /// « auto » = celui du vaisseau, sinon un code de constructeur.
+    #[serde(default = "auto")]
+    pub constructeur: String,
+    /// Couleurs de constructeur modifiées par l'utilisateur.
+    #[serde(default)]
+    pub palettes: BTreeMap<String, BTreeMap<String, Couleur>>,
+    /// Renfort des teintes sur les LED (1 = aucun).
+    #[serde(default = "teinte")]
+    pub teinte: f32,
+    #[serde(default)]
+    pub version: u32,
+}
+
+const VERSION: u32 = 5;
+
+fn auto() -> String {
+    "auto".into()
+}
+
+fn teinte() -> f32 {
+    1.8
 }
 
 pub const TOUCHES: [&str; 6] = ["tir", "autodestruction", "perso1", "perso2", "perso3", "perso4"];
@@ -167,6 +163,39 @@ pub fn leds(zones: &[String], appuyes: &[u8]) -> Vec<u8> {
 }
 
 impl Config {
+    pub fn palette(&self, code: &str) -> Palette {
+        let m = MARQUES.iter().find(|m| m.code == code).unwrap_or(&MARQUES[0]);
+        let perso = self.palettes.get(&m.code);
+        std::array::from_fn(|i| {
+            let r = ROLES[i].0;
+            perso.and_then(|p| p.get(r)).unwrap_or(&m.couleurs[r]).rgb(&[[0; 3]; 12])
+        })
+    }
+
+    /// Passe aux nouveaux effets d'origine, en gardant ce que l'utilisateur a changé ou créé.
+    fn migrer(&mut self) {
+        let anciens: Vec<Regle> = serde_json::from_str(include_str!("anciens.json")).expect("anciens.json");
+        let egal = |a: &Regle, b: &Regle| {
+            serde_json::to_value(Regle { actif: true, ..a.clone() }).ok() == serde_json::to_value(Regle { actif: true, ..b.clone() }).ok()
+        };
+        let mut neuves = regles();
+        for r in std::mem::take(&mut self.regles) {
+            let place = neuves.iter().position(|n| n.nom == r.nom);
+            match (anciens.iter().find(|a| egal(a, &r)), place) {
+                (Some(a), Some(i)) => {
+                    if a.actif != r.actif {
+                        neuves[i].actif = r.actif;
+                    }
+                }
+                (Some(_), None) => {}
+                (None, Some(i)) => neuves[i] = r,
+                (None, None) => neuves.push(r),
+            }
+        }
+        self.regles = neuves;
+        self.version = VERSION;
+    }
+
     pub fn animation(&self, anim: &str) -> Option<&Animation> {
         let id = anim.strip_prefix("perso:")?;
         self.animations.iter().find(|a| a.id == id)
@@ -178,6 +207,17 @@ impl Config {
         }
         if self.regles.len() > 200 {
             return Err("trop d'effets".into());
+        }
+        if self.constructeur != "auto" && !MARQUES.iter().any(|m| m.code == self.constructeur) {
+            return Err("constructeur inconnu".into());
+        }
+        if !(1.0..=4.0).contains(&self.teinte)
+            || self.palettes.iter().any(|(k, p)| {
+                !MARQUES.iter().any(|m| m.code == *k)
+                    || p.iter().any(|(r, c)| !ROLES.iter().any(|x| x.0 == r) || !matches!(c, Couleur::Fixe(_)))
+            })
+        {
+            return Err("palette invalide".into());
         }
         if self.animations.len() > 60 {
             return Err("trop d'animations".into());
@@ -254,6 +294,10 @@ impl Config {
             touches,
             regles: regles(),
             animations: Vec::new(),
+            constructeur: auto(),
+            palettes: BTreeMap::new(),
+            teinte: teinte(),
+            version: VERSION,
         }
     }
 
@@ -269,7 +313,16 @@ impl Config {
         let p = Self::chemin();
         let Ok(t) = fs::read_to_string(&p) else { return Self::defaut() };
         match serde_json::from_str::<Self>(&t).map_err(|e| e.to_string()).and_then(|c| c.verifier().map(|_| c)) {
-            Ok(c) => c,
+            Ok(mut c) => {
+                if c.version < VERSION {
+                    let _ = fs::copy(&p, p.with_file_name(format!("effets.avant-v{VERSION}.json")));
+                    c.migrer();
+                    if let Err(e) = c.enregistrer() {
+                        eprintln!("réglages non enregistrés : {e}");
+                    }
+                }
+                c
+            }
             Err(e) => {
                 eprintln!("Réglages illisibles ({e}), copie gardée dans effets.json.casse");
                 let _ = fs::copy(&p, p.with_extension("json.casse"));
@@ -295,66 +348,77 @@ fn regles() -> Vec<Regle> {
     const TOUT: &str = "pouce logo anneau boutons_gauche boutons_droite";
     const BTN: &str = "boutons_gauche boutons_droite";
     type L = (&'static str, i32, &'static str, &'static str, &'static str, &'static str, Cotes, &'static str, &'static str, f32, u32);
+    const BOUCLIER: &str = "000000 @critique @alerte @base:70 @base";
     let l: &[L] = &[
+        // Alertes vitales : toutes les LED, rouge universel.
         ("Alertes", 100, "Vaisseau détruit", "detruit", "", "explosion", Deux, TOUT, "ffffff ffc040 ff3000 300000", 0.0, 2600),
         ("Alertes", 96, "Mort", "mort", "", "respiration", Deux, TOUT, "700000 080000", 0.25, 0),
         ("Alertes", 95, "À terre", "a_terre", "", "coeur", Deux, TOUT, "ff0000 180000", 0.8, 0),
-        ("Alertes", 90, "Autodestruction armée", "autodestruction", "rebours", "rebours", Deux, TOUT, "ff0000 180000", 0.0, 0),
-        ("Combat", 82, "Missile en approche", "alerte_missile", "", "clignote", Deux, BTN, "ff00a0 000000", 5.0, 0),
-        ("Combat", 80, "Bouton appuyé", "bouton", "", "fixe", Deux, "touche", "ffffff", 0.0, 0),
-        ("Combat", 78, "Tir des armes", "tir", "", "impulsion", Deux, "pouce logo", "ffd060 501000", 0.0, 0),
-        ("Métiers", 77, "Laser de minage", "tir_minage", "", "etincelles", Deux, "pouce logo anneau", "fff0a0 a04000", 9.0, 0),
-        ("Métiers", 76, "Rayon de récupération", "tir_recup", "", "rotation", Deux, "pouce logo anneau", "60ffc0 003020", 1.5, 0),
-        ("Combat", 74, "Coque touchée", "degat_coque", "", "flash", Deux, "anneau boutons_gauche boutons_droite", "ff0000", 0.0, 450),
-        ("Combat", 73, "Bouclier touché", "degat_bouclier", "", "flash", Deux, "anneau", "e0f0ff 3090ff", 0.0, 350),
-        ("Combat", 72, "Leurre largué", "leurre", "", "flash", Deux, "boutons_gauche logo", "ffa020 ff3000", 0.0, 700),
-        ("Combat", 71, "Brouilleur largué", "brouilleur", "", "flash", Deux, "boutons_droite logo", "20ffff 0040ff", 0.0, 700),
-        ("Vol", 66, "Passage en SCM", "vers_scm", "", "balayage", Deux, TOUT, "ffa030 802000", 0.0, 700),
-        ("Vol", 65, "Passage en NAV", "vers_nav", "", "balayage", Deux, TOUT, "60b0ff 0020a0", 0.0, 700),
-        ("Vol", 64, "Passage en furtif", "vers_furtif", "", "balayage", Deux, TOUT, "c060ff 300060", 0.0, 900),
-        ("Vol", 70, "Vaisseau : allumage", "allumage", "", "demarrage", Deux, TOUT, "0040ff 40a0ff ffffff", 0.0, 2600),
-        ("Vol", 69, "Vaisseau : extinction", "extinction", "", "extinction", Deux, TOUT, "ff9040 802000", 0.0, 2200),
-        ("Vol", 68, "Montée à bord", "monte", "", "initialisation", Deux, TOUT, "ff8020 ffd080 80d0ff", 0.0, 3000),
-        ("Vol", 67, "Quitte le vaisseau", "descend", "", "extinction", Deux, TOUT, "60a0ff 303840", 0.0, 1500),
-        ("Vol", 61, "Décollage", "decollage", "", "balayage", Deux, "anneau logo pouce", "80ffd0 006040", 0.0, 900),
-        ("Vol", 60, "Atterrissage", "atterrissage", "", "flash", Deux, "anneau logo", "40ff80 008040", 0.0, 900),
-        ("Combat", 70, "Boucliers rallumés", "bouclier_on", "", "demarrage", Deux, "anneau", "0030a0 60c0ff", 0.0, 1200),
-        ("Combat", 69, "Boucliers coupés", "bouclier_off", "", "extinction", Deux, "anneau", "0060ff ff3000", 0.0, 1000),
-        ("Combat", 68, "Change d'armes", "change_armes", "", "flash", Droite, "boutons_droite logo", "ffe080 804000", 0.0, 400),
-        ("Quantum", 59, "Calibration prête", "cale_quantum", "", "flash", Deux, "anneau pouce", "ffffff 60e0ff", 0.0, 500),
         ("Alertes", 94, "Réapparition", "reapparition", "", "initialisation", Deux, TOUT, "ff2020 ffffff", 0.0, 2500),
-        ("Alertes", 62, "Crimestat en hausse", "crime_monte", "", "alterne", Deux, TOUT, "ff0000 0030ff", 3.0, 3000),
-        ("Quantum", 58, "Arrivée", "qt_arrivee", "", "explosion", Deux, TOUT, "ffffff 80c0ff 0040c0", 0.0, 1300),
-        ("Quantum", 57, "Départ", "qt_depart", "", "balayage", Deux, TOUT, "ffffff 40a0ff", 0.0, 600),
-        ("Quantum", 56, "Voyage", "qt_voyage", "", "rotation", Deux, "anneau pouce", "a0d8ff 001040", 1.6, 0),
-        ("Quantum", 55, "Trajet parcouru", "qt_voyage", "qt_trajet", "jauge", Deux, BTN, "0050ff a0e0ff", 0.0, 0),
-        ("Quantum", 54, "Calibration", "qt_alignement", "qt_calibration", "jauge", Deux, "anneau", "0030a0 60e0ff", 0.0, 0),
-        ("Quantum", 53, "Charge", "qt_alignement", "qt_charge", "degrade", Deux, "pouce", "001030 40c0ff", 0.0, 0),
-        ("Alertes", 52, "Proximité", "alerte_proximite", "", "clignote", Deux, "logo", "ffe000 000000", 4.0, 0),
-        ("Alertes", 51, "Coque critique", "coque_critique", "", "clignote", Deux, "logo pouce", "ff0000 000000", 2.5, 0),
-        ("Alertes", 50, "Hydrogène bas", "carburant_bas", "", "respiration", Gauche, "logo", "ff9000 100800", 1.0, 0),
-        ("Alertes", 49, "Oxygène bas", "oxygene_bas", "", "respiration", Deux, "logo pouce", "00a0ff 000810", 1.5, 0),
-        ("Vol", 47, "Boost vide", "boost_critique", "", "clignote", Gauche, "pouce", "ff2000 000000", 6.0, 0),
-        ("Vol", 46, "Boost", "boost", "reserve_boost", "degrade", Gauche, "pouce", "ff2000 ff9000 ffffff", 0.0, 0),
-        ("Vol", 45, "Train en mouvement", "train_bouge", "", "clignote", Gauche, "boutons_gauche", "ffb000 000000", 2.5, 0),
-        ("Vol", 44, "Vaisseau posé", "pose", "", "fixe", Gauche, "boutons_gauche", "00a040", 0.0, 0),
-        ("Vol", 43, "Mode découplé", "decouple", "", "fixe", Gauche, "boutons_droite", "c0c000", 0.0, 0),
-        ("Métiers", 38, "Siège minage", "op_minage", "", "respiration", Deux, BTN, "ff9000 402000", 0.4, 0),
-        ("Métiers", 37, "Siège récupération", "op_recup", "", "respiration", Deux, BTN, "20ffa0 003020", 0.4, 0),
-        ("Métiers", 36, "Siège scan", "op_scan", "", "rotation", Deux, BTN, "40ffff 002828", 0.7, 0),
-        ("Combat", 35, "Siège missiles", "op_missile", "", "respiration", Deux, BTN, "ff0060 300010", 0.8, 0),
-        ("Métiers", 34, "Argent gagné", "argent_gagne", "", "flash", Deux, "logo pouce", "40ff60", 0.0, 1000),
-        ("Métiers", 33, "Objectif rempli", "objectif", "", "balayage", Deux, TOUT, "80ff80 008030", 0.0, 1000),
-        ("Vol", 30, "Vaisseau éteint", "moteur_coupe", "", "respiration", Deux, TOUT, "301400 100800", 0.2, 0),
-        ("Combat", 24, "Bouclier avant", "aux_commandes", "bouclier_avant", "degrade", Deux, "anneau_haut", "000000 c00000 ff6000 4060a0 0060ff", 0.0, 0),
-        ("Combat", 23, "Bouclier arrière", "aux_commandes", "bouclier_arriere", "degrade", Deux, "anneau_bas", "000000 c00000 ff6000 4060a0 0060ff", 0.0, 0),
-        ("Combat", 22, "Bouclier gauche", "aux_commandes", "bouclier_gauche", "degrade", Deux, "anneau_gauche", "000000 c00000 ff6000 4060a0 0060ff", 0.0, 0),
-        ("Combat", 21, "Bouclier droit", "aux_commandes", "bouclier_droite", "degrade", Deux, "anneau_droite", "000000 c00000 ff6000 4060a0 0060ff", 0.0, 0),
-        ("Combat", 20, "État de la coque", "aux_commandes", "coque", "degrade", Deux, "logo pouce", "ff0000 ff5000 ffc000 00e030", 0.0, 0),
-        ("Vol", 14, "Mode SCM", "mode_scm", "", "fixe", Deux, BTN, "803000", 0.0, 0),
-        ("Vol", 13, "Mode NAV", "mode_nav", "", "fixe", Deux, BTN, "003080", 0.0, 0),
-        ("Vol", 12, "Mode furtif", "mode_furtif", "", "respiration", Deux, BTN, "500080 100018", 0.3, 0),
-        ("Ambiance", 9, "Chargement", "chargement", "", "rotation", Deux, "anneau", "4080ff 000818", 0.8, 0),
+        ("Alertes", 90, "Autodestruction armée", "autodestruction", "rebours", "rebours", Deux, TOUT, "ff0000 180000", 0.0, 0),
+        ("Combat", 82, "Missile en approche", "alerte_missile", "", "clignote", Deux, "boutons_gauche boutons_droite logo pouce", "@critique 000000", 5.0, 0),
+        ("Combat", 80, "Bouton appuyé", "bouton", "", "fixe", Deux, "touche", "@vif", 0.0, 0),
+        ("Combat", 78, "Tir des armes", "tir", "", "impulsion", Deux, "pouce logo", "@vif @base:15", 0.0, 0),
+        ("Métiers", 77, "Laser de minage", "tir_minage", "", "etincelles", Deux, TOUT, "fff0a0 @alerte:20", 9.0, 0),
+        ("Métiers", 76, "Rayon de récupération", "tir_recup", "", "convergence", Deux, TOUT, "@positif @positif:12", 1.5, 0),
+        ("Combat", 74, "Coque touchée", "degat_coque", "", "flash", Deux, TOUT, "@critique @critique:30", 0.0, 450),
+        ("Combat", 73, "Bouclier touché", "degat_bouclier", "", "flash", Deux, "anneau boutons_gauche boutons_droite", "@vif @accent1", 0.0, 350),
+        ("Combat", 72, "Leurre largué", "leurre", "", "balayage", Deux, "boutons_gauche boutons_droite logo", "@alerte @alerte:15", 0.0, 700),
+        ("Combat", 71, "Brouilleur largué", "brouilleur", "", "flash", Deux, "boutons_gauche boutons_droite logo", "@accent1 @accent2", 0.0, 700),
+        ("Vol", 70, "Vaisseau : allumage", "allumage", "", "entree", Deux, TOUT, "@lumiere @base @accent1 @vif", 0.0, 2600),
+        ("Vol", 69, "Vaisseau : extinction", "extinction", "", "extinction", Deux, TOUT, "@base @base:20", 0.0, 2200),
+        ("Vol", 68, "Montée à bord", "monte", "", "entree", Deux, TOUT, "@lumiere2 @lumiere @base", 0.0, 3000),
+        ("Vol", 67, "Quitte le vaisseau", "descend", "", "extinction", Deux, TOUT, "@base @base:15", 0.0, 1500),
+        ("Combat", 66, "Boucliers rallumés", "bouclier_on", "", "demarrage", Deux, "anneau", "@base:50 @accent1", 0.0, 1200),
+        ("Combat", 66, "Boucliers coupés", "bouclier_off", "", "extinction", Deux, "anneau", "@accent1 @critique", 0.0, 1000),
+        ("Vol", 65, "Passage en SCM", "vers_scm", "", "balayage", Deux, TOUT, "@vif @base", 0.0, 700),
+        ("Vol", 65, "Passage en NAV", "vers_nav", "", "balayage", Deux, TOUT, "@vif @accent1", 0.0, 700),
+        ("Vol", 65, "Passage en furtif", "vers_furtif", "", "extinction", Deux, TOUT, "@accent2 @accent2:20", 0.0, 1100),
+        ("Combat", 64, "Change d'armes", "change_armes", "", "flash", Deux, BTN, "@vif @base:40", 0.0, 350),
+        ("Alertes", 63, "Crimestat en hausse", "crime_monte", "", "alterne", Deux, TOUT, "ff0000 0030ff", 3.0, 3000),
+        ("Vol", 62, "Décollage", "decollage", "", "balayage", Deux, TOUT, "@vif @positif:50", 0.0, 1000),
+        ("Vol", 62, "Atterrissage", "atterrissage", "", "flash", Deux, TOUT, "@positif @positif:30", 0.0, 900),
+        ("Métiers", 61, "Objectif rempli", "objectif", "", "balayage", Deux, TOUT, "@vif @positif", 0.0, 1000),
+        ("Métiers", 61, "Argent gagné", "argent_gagne", "", "flash", Deux, "logo pouce", "@positif", 0.0, 1000),
+        ("Quantum", 60, "Calibration prête", "cale_quantum", "", "flash", Deux, TOUT, "@vif @accent1", 0.0, 500),
+        ("Quantum", 59, "Arrivée", "qt_arrivee", "", "explosion", Deux, TOUT, "@vif @accent1 @base @base:20", 0.0, 1400),
+        ("Quantum", 58, "Départ", "qt_depart", "", "balayage", Deux, TOUT, "@vif @accent1", 0.0, 600),
+        ("Alertes", 56, "Proximité", "alerte_proximite", "", "clignote", Deux, "logo", "@alerte 000000", 4.0, 0),
+        ("Alertes", 55, "Coque critique", "coque_critique", "", "clignote", Deux, "logo pouce", "@critique 000000", 2.5, 0),
+        ("Alertes", 54, "Hydrogène bas", "carburant_bas", "", "respiration", Gauche, "logo", "@alerte @alerte:8", 1.0, 0),
+        ("Alertes", 53, "Oxygène bas", "oxygene_bas", "", "respiration", Deux, "logo pouce", "00a0ff 000810", 1.5, 0),
+        ("Vol", 52, "Boost vide", "boost_critique", "", "clignote", Deux, "pouce", "@critique 000000", 6.0, 0),
+        ("Vol", 51, "Boost, boutons", "boost", "", "defilement", Deux, BTN, "@vif @base:20", 4.5, 0),
+        ("Vol", 50, "Boost, réserve", "boost", "reserve_boost", "degrade", Deux, "pouce", "@critique @alerte @vif", 0.0, 0),
+        // Quantum : l'anneau est la jauge, les boutons l'alimentent, le dessus et le logo respirent.
+        ("Quantum", 45, "Voyage, anneau", "qt_voyage", "", "helice", Deux, "anneau", "@vif", 1.8, 0),
+        ("Quantum", 44, "Voyage, trajet parcouru", "qt_voyage", "qt_trajet", "jauge", Deux, "anneau", "@accent1:60", 0.0, 0),
+        ("Quantum", 43, "Voyage, boutons", "qt_voyage", "", "defilement", Deux, BTN, "@vif @base:25", 2.2, 0),
+        ("Quantum", 42, "Voyage, dessus et logo", "qt_voyage", "", "respiration", Deux, "pouce logo", "@vif @base:30", 1.2, 0),
+        ("Quantum", 41, "Calibration, anneau", "qt_alignement", "qt_calibration", "remplissage", Deux, "anneau", "@accent1 @vif", 0.0, 0),
+        ("Quantum", 40, "Charge, anneau", "qt_alignement", "qt_charge", "jauge", Deux, "anneau", "@base:55", 0.0, 0),
+        ("Quantum", 39, "Charge, boutons", "qt_alignement", "qt_calibration", "convergence", Deux, BTN, "@accent1 @base:25", 1.1, 0),
+        ("Quantum", 38, "Charge, dessus et logo", "qt_alignement", "qt_calibration", "respiration", Deux, "pouce logo", "@vif @base:15", 0.8, 0),
+        ("Vol", 37, "Vaisseau éteint", "moteur_coupe", "", "signature", Deux, TOUT, "@lumiere:18 @lumiere:4", 0.6, 0),
+        ("Vol", 36, "Train en mouvement", "train_bouge", "", "defilement", Deux, BTN, "@alerte @alerte:12", 1.5, 0),
+        ("Vol", 35, "Vaisseau posé", "pose", "", "fixe", Deux, BTN, "@positif:45", 0.0, 0),
+        ("Métiers", 33, "Siège minage", "op_minage", "", "respiration", Deux, BTN, "@alerte @alerte:20", 0.4, 0),
+        ("Métiers", 32, "Siège récupération", "op_recup", "", "respiration", Deux, BTN, "@positif @positif:20", 0.4, 0),
+        ("Métiers", 31, "Siège scan", "op_scan", "", "balancier", Deux, "boutons_gauche boutons_droite logo", "@accent1 @base:12", 0.6, 0),
+        ("Combat", 30, "Siège missiles", "op_missile", "", "respiration", Deux, BTN, "@critique @critique:20", 0.8, 0),
+        ("Vol", 28, "Mode découplé", "decouple", "", "balancier", Deux, BTN, "@accent1 @base:15", 0.3, 0),
+        // En vol : anneau = les quatre boucliers, dessus = coque, logo = constructeur, boutons = mode.
+        ("Combat", 24, "Bouclier avant", "aux_commandes", "bouclier_avant", "degrade", Deux, "anneau_haut", BOUCLIER, 0.0, 0),
+        ("Combat", 23, "Bouclier arrière", "aux_commandes", "bouclier_arriere", "degrade", Deux, "anneau_bas", BOUCLIER, 0.0, 0),
+        ("Combat", 22, "Bouclier gauche", "aux_commandes", "bouclier_gauche", "degrade", Deux, "anneau_gauche", BOUCLIER, 0.0, 0),
+        ("Combat", 21, "Bouclier droit", "aux_commandes", "bouclier_droite", "degrade", Deux, "anneau_droite", BOUCLIER, 0.0, 0),
+        ("Combat", 20, "État de la coque", "aux_commandes", "coque", "degrade", Deux, "pouce", "@critique @critique @alerte @base", 0.0, 0),
+        ("Vol", 19, "Logo du constructeur", "aux_commandes", "", "signature", Deux, "logo", "@lumiere @lumiere2:45", 1.0, 0),
+        ("Vol", 14, "Mode SCM", "mode_scm", "", "signature", Deux, BTN, "@lumiere @lumiere:22", 1.0, 0),
+        ("Vol", 13, "Mode NAV", "mode_nav", "vitesse", "defilement", Deux, BTN, "@accent1 @base:22", 1.0, 0),
+        ("Vol", 12, "Mode furtif", "mode_furtif", "", "respiration", Deux, BTN, "@accent2:40 @accent2:6", 0.2, 0),
+        ("Vol", 10, "À bord, fond", "aux_commandes", "", "fixe", Deux, TOUT, "@lumiere:18", 0.0, 0),
+        ("Ambiance", 9, "Chargement", "chargement", "", "helice", Deux, "anneau", "@base @base:5", 0.6, 0),
         ("Ambiance", 8, "En EVA", "eva", "", "respiration", Deux, TOUT, "0060a0 000818", 0.2, 0),
         ("Ambiance", 7, "Cœur à pied", "a_pied", "", "coeur", Deux, "pouce logo", "c00010 100000", 0.0, 0),
         ("Ambiance", 6, "Armistice", "armistice", "", "fixe", Deux, "anneau", "003010", 0.0, 0),
@@ -407,6 +471,27 @@ mod tests {
     }
 
     #[test]
+    fn migration_garde_les_choix() {
+        let mut c = Config::defaut();
+        c.version = 0;
+        c.regles = serde_json::from_str(include_str!("anciens.json")).unwrap();
+        let n = |c: &Config, x: &str| c.regles.iter().position(|r| r.nom == x);
+        let i = n(&c, "Armistice").unwrap();
+        c.regles[i].actif = true;
+        let i = n(&c, "Coque touchée").unwrap();
+        c.regles[i].duree = 999;
+        let mut a = c.regles[0].clone();
+        a.nom = "À moi".into();
+        c.regles.push(a);
+        c.migrer();
+        c.verifier().unwrap();
+        assert!(c.regles[n(&c, "Armistice").unwrap()].actif);
+        assert_eq!(c.regles[n(&c, "Coque touchée").unwrap()].duree, 999);
+        assert!(n(&c, "À moi").is_some() && n(&c, "Voyage").is_none() && n(&c, "Voyage, boutons").is_some());
+        assert_eq!(c.regles.len(), regles().len() + 1);
+    }
+
+    #[test]
     fn zones_led_par_led() {
         assert_eq!(leds(&["led:3".into(), "pouce".into()], &[]), [0, 3]);
         let mut c = Config::defaut();
@@ -421,18 +506,19 @@ mod tests {
 
     #[test]
     fn animation_etape_par_etape() {
-        let e = |c: Option<Rgb>, fondu| Etape { ms: 100, fondu, g: [c.map(Hex); 20], d: [None; 20] };
+        const P: Palette = [[0; 3]; 12];
+        let e = |c: Option<crate::usb::Rgb>, fondu| Etape { ms: 100, fondu, g: [c.map(Couleur::Fixe); 20], d: [None; 20] };
         let mut a = Animation {
             id: "a".into(), nom: "a".into(), boucle: true,
             etapes: vec![e(Some([200, 0, 0]), true), e(Some([0, 100, 0]), false), e(None, true)],
         };
-        assert_eq!(a.led(false, 0, 50.0), ([100.0, 50.0, 0.0], 1.0));
-        assert_eq!(a.led(false, 0, 199.0), ([0.0, 100.0, 0.0], 1.0));
-        assert_eq!(a.led(false, 0, 250.0), ([200.0, 0.0, 0.0], 0.5));
-        assert_eq!(a.led(false, 0, 350.0), a.led(false, 0, 50.0));
-        assert_eq!(a.led(true, 0, 50.0).1, 0.0);
+        assert_eq!(a.led(&P, false, 0, 50.0), ([100.0, 50.0, 0.0], 1.0));
+        assert_eq!(a.led(&P, false, 0, 199.0), ([0.0, 100.0, 0.0], 1.0));
+        assert_eq!(a.led(&P, false, 0, 250.0), ([200.0, 0.0, 0.0], 0.5));
+        assert_eq!(a.led(&P, false, 0, 350.0), a.led(&P, false, 0, 50.0));
+        assert_eq!(a.led(&P, true, 0, 50.0).1, 0.0);
         a.boucle = false;
-        assert_eq!(a.led(false, 0, 9999.0).1, 0.0);
+        assert_eq!(a.led(&P, false, 0, 9999.0).1, 0.0);
     }
 
     #[test]
@@ -440,6 +526,6 @@ mod tests {
         let mut c = Config::defaut();
         c.regles[0].quand = "nimporte".into();
         assert!(c.verifier().is_err());
-        assert!(serde_json::from_str::<Hex>("\"#ééé\"").is_err());
+        assert!(serde_json::from_str::<Couleur>("\"#ééé\"").is_err());
     }
 }

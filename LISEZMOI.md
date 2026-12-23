@@ -11,7 +11,10 @@ Fermer la page laisse l'outil tourner ; le bouton Arrêter l'éteint.
 
 Onglet Animations : on peint les LED étape par étape (durée, passage net ou fondu, boucle) ; « Personnaliser »
 transforme un effet d'origine en étapes modifiables. Chaque effet peut viser des LED une par une.
-Réglages : boutons, luminosité, export et import. `SOLR_JOURNAL=1` note chaque changement d'état.
+Constructeurs : 23 palettes (`src/palettes.json`), écrans et lampes de cockpit relevés dans les fichiers de Star Citizen 5.0 ;
+les aliens sont séparés (Aopoa, Gatac, Banu, Vanduul, Tevarin). Chaque marque a sa signature animée. Palette choisie selon
+le vaisseau. Une couleur `@base`, `@accent1`, `@vif:30`… suit le constructeur ; `#rrggbb` reste fixe.
+Réglages : boutons, luminosité, teintes, export et import. `SOLR_JOURNAL=1` note chaque changement d'état.
 
 Un effet = **quand** (état ou évènement) + **animation** + **zones** + **couleurs** + vitesse, durée,
 priorité. L'effet le plus prioritaire passe devant. Réglages : `~/.config/solr-telemetrie/effets.json`.
