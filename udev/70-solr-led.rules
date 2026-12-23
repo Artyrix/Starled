@@ -1,0 +1,2 @@
+# Accès aux LED des Thrustmaster SOL-R pour l'utilisateur connecté (sans root)
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="044f", ATTR{idProduct}=="0422|042a", TAG+="uaccess"

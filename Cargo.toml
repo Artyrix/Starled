@@ -1,0 +1,18 @@
+[package]
+name = "solr-telemetrie"
+version = "0.1.1"
+edition = "2021"
+publish = false
+description = "Relie les LED des Thrustmaster SOL-R à l'état du vaisseau dans Star Citizen (outil non officiel)"
+
+[dependencies]
+sc-telemetry-client = { git = "https://github.com/cig-oss/starcitizen-sdk", rev = "6142464dc436238ea2b69ba714de5605272742ea" }
+sc-telemetry-proto = { git = "https://github.com/cig-oss/starcitizen-sdk", rev = "6142464dc436238ea2b69ba714de5605272742ea" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time", "signal"] }
+libc = "0.2"
+
+[dev-dependencies]
+sc-telemetry-mock = { git = "https://github.com/cig-oss/starcitizen-sdk", rev = "6142464dc436238ea2b69ba714de5605272742ea" }
+
+[profile.release]
+strip = true
