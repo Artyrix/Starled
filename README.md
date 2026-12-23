@@ -20,7 +20,7 @@ in the colours of your ship's manufacturer. And with blueprints, you can script 
 
 ## What it does
 
-- **Around fifty ready-made effects**: weapon fire, shield and hull hits, missile warning, flight modes,
+- **About seventy ready-made effects**: weapon fire, shield and hull hits, missile warning, flight modes,
   quantum travel, mining, self-destruct, on foot… Each one can be tried, changed or switched off.
 - **Blueprints**: connect blocks to write your own conditions and effects (see below).
 - **Animations** drawn step by step, LED by LED.

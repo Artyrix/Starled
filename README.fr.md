@@ -20,7 +20,7 @@ aux couleurs du constructeur de ton vaisseau. Et avec les blueprints, tu écris 
 
 ## Ce qu'il fait
 
-- **Une cinquantaine d'effets prêts** : tir, impacts sur le bouclier et la coque, missile en approche,
+- **Environ soixante-dix effets prêts** : tir, impacts sur le bouclier et la coque, missile en approche,
   modes de vol, quantum, minage, autodestruction, à pied… Chacun s'essaie, se modifie ou se coupe.
 - **Des blueprints** : des blocs à relier pour écrire tes conditions et tes effets.
 - **Des animations** dessinées étape par étape, LED par LED.
