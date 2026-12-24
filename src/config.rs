@@ -177,7 +177,7 @@ fn francais() -> String {
     "fr".into()
 }
 
-const VERSION: u32 = 5;
+const VERSION: u32 = 6;
 
 fn auto() -> String {
     "auto".into()
@@ -485,81 +485,96 @@ impl Config {
 }
 
 /// Effets d'origine : (page, priorité, nom, quand, valeur, animation, côté, zones, couleurs, vitesse, durée)
+///
+/// Un code lisible comme dans un cockpit :
+/// - fixe = normal ; ça bouge = une action en cours ; ça clignote = danger ;
+/// - une couleur par phase, la même dans tous les vaisseaux : rouge combat, orange missiles, blanc boost,
+///   cyan NAV, bleu quantum, violet furtif, vert posé, jaune minage, rose récupération, ambre attention ;
+/// - une zone par rôle : boutons = phase, anneau = instrument, dessus = coque, logo = constructeur.
 fn regles() -> Vec<Regle> {
     use Cotes::*;
     const TOUT: &str = "pouce logo anneau boutons_gauche boutons_droite";
     const BTN: &str = "boutons_gauche boutons_droite";
     type L = (&'static str, i32, &'static str, &'static str, &'static str, &'static str, Cotes, &'static str, &'static str, f32, u32);
-    const BOUCLIER: &str = "000000 @critique @alerte @base:70 @base";
+    const BOUCLIER: &str = "200000 ff0000 ff7000 @base:55 @base:55";
+    const BOOST: &str = "ff0000 ff0000 ff7000 ffffff ffffff ffffff";
     let l: &[L] = &[
-        // Alertes vitales : toutes les LED, rouge universel.
+        // Vital : toutes les LED, plus rien d'autre à lire.
         ("Alertes", 100, "Vaisseau détruit", "detruit", "", "explosion", Deux, TOUT, "ffffff ffc040 ff3000 300000", 0.0, 2600),
-        ("Alertes", 96, "Mort", "mort", "", "respiration", Deux, TOUT, "700000 080000", 0.25, 0),
+        ("Alertes", 96, "Mort", "mort", "", "fixe", Deux, TOUT, "300000", 0.0, 0),
         ("Alertes", 95, "À terre", "a_terre", "", "coeur", Deux, TOUT, "ff0000 180000", 0.8, 0),
-        ("Alertes", 94, "Réapparition", "reapparition", "", "initialisation", Deux, TOUT, "ff2020 ffffff", 0.0, 2500),
+        ("Alertes", 94, "Réapparition", "reapparition", "", "eveil", Deux, TOUT, "ffffff", 0.0, 2000),
         ("Alertes", 90, "Autodestruction armée", "autodestruction", "rebours", "rebours", Deux, TOUT, "ff0000 180000", 0.0, 0),
-        ("Combat", 82, "Missile en approche", "alerte_missile", "", "clignote", Deux, "boutons_gauche boutons_droite logo pouce", "@critique 000000", 5.0, 0),
-        ("Combat", 80, "Bouton appuyé", "bouton", "", "fixe", Deux, "touche", "@vif", 0.0, 0),
-        ("Combat", 78, "Tir des armes", "tir", "", "impulsion", Deux, "pouce logo", "@vif @base:15", 0.0, 0),
-        ("Métiers", 77, "Laser de minage", "tir_minage", "", "etincelles", Deux, TOUT, "fff0a0 @alerte:20", 9.0, 0),
-        ("Métiers", 76, "Rayon de récupération", "tir_recup", "", "convergence", Deux, TOUT, "@positif @positif:12", 1.5, 0),
-        ("Combat", 74, "Coque touchée", "degat_coque", "", "flash", Deux, TOUT, "@critique @critique:30", 0.0, 450),
-        ("Combat", 73, "Bouclier touché", "degat_bouclier", "", "flash", Deux, "anneau boutons_gauche boutons_droite", "@vif @accent1", 0.0, 350),
-        ("Combat", 72, "Leurre largué", "leurre", "", "balayage", Deux, "boutons_gauche boutons_droite logo", "@alerte @alerte:15", 0.0, 700),
-        ("Combat", 71, "Brouilleur largué", "brouilleur", "", "flash", Deux, "boutons_gauche boutons_droite logo", "@accent1 @accent2", 0.0, 700),
+        // Danger : ça clignote.
+        ("Combat", 82, "Missile en approche", "alerte_missile", "", "alterne", Deux, "boutons_gauche boutons_droite logo pouce", "ff0000 000000", 4.0, 0),
+        ("Combat", 80, "Bouton appuyé", "bouton", "", "fixe", Deux, "touche", "ffffff", 0.0, 0),
+        ("Combat", 78, "Tir des armes", "tir", "", "impulsion", Deux, "pouce", "ffffff 400000", 0.0, 0),
+        ("Métiers", 77, "Laser de minage", "tir_minage", "", "etincelles", Deux, "anneau", "ffd000 201800", 9.0, 0),
+        ("Métiers", 76, "Rayon de récupération", "tir_recup", "", "rotation", Deux, "anneau", "ff20a0 200010", 1.2, 0),
+        // Évènements : un seul éclat, court.
+        ("Combat", 74, "Coque touchée", "degat_coque", "", "flash", Deux, TOUT, "ff0000", 0.0, 350),
+        ("Combat", 73, "Bouclier touché", "degat_bouclier", "", "flash", Deux, "anneau", "ffffff", 0.0, 250),
+        ("Combat", 72, "Leurre largué", "leurre", "", "flash", Deux, BTN, "ffb000", 0.0, 500),
+        ("Combat", 71, "Brouilleur largué", "brouilleur", "", "flash", Deux, BTN, "8000ff", 0.0, 500),
+        // La mise en route reste celle du constructeur.
         ("Vol", 70, "Vaisseau : allumage", "allumage", "", "entree", Deux, TOUT, "@lumiere @base @accent1 @vif", 0.0, 2600),
-        ("Vol", 69, "Vaisseau : extinction", "extinction", "", "extinction", Deux, TOUT, "@base @base:20", 0.0, 2200),
-        ("Vol", 68, "Montée à bord", "monte", "", "entree", Deux, TOUT, "@lumiere2 @lumiere @base", 0.0, 3000),
-        ("Vol", 67, "Quitte le vaisseau", "descend", "", "extinction", Deux, TOUT, "@base @base:15", 0.0, 1500),
-        ("Combat", 66, "Boucliers rallumés", "bouclier_on", "", "demarrage", Deux, "anneau", "@base:50 @accent1", 0.0, 1200),
-        ("Combat", 66, "Boucliers coupés", "bouclier_off", "", "extinction", Deux, "anneau", "@accent1 @critique", 0.0, 1000),
-        ("Vol", 65, "Passage en SCM", "vers_scm", "", "balayage", Deux, TOUT, "@vif @base", 0.0, 700),
-        ("Vol", 65, "Passage en NAV", "vers_nav", "", "balayage", Deux, TOUT, "@vif @accent1", 0.0, 700),
-        ("Vol", 65, "Passage en furtif", "vers_furtif", "", "extinction", Deux, TOUT, "@accent2 @accent2:20", 0.0, 1100),
-        ("Combat", 64, "Change d'armes", "change_armes", "", "flash", Deux, BTN, "@vif @base:40", 0.0, 350),
+        ("Vol", 69, "Vaisseau : extinction", "extinction", "", "extinction", Deux, TOUT, "@lumiere @lumiere:20", 0.0, 1800),
+        ("Vol", 68, "Montée à bord", "monte", "", "eveil", Deux, TOUT, "@lumiere:40", 0.0, 1500),
+        ("Vol", 67, "Quitte le vaisseau", "descend", "", "extinction", Deux, TOUT, "@lumiere:40", 0.0, 1200),
+        ("Combat", 66, "Boucliers rallumés", "bouclier_on", "", "demarrage", Deux, "anneau", "@base", 0.0, 900),
+        ("Combat", 66, "Boucliers coupés", "bouclier_off", "", "extinction", Deux, "anneau", "ff0000", 0.0, 700),
+        ("Vol", 65, "Passage en SCM", "vers_scm", "", "balayage", Deux, TOUT, "@lumiere", 0.0, 500),
+        ("Vol", 65, "Passage en NAV", "vers_nav", "", "balayage", Deux, TOUT, "00c8ff", 0.0, 500),
+        ("Vol", 65, "Passage en furtif", "vers_furtif", "", "extinction", Deux, TOUT, "7000ff", 0.0, 900),
+        ("Combat", 64, "Change d'armes", "change_armes", "", "flash", Deux, "pouce", "ffffff", 0.0, 300),
         ("Alertes", 63, "Crimestat en hausse", "crime_monte", "", "alterne", Deux, TOUT, "ff0000 0030ff", 3.0, 3000),
-        ("Vol", 62, "Décollage", "decollage", "", "balayage", Deux, TOUT, "@vif @positif:50", 0.0, 1000),
-        ("Vol", 62, "Atterrissage", "atterrissage", "", "flash", Deux, TOUT, "@positif @positif:30", 0.0, 900),
-        ("Métiers", 61, "Objectif rempli", "objectif", "", "balayage", Deux, TOUT, "@vif @positif", 0.0, 1000),
-        ("Métiers", 61, "Argent gagné", "argent_gagne", "", "flash", Deux, "logo pouce", "@positif", 0.0, 1000),
-        ("Quantum", 60, "Calibration prête", "cale_quantum", "", "flash", Deux, TOUT, "@vif @accent1", 0.0, 500),
-        ("Quantum", 59, "Arrivée", "qt_arrivee", "", "explosion", Deux, TOUT, "@vif @accent1 @base @base:20", 0.0, 1400),
-        ("Quantum", 58, "Départ", "qt_depart", "", "balayage", Deux, TOUT, "@vif @accent1", 0.0, 600),
-        ("Alertes", 56, "Proximité", "alerte_proximite", "", "clignote", Deux, "logo", "@alerte 000000", 4.0, 0),
-        ("Alertes", 55, "Coque critique", "coque_critique", "", "clignote", Deux, "logo pouce", "@critique 000000", 2.5, 0),
-        ("Alertes", 54, "Hydrogène bas", "carburant_bas", "", "respiration", Gauche, "logo", "@alerte @alerte:8", 1.0, 0),
-        ("Alertes", 53, "Oxygène bas", "oxygene_bas", "", "respiration", Deux, "logo pouce", "00a0ff 000810", 1.5, 0),
-        ("Vol", 52, "Boost vide", "boost_critique", "", "clignote", Deux, "pouce", "@critique 000000", 6.0, 0),
-        ("Vol", 51, "Boost, boutons", "boost", "", "defilement", Deux, BTN, "@vif @base:20", 4.5, 0),
-        ("Vol", 50, "Boost, réserve", "boost", "reserve_boost", "degrade", Deux, "pouce", "@critique @alerte @vif", 0.0, 0),
-        // Quantum : l'anneau est la jauge, les boutons l'alimentent, le dessus et le logo respirent.
-        ("Quantum", 45, "Voyage, anneau", "qt_voyage", "", "helice", Deux, "anneau", "@vif", 1.8, 0),
-        ("Quantum", 44, "Voyage, trajet parcouru", "qt_voyage", "qt_trajet", "jauge", Deux, "anneau", "@accent1:60", 0.0, 0),
-        ("Quantum", 43, "Voyage, boutons", "qt_voyage", "", "defilement", Deux, BTN, "@vif @base:25", 2.2, 0),
-        ("Quantum", 42, "Voyage, dessus et logo", "qt_voyage", "", "respiration", Deux, "pouce logo", "@vif @base:30", 1.2, 0),
-        ("Quantum", 41, "Calibration, anneau", "qt_alignement", "qt_calibration", "remplissage", Deux, "anneau", "@accent1 @vif", 0.0, 0),
-        ("Quantum", 40, "Charge, anneau", "qt_alignement", "qt_charge", "jauge", Deux, "anneau", "@base:55", 0.0, 0),
-        ("Quantum", 39, "Charge, boutons", "qt_alignement", "qt_calibration", "convergence", Deux, BTN, "@accent1 @base:25", 1.1, 0),
-        ("Quantum", 38, "Charge, dessus et logo", "qt_alignement", "qt_calibration", "respiration", Deux, "pouce logo", "@vif @base:15", 0.8, 0),
-        ("Vol", 37, "Vaisseau éteint", "moteur_coupe", "", "signature", Deux, TOUT, "@lumiere:18 @lumiere:4", 0.6, 0),
-        ("Vol", 36, "Train en mouvement", "train_bouge", "", "defilement", Deux, BTN, "@alerte @alerte:12", 1.5, 0),
-        ("Vol", 35, "Vaisseau posé", "pose", "", "fixe", Deux, BTN, "@positif:45", 0.0, 0),
-        ("Métiers", 33, "Siège minage", "op_minage", "", "respiration", Deux, BTN, "@alerte @alerte:20", 0.4, 0),
-        ("Métiers", 32, "Siège récupération", "op_recup", "", "respiration", Deux, BTN, "@positif @positif:20", 0.4, 0),
-        ("Métiers", 31, "Siège scan", "op_scan", "", "balancier", Deux, "boutons_gauche boutons_droite logo", "@accent1 @base:12", 0.6, 0),
-        ("Combat", 30, "Siège missiles", "op_missile", "", "respiration", Deux, BTN, "@critique @critique:20", 0.8, 0),
-        ("Vol", 28, "Mode découplé", "decouple", "", "balancier", Deux, BTN, "@accent1 @base:15", 0.3, 0),
+        ("Vol", 62, "Décollage", "decollage", "", "balayage", Deux, BTN, "00ff30", 0.0, 700),
+        ("Vol", 62, "Atterrissage", "atterrissage", "", "flash", Deux, BTN, "00ff30", 0.0, 700),
+        ("Métiers", 61, "Objectif rempli", "objectif", "", "balayage", Deux, TOUT, "00ff30", 0.0, 900),
+        ("Métiers", 61, "Argent gagné", "argent_gagne", "", "flash", Deux, "logo", "00ff30", 0.0, 900),
+        ("Quantum", 60, "Calibration prête", "cale_quantum", "", "flash", Deux, TOUT, "ffffff 0030ff", 0.0, 500),
+        ("Quantum", 59, "Arrivée", "qt_arrivee", "", "flash", Deux, TOUT, "ffffff 0030ff", 0.0, 900),
+        ("Quantum", 58, "Départ", "qt_depart", "", "balayage", Deux, TOUT, "ffffff 0030ff", 0.0, 500),
+        // Attention : le logo passe à l'ambre, le dessus dit l'état de la coque.
+        ("Alertes", 56, "Proximité", "alerte_proximite", "", "clignote", Deux, "logo", "ff7000 000000", 3.0, 0),
+        ("Alertes", 55, "Coque critique", "coque_critique", "", "clignote", Deux, "pouce", "ff0000 000000", 2.0, 0),
+        ("Alertes", 54, "Hydrogène bas", "carburant_bas", "", "clignote", Deux, "logo", "ff7000 000000", 0.7, 0),
+        ("Alertes", 53, "Oxygène bas", "oxygene_bas", "", "clignote", Deux, "logo pouce", "00a0ff 000000", 1.0, 0),
+        // Boost : chaque groupe de boutons se vide avec la réserve, du blanc à l'orange puis au rouge.
+        ("Vol", 52, "Boost vide", "boost_critique", "", "clignote", Deux, BTN, "ff0000 000000", 4.0, 0),
+        ("Vol", 51, "Boost, boutons gauches", "boost", "reserve_boost", "jauge", Deux, "boutons_gauche", BOOST, 0.0, 0),
+        ("Vol", 51, "Boost, boutons droits", "boost", "reserve_boost", "jauge", Deux, "boutons_droite", BOOST, 0.0, 0),
+        // Quantum : tout le reste s'éteint, l'anneau est la jauge. Seul voyage où les boutons défilent.
+        ("Quantum", 44, "Voyage, trajet parcouru", "qt_voyage", "qt_trajet", "jauge", Deux, "anneau", "2060ff", 0.0, 0),
+        ("Quantum", 43, "Voyage, boutons", "qt_voyage", "", "defilement", Deux, BTN, "0030ff 000010", 1.6, 0),
+        ("Quantum", 42, "Voyage, dessus et logo", "qt_voyage", "", "fixe", Deux, "pouce logo", "0030ff", 0.0, 0),
+        ("Quantum", 41, "Calibration, anneau", "qt_alignement", "qt_calibration", "remplissage", Deux, "anneau", "2060ff", 0.0, 0),
+        ("Quantum", 40, "Charge, anneau", "qt_alignement", "qt_charge", "jauge", Deux, "anneau", "000e4c", 0.0, 0),
+        ("Quantum", 39, "Charge, le reste s'éteint", "qt_alignement", "", "fixe", Deux, "boutons_gauche boutons_droite pouce logo", "000010", 0.0, 0),
+        ("Quantum", 38, "Refroidissement", "qt_recharge", "", "fixe", Deux, "anneau", "000c40", 0.0, 0),
+        ("Vol", 37, "Vaisseau éteint", "moteur_coupe", "", "fixe", Deux, "pouce anneau boutons_gauche boutons_droite", "@lumiere:3", 0.0, 0),
+        ("Vol", 36, "Train en mouvement", "train_bouge", "", "clignote", Deux, BTN, "ff7000 201000", 1.2, 0),
+        ("Vol", 35, "Vaisseau posé", "pose", "", "fixe", Deux, BTN, "00b222", 0.0, 0),
+        // Découplé : la phase garde sa couleur, mais seule la moitié extérieure des boutons reste allumée.
+        ("Vol", 34, "Mode découplé", "decouple", "", "fixe", Deux, "led:16 led:19 led:7 led:10", "000000", 0.0, 0),
+        ("Métiers", 33, "Siège minage", "op_minage", "", "fixe", Deux, BTN, "ffd000", 0.0, 0),
+        ("Métiers", 32, "Siège récupération", "op_recup", "", "fixe", Deux, BTN, "ff20a0", 0.0, 0),
+        ("Métiers", 31, "Siège scan", "op_scan", "", "balancier", Deux, BTN, "ffffff 080808", 0.5, 0),
+        ("Métiers", 30, "Siège ravitaillement", "op_ravitaillement", "hydrogene", "jauge", Deux, "anneau", "ff7000", 0.0, 0),
+        ("Combat", 29, "Siège missiles", "op_missile", "", "fixe", Deux, BTN, "ff5000", 0.0, 0),
+        ("Combat", 28, "En combat", "en_combat", "", "fixe", Deux, BTN, "ff0000", 0.0, 0),
         // En vol : anneau = les quatre boucliers, dessus = coque, logo = constructeur, boutons = mode.
+        ("Combat", 25, "Sans bouclier", "bouclier_coupe", "", "fixe", Deux, "anneau", "200000", 0.0, 0),
         ("Combat", 24, "Bouclier avant", "aux_commandes", "bouclier_avant", "degrade", Deux, "anneau_haut", BOUCLIER, 0.0, 0),
         ("Combat", 23, "Bouclier arrière", "aux_commandes", "bouclier_arriere", "degrade", Deux, "anneau_bas", BOUCLIER, 0.0, 0),
         ("Combat", 22, "Bouclier gauche", "aux_commandes", "bouclier_gauche", "degrade", Deux, "anneau_gauche", BOUCLIER, 0.0, 0),
         ("Combat", 21, "Bouclier droit", "aux_commandes", "bouclier_droite", "degrade", Deux, "anneau_droite", BOUCLIER, 0.0, 0),
-        ("Combat", 20, "État de la coque", "aux_commandes", "coque", "degrade", Deux, "pouce", "@critique @critique @alerte @base", 0.0, 0),
-        ("Vol", 19, "Logo du constructeur", "aux_commandes", "", "signature", Deux, "logo", "@lumiere @lumiere2:45", 1.0, 0),
-        ("Vol", 14, "Mode SCM", "mode_scm", "", "signature", Deux, BTN, "@lumiere @lumiere:22", 1.0, 0),
-        ("Vol", 13, "Mode NAV", "mode_nav", "vitesse", "defilement", Deux, BTN, "@accent1 @base:22", 1.0, 0),
-        ("Vol", 12, "Mode furtif", "mode_furtif", "", "respiration", Deux, BTN, "@accent2:40 @accent2:6", 0.2, 0),
-        ("Vol", 10, "À bord, fond", "aux_commandes", "", "fixe", Deux, TOUT, "@lumiere:18", 0.0, 0),
+        ("Combat", 20, "État de la coque", "aux_commandes", "coque", "degrade", Deux, "pouce", "ff0000 ff0000 ff7000 @base:55 @base:55", 0.0, 0),
+        ("Vol", 19, "Logo du constructeur", "aux_commandes", "", "fixe", Deux, "logo", "@lumiere", 0.0, 0),
+        ("Vol", 14, "Mode SCM", "mode_scm", "", "fixe", Deux, BTN, "@lumiere:35", 0.0, 0),
+        ("Vol", 13, "Mode NAV", "mode_nav", "", "fixe", Deux, BTN, "00c8ff", 0.0, 0),
+        ("Vol", 12, "Mode furtif", "mode_furtif", "", "fixe", Deux, BTN, "1c0040", 0.0, 0),
+        ("Vol", 10, "À bord, fond", "aux_commandes", "", "fixe", Deux, TOUT, "@lumiere:12", 0.0, 0),
         ("Ambiance", 9, "Chargement", "chargement", "", "helice", Deux, "anneau", "@base @base:5", 0.6, 0),
         ("Ambiance", 8, "En EVA", "eva", "", "respiration", Deux, TOUT, "0060a0 000818", 0.2, 0),
         ("Ambiance", 7, "Cœur à pied", "a_pied", "", "coeur", Deux, "pouce logo", "c00010 100000", 0.0, 0),

@@ -1140,5 +1140,13 @@
  "Plus haut": "Higher",
  "Plus bas": "Lower",
  "Presets": "Presets",
- "Le chapeau de droite de la poignée (40) : une action par direction, et une condition tant qu'elle est tenue. Celui de gauche (30) envoie des boutons : prends « Bouton du joystick ».": "The right hat on the grip (40): one action per direction, and a condition while it is held. The left one (30) sends buttons: use “Joystick button”."
+ "Le chapeau de droite de la poignée (40) : une action par direction, et une condition tant qu'elle est tenue. Celui de gauche (30) envoie des boutons : prends « Bouton du joystick ».": "The right hat on the grip (40): one action per direction, and a condition while it is held. The left one (30) sends buttons: use “Joystick button”.",
+ "En combat (tir, impact ou missile récent)": "In combat (recent shot, hit or missile)",
+ "Boost, boutons gauches": "Boost, left buttons",
+ "Boost, boutons droits": "Boost, right buttons",
+ "Charge, le reste s'éteint": "Spooling, the rest goes dark",
+ "Refroidissement": "Cooldown",
+ "Siège ravitaillement": "Refueling seat",
+ "En combat": "In combat",
+ "Sans bouclier": "No shields"
 }

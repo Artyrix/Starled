@@ -1140,5 +1140,13 @@
  "Plus haut": "Más arriba",
  "Plus bas": "Más abajo",
  "Presets": "Presets",
- "Le chapeau de droite de la poignée (40) : une action par direction, et une condition tant qu'elle est tenue. Celui de gauche (30) envoie des boutons : prends « Bouton du joystick ».": "La seta derecha de la empuñadura (40): una acción por dirección y una condición mientras se mantiene. La izquierda (30) envía botones: usa «Botón del joystick»."
+ "Le chapeau de droite de la poignée (40) : une action par direction, et une condition tant qu'elle est tenue. Celui de gauche (30) envoie des boutons : prends « Bouton du joystick ».": "La seta derecha de la empuñadura (40): una acción por dirección y una condición mientras se mantiene. La izquierda (30) envía botones: usa «Botón del joystick».",
+ "En combat (tir, impact ou missile récent)": "En combate (disparo, impacto o misil reciente)",
+ "Boost, boutons gauches": "Boost, botones izquierdos",
+ "Boost, boutons droits": "Boost, botones derechos",
+ "Charge, le reste s'éteint": "Carga, el resto se apaga",
+ "Refroidissement": "Enfriamiento",
+ "Siège ravitaillement": "Asiento de repostaje",
+ "En combat": "En combate",
+ "Sans bouclier": "Sin escudos"
 }

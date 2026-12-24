@@ -14,6 +14,8 @@ use std::{
 };
 
 const ESSAI: Duration = Duration::from_secs(4);
+/// Sans tir, impact ni missile pendant ce temps, le combat est fini.
+const COMBAT: Duration = Duration::from_secs(10);
 const COTES: [Cote; 2] = [Cote::Gauche, Cote::Droite];
 
 pub struct Moteur {
@@ -27,6 +29,7 @@ pub struct Moteur {
     autodestruction: Option<Instant>,
     appui_compte: bool,
     derniere_arme_prete: Option<Instant>,
+    combat: Option<Instant>,
     aux_commandes_vu: Option<Instant>,
     essai: Option<Essai>,
     /// Début de l'essai en continu d'un blueprint.
@@ -81,6 +84,7 @@ impl Moteur {
             autodestruction: None,
             appui_compte: false,
             derniere_arme_prete: None,
+            combat: None,
             aux_commandes_vu: None,
             essai: None,
             test: None,
@@ -394,6 +398,15 @@ impl Moteur {
                     e.insert("tir");
                 }
             }
+        }
+        // Le jeu ne dit pas qu'on se bat : on le déduit, et ça retombe après quelques secondes de calme.
+        if e.contains("tir") || e.contains("alerte_missile") {
+            self.combat = Some(t);
+        }
+        let touche = ["degat_coque", "degat_bouclier"].iter().filter_map(|d| self.debut.get(d)).max().copied();
+        let calme = [self.combat, touche].into_iter().flatten().max().is_none_or(|d| t.duration_since(d) > COMBAT);
+        if !calme && (e.contains("aux_commandes") || e.contains("op_tourelle")) {
+            e.insert("en_combat");
         }
         // Un appui long arme, le suivant annule.
         match self.tenu("autodestruction") {
@@ -792,6 +805,39 @@ mod tests {
         assert!(!m.destruction("AEGS_Gladius", false, s(20_000)), "celui d'un autre joueur");
     }
 
+    /// Le code de couleurs tient chez toutes les marques : au repos rien ne bouge, et les phases ne se confondent pas.
+    #[test]
+    fn phases_lisibles_chez_toutes_les_marques() {
+        use crate::simu::Simu;
+        let base = || Simu { vaisseau: true, allume: true, siege: 0, ..Default::default() };
+        let phases = || [
+            ("scm", base(), false), ("nav", Simu { mode: 1, ..base() }, false), ("furtif", Simu { mode: 3, ..base() }, false),
+            ("posé", Simu { pose: true, ..base() }, false), ("boost", Simu { boost: true, ..base() }, false), ("combat", Simu { siege: 3, ..base() }, true),
+            ("minage", Simu { siege: 7, ..base() }, false), ("récupération", Simu { siege: 11, ..base() }, false), ("missiles", Simu { siege: 5, ..base() }, false),
+        ];
+        for q in palette::MARQUES.iter() {
+            let mut vues: Vec<(&str, Vec<[u8; 3]>)> = Vec::new();
+            for (nom, x, combat) in phases() {
+                let (mut m, _) = moteur();
+                m.cfg.constructeur = q.code.clone();
+                let t = Instant::now();
+                m.trame(Some(crate::signaux::lire(&x.trame(), &Signaux::default())), t);
+                if combat {
+                    m.combat = Some(t + Duration::from_secs(4));
+                }
+                let mut image = |ms| { let i = m.images(t + Duration::from_millis(ms)).0; [0x11u8, 0x12, 0x08, 0x09].map(|l| i[0][&l]).to_vec() };
+                image(0);
+                let (a, b) = (image(5000), image(5350));
+                assert_eq!(a, b, "{} : {nom} bouge", q.code);
+                for (autre, v) in &vues {
+                    let ecart = a.iter().zip(v).map(|(x, y)| (0..3).map(|j| x[j].abs_diff(y[j]) as u32).sum::<u32>()).sum::<u32>() / 4;
+                    assert!(ecart > 60, "{} : {nom} ressemble à {autre} ({ecart})", q.code);
+                }
+                vues.push((nom, a));
+            }
+        }
+    }
+
     #[test]
     fn cycle_du_vaisseau_simule() {
         use crate::simu::Simu;
@@ -844,7 +890,7 @@ mod tests {
         for q in palette::MARQUES.iter() {
             let (mut m, _) = moteur();
             m.cfg.constructeur = q.code.clone();
-            let r = m.cfg.regles.iter().find(|r| r.anim == "signature").unwrap().clone();
+            let r = Regle { anim: "signature".into(), vitesse: 0.6, ..m.cfg.regles.iter().find(|r| r.nom == "Mode SCM").unwrap().clone() };
             let x = m.resoudre(r);
             assert_eq!(x.anim, q.signature);
             assert_eq!(x.vitesse, q.rythme * 0.6);
@@ -973,7 +1019,8 @@ mod tests {
             }
             m.essayer(r, t);
             let vu = (0..40).any(|i| m.images(t + Duration::from_millis(i * 25)).0.iter().any(|x| x.values().any(|c| *c != [0; 3])));
-            assert!(vu, "« {nom} » n'allume rien");
+            // « Mode découplé » éteint la moitié des boutons, c'est son rôle.
+            assert!(vu || nom == "Mode découplé", "« {nom} » n'allume rien");
             m.boutons.clear();
         }
     }

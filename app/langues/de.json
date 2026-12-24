@@ -1140,5 +1140,13 @@
  "Plus haut": "Nach oben",
  "Plus bas": "Nach unten",
  "Presets": "Presets",
- "Le chapeau de droite de la poignée (40) : une action par direction, et une condition tant qu'elle est tenue. Celui de gauche (30) envoie des boutons : prends « Bouton du joystick ».": "Der rechte Hat am Griff (40): eine Aktion je Richtung und eine Bedingung, solange sie gehalten wird. Der linke (30) sendet Tasten: Nimm dafür „Joystick-Taste“."
+ "Le chapeau de droite de la poignée (40) : une action par direction, et une condition tant qu'elle est tenue. Celui de gauche (30) envoie des boutons : prends « Bouton du joystick ».": "Der rechte Hat am Griff (40): eine Aktion je Richtung und eine Bedingung, solange sie gehalten wird. Der linke (30) sendet Tasten: Nimm dafür „Joystick-Taste“.",
+ "En combat (tir, impact ou missile récent)": "Im Kampf (kürzlich Schuss, Treffer oder Rakete)",
+ "Boost, boutons gauches": "Boost, linke Tasten",
+ "Boost, boutons droits": "Boost, rechte Tasten",
+ "Charge, le reste s'éteint": "Aufladen, der Rest wird dunkel",
+ "Refroidissement": "Abkühlung",
+ "Siège ravitaillement": "Betankungssitz",
+ "En combat": "Im Kampf",
+ "Sans bouclier": "Ohne Schilde"
 }

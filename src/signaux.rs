@@ -33,6 +33,7 @@ pub const CATALOGUE: &[(&str, char, &str)] = &[
     ("tir", 'e', "Tir des armes"),
     ("tir_minage", 'e', "Gâchette en minage"),
     ("tir_recup", 'e', "Gâchette en récupération"),
+    ("en_combat", 'e', "En combat (tir, impact ou missile récent)"),
     ("alerte_missile", 'e', "Missile en approche"),
     ("alerte_impact", 'e', "Alerte impact"),
     ("alerte_proximite", 'e', "Alerte proximité"),
