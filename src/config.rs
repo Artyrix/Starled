@@ -487,7 +487,7 @@ impl Config {
 /// Effets d'origine : (page, priorité, nom, quand, valeur, animation, côté, zones, couleurs, vitesse, durée)
 ///
 /// Un code lisible comme dans un cockpit :
-/// - fixe = normal ; ça bouge = une action en cours ; ça clignote = danger ;
+/// - fixe = normal ; ça respire = attente ; ça bouge = une action en cours ; ça clignote = danger ;
 /// - une couleur par phase, la même dans tous les vaisseaux : rouge combat, orange missiles, blanc boost,
 ///   cyan NAV, bleu quantum, violet furtif, vert posé, jaune minage, rose récupération, ambre attention ;
 /// - une zone par rôle : boutons = phase, anneau = instrument, dessus = coque, logo = constructeur.
@@ -533,7 +533,7 @@ fn regles() -> Vec<Regle> {
         ("Métiers", 61, "Objectif rempli", "objectif", "", "balayage", Deux, TOUT, "00ff30", 0.0, 900),
         ("Métiers", 61, "Argent gagné", "argent_gagne", "", "flash", Deux, "logo", "00ff30", 0.0, 900),
         ("Quantum", 60, "Calibration prête", "cale_quantum", "", "flash", Deux, TOUT, "ffffff 0030ff", 0.0, 500),
-        ("Quantum", 59, "Arrivée", "qt_arrivee", "", "flash", Deux, TOUT, "ffffff 0030ff", 0.0, 900),
+        ("Quantum", 59, "Arrivée", "qt_arrivee", "", "explosion", Deux, TOUT, "ffffff ffffff 60a0ff 0030ff 000010", 0.0, 2000),
         ("Quantum", 58, "Départ", "qt_depart", "", "balayage", Deux, TOUT, "ffffff 0030ff", 0.0, 500),
         // Attention : le logo passe à l'ambre, le dessus dit l'état de la coque.
         ("Alertes", 56, "Proximité", "alerte_proximite", "", "clignote", Deux, "logo", "ff7000 000000", 3.0, 0),
@@ -544,14 +544,15 @@ fn regles() -> Vec<Regle> {
         ("Vol", 52, "Boost vide", "boost_critique", "", "clignote", Deux, BTN, "ff0000 000000", 4.0, 0),
         ("Vol", 51, "Boost, boutons gauches", "boost", "reserve_boost", "jauge", Deux, "boutons_gauche", BOOST, 0.0, 0),
         ("Vol", 51, "Boost, boutons droits", "boost", "reserve_boost", "jauge", Deux, "boutons_droite", BOOST, 0.0, 0),
-        // Quantum : tout le reste s'éteint, l'anneau est la jauge. Seul voyage où les boutons défilent.
-        ("Quantum", 44, "Voyage, trajet parcouru", "qt_voyage", "qt_trajet", "jauge", Deux, "anneau", "2060ff", 0.0, 0),
-        ("Quantum", 43, "Voyage, boutons", "qt_voyage", "", "defilement", Deux, BTN, "0030ff 000010", 1.6, 0),
-        ("Quantum", 42, "Voyage, dessus et logo", "qt_voyage", "", "fixe", Deux, "pouce logo", "0030ff", 0.0, 0),
+        // Quantum : les boutons respirent pendant la charge, tout file pendant le voyage, tout éclate à l'arrivée.
+        ("Quantum", 44, "Voyage, trajet parcouru", "qt_voyage", "qt_trajet", "remplissage", Deux, "anneau", "80b0ff", 0.0, 0),
+        ("Quantum", 43, "Voyage, étincelles", "qt_voyage", "", "etincelles", Deux, "anneau", "2050ff 000418", 5.0, 0),
+        ("Quantum", 43, "Voyage, boutons", "qt_voyage", "", "defilement", Deux, BTN, "3070ff 000418", 1.3, 0),
+        ("Quantum", 42, "Voyage, dessus et logo", "qt_voyage", "", "defilement", Deux, "pouce logo", "3070ff 000418", 1.3, 0),
         ("Quantum", 41, "Calibration, anneau", "qt_alignement", "qt_calibration", "remplissage", Deux, "anneau", "2060ff", 0.0, 0),
         ("Quantum", 40, "Charge, anneau", "qt_alignement", "qt_charge", "jauge", Deux, "anneau", "000e4c", 0.0, 0),
-        ("Quantum", 39, "Charge, le reste s'éteint", "qt_alignement", "", "fixe", Deux, "boutons_gauche boutons_droite pouce logo", "000010", 0.0, 0),
-        ("Quantum", 38, "Refroidissement", "qt_recharge", "", "fixe", Deux, "anneau", "000c40", 0.0, 0),
+        ("Quantum", 39, "Charge, boutons", "qt_alignement", "", "respiration", Deux, "boutons_gauche boutons_droite pouce logo", "0030c0 000010", 0.3, 0),
+        ("Quantum", 38, "Refroidissement", "qt_recharge", "", "respiration", Deux, "anneau", "0030a0 000820", 0.25, 0),
         ("Vol", 37, "Vaisseau éteint", "moteur_coupe", "", "fixe", Deux, "pouce anneau boutons_gauche boutons_droite", "@lumiere:3", 0.0, 0),
         ("Vol", 36, "Train en mouvement", "train_bouge", "", "clignote", Deux, BTN, "ff7000 201000", 1.2, 0),
         ("Vol", 35, "Vaisseau posé", "pose", "", "fixe", Deux, BTN, "00b222", 0.0, 0),
@@ -576,6 +577,7 @@ fn regles() -> Vec<Regle> {
         ("Vol", 12, "Mode furtif", "mode_furtif", "", "fixe", Deux, BTN, "1c0040", 0.0, 0),
         ("Vol", 10, "À bord, fond", "aux_commandes", "", "fixe", Deux, TOUT, "@lumiere:12", 0.0, 0),
         ("Ambiance", 9, "Chargement", "chargement", "", "helice", Deux, "anneau", "@base @base:5", 0.6, 0),
+        ("Ambiance", 9, "Chargement, boutons", "chargement", "", "respiration", Deux, "boutons_gauche boutons_droite pouce logo", "@base:70 @base:5", 0.18, 0),
         ("Ambiance", 8, "En EVA", "eva", "", "respiration", Deux, TOUT, "0060a0 000818", 0.2, 0),
         ("Ambiance", 7, "Cœur à pied", "a_pied", "", "coeur", Deux, "pouce logo", "c00010 100000", 0.0, 0),
         ("Ambiance", 6, "Armistice", "armistice", "", "fixe", Deux, "anneau", "003010", 0.0, 0),

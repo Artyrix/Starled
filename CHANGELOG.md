@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1 (2026-12-24)
+
+- **Breathing means waiting**: the buttons breathe slowly on loading screens and while the quantum drive spools, the ring while it cools.
+- **Quantum travel uses every light**: streaks run through the whole stick, sparks fill the ring around your progress.
+- **Quantum exit bursts** out from the ring, through all the buttons.
+
 ## 0.13.0 (2026-12-24)
 
 - **One light code for every ship**: steady means normal, moving means something is going on, blinking means danger. Each phase has its

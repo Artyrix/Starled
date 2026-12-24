@@ -414,7 +414,7 @@
  "Voyage, dessus et logo": "Reise, oben und Logo",
  "Calibration, anneau": "Kalibrierung, Ring",
  "Charge, anneau": "Ladung, Ring",
- "Charge, boutons": "Ladung, Tasten",
+ "Charge, boutons": "Aufladen, Tasten",
  "Charge, dessus et logo": "Ladung, oben und Logo",
  "Siège minage": "Bergbausitz",
  "Siège récupération": "Bergungssitz",
@@ -1144,9 +1144,10 @@
  "En combat (tir, impact ou missile récent)": "Im Kampf (kürzlich Schuss, Treffer oder Rakete)",
  "Boost, boutons gauches": "Boost, linke Tasten",
  "Boost, boutons droits": "Boost, rechte Tasten",
- "Charge, le reste s'éteint": "Aufladen, der Rest wird dunkel",
  "Refroidissement": "Abkühlung",
  "Siège ravitaillement": "Betankungssitz",
  "En combat": "Im Kampf",
- "Sans bouclier": "Ohne Schilde"
+ "Sans bouclier": "Ohne Schilde",
+ "Voyage, étincelles": "Reise, Funken",
+ "Chargement, boutons": "Laden, Tasten"
 }

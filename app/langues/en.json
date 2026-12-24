@@ -414,7 +414,7 @@
  "Voyage, dessus et logo": "Travel, top and logo",
  "Calibration, anneau": "Calibration, ring",
  "Charge, anneau": "Charge, ring",
- "Charge, boutons": "Charge, buttons",
+ "Charge, boutons": "Spooling, buttons",
  "Charge, dessus et logo": "Charge, top and logo",
  "Siège minage": "Mining seat",
  "Siège récupération": "Salvage seat",
@@ -1144,9 +1144,10 @@
  "En combat (tir, impact ou missile récent)": "In combat (recent shot, hit or missile)",
  "Boost, boutons gauches": "Boost, left buttons",
  "Boost, boutons droits": "Boost, right buttons",
- "Charge, le reste s'éteint": "Spooling, the rest goes dark",
  "Refroidissement": "Cooldown",
  "Siège ravitaillement": "Refueling seat",
  "En combat": "In combat",
- "Sans bouclier": "No shields"
+ "Sans bouclier": "No shields",
+ "Voyage, étincelles": "Travel, sparks",
+ "Chargement, boutons": "Loading, buttons"
 }

@@ -1,7 +1,7 @@
 {
   "name": "starled",
   "productName": "Starled",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "private": true,
   "description": "Star Citizen telemetry drives the LEDs of Thrustmaster SOL-R joysticks (unofficial tool)",
   "author": "Artyrix",
