@@ -87,7 +87,7 @@ fn ouvrir_sticks() -> [Arc<Cible>; 2] {
         let cible = Arc::new(Cible::default());
         if env::var_os("STARLED_SANS_LED").is_none() {
             let x = cible.clone();
-            thread::spawn(move || usb::boucle(c, x));
+            let _ = thread::Builder::new().name(format!("LED {}", c.nom())).spawn(move || usb::boucle(c, x));
         }
         cible
     })
@@ -219,6 +219,7 @@ async fn suivre(page: Option<&str>, moteur: bool) -> Result<(), String> {
     let (otx, mut ordres) = mpsc::unbounded_channel();
     let (ftx, flux) = watch::channel("{}".to_owned());
     if moteur {
+        starled::arreter_si_plantage();
         // L'application tient l'autre bout : quand elle disparaît, on s'arrête aussi.
         let tx = otx.clone();
         thread::spawn(move || {

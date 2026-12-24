@@ -40,3 +40,12 @@ test("la langue du système, sinon l'anglais", () => {
   assert.equal(choisirLangue("auto", ["ja-JP"]), "en");
   assert.equal(choisirLangue("fr", ["en-US"]), "fr");
 });
+
+test("le guide est traduit", () => {
+  const { GUIDE, EXEMPLES } = require("../src/page/guide.js");
+  const textes = [];
+  const lire = (x) => (Array.isArray(x) ? x.forEach(lire) : textes.push(x));
+  for (const [, t, l] of GUIDE) lire([t, l.map(([, x]) => x ?? [])]);
+  lire(Object.values(EXEMPLES));
+  for (const [l, d] of Object.entries(dicos)) for (const t of textes) assert.ok(t.length === 1 || Object.hasOwn(d, t), `${l} : ${t}`);
+});

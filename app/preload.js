@@ -12,6 +12,9 @@ contextBridge.exposeInMainWorld("starled", {
   autoriser: () => ipcRenderer.invoke("autoriser"),
   reprendre: () => ipcRenderer.invoke("reprendre"),
   demarrage: (oui) => ipcRenderer.invoke("demarrage", oui),
+  suivreIncident: (f) => ipcRenderer.on("incident", (_e, x) => f(x)),
+  incident: (quoi) => ipcRenderer.invoke("incident", quoi),
+  journal: (quoi) => ipcRenderer.invoke("journal", quoi),
   cacher: () => ipcRenderer.invoke("cacher"),
   quitter: () => ipcRenderer.invoke("quitter"),
 });

@@ -44,7 +44,11 @@ A blueprint is a set of blocks joined by wires, as in Unreal Engine.
 - The **LED position** block makes an effect differ from one LED to the next: waves, radar sweeps, fire.
 - Everything is **live**: values show on the blocks and active wires light up.
   You can also fire an event or force a game value by hand, without the game running.
-- Six examples are included, and a blueprint can be exported to a file and shared.
+- **Variables have a slider**, and a wire can drive them so they follow a result.
+- Seven examples are included, and a blueprint can be shared as a `.led` file: import it, or drop it on the canvas.
+
+**New to this? The [guide](docs/guide.md) walks you through a first effect and a first blueprint, then explains every block.**
+It is also in the app, under *Guide*.
 
 **The shield fails, the ring turns red and beats faster**
 
@@ -137,6 +141,8 @@ The engine also works alone, with its page in your browser:
 
 Everything is in `~/.config/starled` (`%APPDATA%\starled` on Windows): your settings (`effets.json`) and the passphrase (`phrase`).
 Telemetry is used on the spot and never saved. Delete the folder to erase everything.
+A log of starts and errors is kept on your PC only, without your home folder or user name: *Settings → Open the log*.
+If something crashes, Starled restarts it and tells you; *Copy the report* prepares a text to paste into an issue.
 Questions, bugs or privacy: [open an issue](https://github.com/Artyrix/Starled/issues), without posting your passphrase.
 
 ## Known limits
@@ -151,7 +157,7 @@ Questions, bugs or privacy: [open an issue](https://github.com/Artyrix/Starled/i
 
 ## Development
 
-`cargo test --release` runs the tests (set `PROTOC` as `build.sh` does). Comments and names in the code are in French.
+`cargo test --release` and `node --test tests/*.js` run the tests (set `PROTOC` as `build.sh` does). Comments and names in the code are in French.
 
 | File | Role |
 |---|---|
@@ -162,6 +168,7 @@ Questions, bugs or privacy: [open an issue](https://github.com/Artyrix/Starled/i
 | `src/systeme/` | what differs between Linux and Windows: USB, buttons, driver |
 | `src/virtuel.rs`, `src/systeme/uinput.rs` | single joystick (beta) |
 | `src/page/` | the interface, no framework and no build step |
+| `src/page/guide.js` | the guide, for the app and for `docs/guide*.md` (`node docs/faire-guide.mjs`) |
 | `app/` | the desktop app (Electron): tray, panel, window, installers |
 
 ## Credits and licence

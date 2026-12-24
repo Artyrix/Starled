@@ -44,7 +44,11 @@ Un blueprint, ce sont des blocs reliés par des fils, comme dans Unreal Engine.
 - Le bloc **Position de la LED** fait varier l'effet d'une LED à l'autre : vagues, radar, feu.
 - Tout est **en direct** : les valeurs s'affichent sur les blocs, les fils actifs s'allument.
   Tu peux aussi lancer un évènement ou imposer une valeur à la main, sans le jeu.
-- Six exemples sont fournis, et un blueprint s'enregistre dans un fichier pour être partagé.
+- Les **variables ont un curseur**, et un fil peut les piloter pour qu'elles suivent un résultat.
+- Sept exemples sont fournis, et un blueprint se partage en fichier `.led` : importe-le, ou lâche-le sur le plan.
+
+**Tu débutes ? Le [guide](docs/guide.fr.md) t'accompagne pour un premier effet et un premier blueprint, puis explique chaque bloc.**
+Il est aussi dans l'application, onglet *Guide*.
 
 **Le bouclier faiblit : l'anneau rougit et bat plus vite**
 
@@ -116,6 +120,8 @@ Le moteur marche aussi seul, avec sa page dans le navigateur : `starled-<version
 
 Tout est dans `~/.config/starled` (`%APPDATA%\starled` sous Windows) : tes réglages (`effets.json`) et la phrase secrète (`phrase`).
 La télémétrie sert sur le moment et n'est jamais enregistrée. Supprime le dossier pour tout effacer.
+Un journal des démarrages et des erreurs reste sur ton PC, sans ton dossier personnel ni ton nom d'utilisateur : *Réglages → Voir le journal*.
+Si quelque chose plante, Starled le relance et te le dit ; *Copier le rapport* prépare un texte à coller dans un ticket.
 Question, bug ou vie privée : [ouvre un ticket](https://github.com/Artyrix/Starled/issues), sans y mettre ta phrase secrète.
 
 ## Limites connues

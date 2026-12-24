@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.0 (2026-12-24)
+
+- **Fixed: the editor froze after a while**, mostly while a blueprint was being edited or tested. It never released the
+  engine's answers and ran into a system limit.
+- **Crashes no longer go unnoticed**: Starled detects a stopped or frozen engine, or a crashed editor, restarts it and says so.
+  A log is kept on your PC, and *Copy the report* prepares a text for a bug report.
+- **A guide**, in the app and [on GitHub](docs/guide.md): first effect, first blueprint, and what each of the 43 blocks does.
+- **Roomier blueprints**: the list is now a menu, and the joystick view can be enlarged by dragging its edge.
+- **Variable block**: set it with a slider, or connect a wire so it follows a result.
+- **Single buttons**: pick any of the eight buttons on its own, or four at a time as before. Double-click keeps only that one.
+- Blueprints are shared as `.led` files, and can be dropped on the canvas. Older `.json` files still open.
+- New example: *Flash when I fire*.
+
 ## 0.9.0 (2026-12-24)
 
 - **Starled speaks English, German and Spanish** as well as French: editor, status panel, tray menu, notifications and

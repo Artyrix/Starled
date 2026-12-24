@@ -1,6 +1,6 @@
 /* Éditeur de blueprints. Le moteur (src/blueprint.rs) décrit les blocs ; ici on les dessine et on les relie. */
 const FAM={'Évènements':'#e0564c','Jeu':'#4aa8e8','Logique':'#b07ff0','Déroulé':'#c3ccd2','Nombres':'#6fc552','Temps':'#3fc4b4','Couleurs':'#e8b23c','LED':'#f07fb4','Divers':'#7d93a1'};
-const MEMOIRE=['repeter','bascule','jouer'],classe=t=>t=='c'?'c3':t;
+const MEMOIRE=['repeter','bascule','jouer','lire'],classe=t=>t=='c'?'c3':t;
 let bp=null,bpSeul=true,bpForces={},bpSel=new Set(),bpFil=null,bpVue={},bpPresse=null,bpEls={},bpJeu=null;
 const genreDe=t=>C.genres.find(g=>g.id==t),nd=i=>bp.noeuds.find(n=>n.id==i);
 const vaut=(n,k)=>{if(k in n.p)return n.p[k];const g=genreDe(n.t),d=(g.reglages.find(r=>r[0]==k)||g.entrees.find(r=>r[0]==k))[3];return k=='zones'?JSON.parse(d):d};
@@ -9,8 +9,8 @@ const vueDe=()=>bpVue[bp.id]||={x:40,y:70,z:1};
 const bpLibre=n=>{n=n.slice(0,34);let x=n,i=2;while(cfg.blueprints.some(b=>b.nom==x))x=n+' '+i++;return x};
 
 /* ---------- Lien avec l'outil ---------- */
-const bpSuivre=()=>{if(bp)poster('/suivre',{id:bp.id,seul:enTest||bpSeul&&Date.now()-actif<90000,test:enTest,forces:bpForces})};
-function bpQuitter(){apprBp=null;bpForces={};poster('/suivre',null)}
+const bpSuivre=()=>{if(bp)poster('/suivre',{id:bp.id,seul:enTest||bpSeul&&Date.now()-actif<90000,test:enTest,forces:bpForces}).catch(()=>{})};
+function bpQuitter(){apprBp=null;bpForces={};poster('/suivre',null).catch(()=>{})}
 const bpLancer=async(n,s)=>{await garder();await poster('/suivre',{id:bp.id,seul:enTest||bpSeul,test:enTest,forces:bpForces});poster('/lancer',[bp.id,[n.id,s]])};
 function bpRetrouver(){bp=cfg.blueprints.find(b=>bp&&b.id==bp.id)||cfg.blueprints[0]||null;bpFil=null;bpSel=new Set(bp?bp.noeuds.filter(n=>bpSel.has(n.id)).map(n=>n.id):[])}
 function bpChange(){enreg();bpDessine()}
@@ -18,12 +18,14 @@ function bpChange(){enreg();bpDessine()}
 /* ---------- Page ---------- */
 function bpOuvrir(){cfg.blueprints||=[];if(!cfg.blueprints.includes(bp))bpRetrouver();const neuf=bp&&!bpVue[bp.id];bpListe();bpDessine();bpBarre();bpInfo();if(neuf)bpCadrer();bpSuivre()}
 function bpChoisir(b){apprBp=null;bp=b;bpSel.clear();bpFil=null;bpForces={};if(b&&!b.actif&&!F.relie)bpSeul=true;bpOuvrir()}
-function bpListe(){$('bps').replaceChildren(...cfg.blueprints.map(b=>el('div',{className:'r'+(b==bp?' sel':'')+(b.actif?'':' off'),tabIndex:0,onclick(){bpChoisir(b)},onkeydown(e){if(e.key=='Enter')bpChoisir(b)}},
+function bpListe(){$('bps').replaceChildren(...cfg.blueprints.map(b=>el('div',{className:'r'+(b==bp?' sel':'')+(b.actif?'':' off'),tabIndex:0,onclick(){bpChoisir(b);bpTiroir(false)},onkeydown(e){if(e.key=='Enter'){bpChoisir(b);bpTiroir(false)}}},
    el('input',{type:'checkbox',checked:b.actif,ariaLabel:'Activer '+b.nom,onclick(e){e.stopPropagation();b.actif=e.target.checked;enreg();bpListe()}}),el('span',{textContent:b.nom,title:b.nom}))))}
+/* La liste, rangée derrière un bouton : la place va au plan et aux joysticks. */
+function bpTiroir(oui){$('bptiroir').hidden=!oui;$('bpouvre')?.classList.toggle('on',oui)}
 function bpCreer(b){b=clone(b);b.id=neufId();b.nom=bpLibre(T(b.nom));b.actif=true;if(cfg.blueprints.length>=60)return;cfg.blueprints.push(b);enreg();bpChoisir(b)}
 const bpVide=()=>({nom:'Mon blueprint',priorite:80,noeuds:[],liens:[]});
-function bpBarre(){const B=$('bpbarre');if(!bp){B.replaceChildren();return}
-  B.replaceChildren(el('input',{type:'text',value:bp.nom,maxLength:40,ariaLabel:'Nom du blueprint',oninput(e){bp.nom=e.target.value;enreg();bpListe()}}),
+function bpBarre(){const B=$('bpbarre'),ouvre=el('button',{id:'bpouvre',textContent:'Mes blueprints ▾',onclick(){bpTiroir($('bptiroir').hidden)}});if(!bp){B.replaceChildren(ouvre);return}
+  B.replaceChildren(ouvre,el('input',{type:'text',value:bp.nom,maxLength:40,ariaLabel:'Nom du blueprint',oninput(e){bp.nom=e.target.value;enreg();bpListe()}}),
    el('button',{textContent:'Ajouter un bloc',className:'on',onclick(e){const r=$('toile').getBoundingClientRect(),b=e.target.getBoundingClientRect();bpMenu(b.left,b.bottom+6,bpPoint(r.left+r.width/2-80,r.top+r.height/2-60))}}),
    boutonTest(),
    el('button',{textContent:'Tout voir',title:'Touche F',onclick:bpCadrer}),
@@ -32,7 +34,7 @@ function bpInfo(){const I=$('bpinfo');if(!bp){I.replaceChildren();return}
   const u=bpSel.size==1?nd([...bpSel][0]):null,g=u&&genreDe(u.t),h=[];
   h.push(el('label',{className:'l',title:'Éteint les autres effets pour ne voir que ce blueprint'},el('input',{type:'checkbox',checked:enTest||bpSeul,disabled:enTest,onchange(e){bpSeul=e.target.checked;bpSuivre()}}),'Voir seulement ce blueprint'));
   h.push(el('div',{},el('div',{className:'l',textContent:'Priorité face aux effets',style:'color:var(--g);margin-bottom:4px'}),curseur(bp.priorite,0,100,1,v=>v,v=>bp.priorite=v)));
-  if(g){h.push(tit(g.nom),el('p',{textContent:g.aide}));
+  if(g){h.push(tit(g.nom),el('p',{textContent:g.aide}),el('p',{className:'gex',textContent:'Exemple : '+T(EXEMPLES[g.id])}));
     if(g.famille=='Jeu'){const f=bpForces[u.id],pose=v=>{v==null?delete bpForces[u.id]:bpForces[u.id]=v;bpSuivre();bpInfo();$('noeuds').querySelector(`[data-id="${u.id}"]`)?.classList.toggle('force',v!=null)};
       h.push(el('p',{textContent:enTest?'Pendant le test, cette valeur bouge toute seule. Tu peux la fixer :':'Pour essayer sans le jeu :'}));
       const nb=u.t=='valeur'||u.t=='mesure';
@@ -68,22 +70,32 @@ function bpBloc(n){const g=genreDe(n.t),lie=(e,s)=>bp.liens.some(l=>s?l.de[0]==n
     else if(sorte=='bouton')c=el('button',{textContent:v?(v[0]=='gauche'?'Gauche ':'Droite ')+v[1]+' (changer)':'Apprendre',onclick(e){const b=e.currentTarget;b.textContent=T('Appuie sur le joystick…');b.classList.add('on');apprBp=x=>maj(k,x,1)}});
     else if(sorte=='coche')c=el('input',{type:'checkbox',checked:+v>0,onchange(e){maj(k,e.target.checked?1:0)}});
     else if(sorte=='entier')c=el('input',{type:'number',step:1,value:v,oninput(e){maj(k,Math.round(+e.target.value)||0)}});
-    else if(sorte=='note'){c=el('textarea',{value:T(v),rows:Math.max(2,Math.ceil(v.length/32)),maxLength:400,ariaLabel:'Note',oninput(e){maj(k,e.target.value)}})}
+    else if(sorte=='note'){c=el('textarea',{value:T(v),rows:Math.max(2,Math.ceil(T(v).length/26)),maxLength:400,ariaLabel:'Note',oninput(e){maj(k,e.target.value)}})}
     else c=el('input',{type:'text',value:v,maxLength:30,ariaLabel:nom||g.nom,...(sorte=='var'?{list:'vars'}:{}),onchange(e){maj(k,e.target.value.trim()||'compteur',sorte=='var')}});
     return nom?el('label',{},nom,c):c};
   const ent=g.entrees.map(p=>{const f=lie(p[0],0),v=f||p[2]=='x'?null:vaut(n,p[0]);
-    return el('div',{className:'pe'},pin(p,0),p[1],...(f||p[2]=='x'?[]:[p[2]=='c'?puce(p[0],p[3]===''):p[2]=='b'?el('input',{type:'checkbox',checked:+v>.5,ariaLabel:p[1]||g.nom,onchange(e){maj(p[0],e.target.checked?1:0)}}):el('input',{type:'number',step:'any',value:+v,ariaLabel:p[1]||g.nom,oninput(e){const x=e.target.valueAsNumber;if(isFinite(x))maj(p[0],x)},onchange(e){if(!isFinite(e.target.valueAsNumber))e.target.value=+vaut(n,p[0])}})]))});
+    return el('div',{className:'pe'},pin(p,0),p[1],...(f||p[2]=='x'?[]:[p[2]=='c'?puce(p[0],p[3]===''):p[2]=='b'?el('input',{type:'checkbox',checked:+v>.5,ariaLabel:p[1]||g.nom,onchange(e){maj(p[0],e.target.checked?1:0)}}):el('input',{type:'number',step:'any',value:+v,ariaLabel:p[1]||g.nom,oninput(e){const x=e.target.valueAsNumber;if(isFinite(x)){maj(p[0],x);if(n.t=='lire')bpRegler(n,x,e.target)}},onchange(e){if(!isFinite(e.target.valueAsNumber))e.target.value=+vaut(n,p[0])}})]))});
   const sor=g.sorties.map(p=>{const va=p[2]=='n'?el('span',{className:'va'}):p[2]=='c'?el('span',{className:'va co'}):null,i=pin(p,1);bpEls[n.id+'.'+p[0]]={va,i,t:p[2]};return el('div',{className:'pso'},...(va?[va]:[]),p[1],i)});
   const premier=g.famille=='Évènements'&&g.sorties.find(s=>s[2]=='x');
   return el('div',{className:'nd'+(bpSel.has(n.id)?' sel':'')+(n.id in bpForces?' force':''),'data-id':n.id,style:`left:${n.x}px;top:${n.y}px;--fa:${FAM[g.famille]}`},
     el('h3',{},g.nom,...(premier?[el('button',{textContent:'Lancer',title:'Faire partir cette action maintenant',onclick(){bpLancer(n,premier[0])}})]:[])),
-    ...(g.reglages.length?[el('div',{className:'rg'},...g.reglages.map(reg))]:[]),
+    ...(g.reglages.length?[el('div',{className:'rg'},...g.reglages.filter(r=>r[2]!='borne').map(reg),...(n.t=='lire'?[bpCurseur(n)]:[]))]:[]),
     ...(ent.length+sor.length?[el('div',{className:'ps'},el('div',{},...ent),el('div',{},...sor))]:[el('div',{style:'height:7px'})]))}
-const nomZones=z=>z.length?zonesDe(ledsDe(z),z.includes('touche')).map(x=>x.startsWith('led:')?'LED '+x.slice(4):T(C.zones.find(c=>c[0]==x)[1])).join(', '):'Aucune LED';
-function bpZones(ancre,n){document.querySelector('.pop')?.remove();const P=el('div',{className:'pop',role:'dialog',style:'width:430px'}),cote=vaut(n,'cote');
+/* Curseur d'une variable. Le même nom posé deux fois est la même variable : tous ses curseurs bougent. */
+const memeVar=n=>bp.noeuds.filter(m=>m.t=='lire'&&vaut(m,'var')==vaut(n,'var'));
+const suitFil=n=>{const m=memeVar(n).map(x=>x.id);return bp.liens.some(l=>l.a[1]=='v'&&m.includes(l.a[0]))};
+function bpRegler(n,x,source){for(const m of memeVar(n)){m.p.v=x;const d=$('noeuds').querySelector(`[data-id="${m.id}"]`);if(!d)continue;
+    const g=d.querySelector('.glis'),c=d.querySelector('.pe input');if(g&&g!=source){bpBornes(g,m,x);g.value=x}if(c&&c!=source)c.value=x}enreg()}
+const bpBornes=(g,n,x)=>{g.min=Math.min(+vaut(n,'min'),x);g.max=Math.max(+vaut(n,'max'),x)};
+function bpCurseur(n){const suit=suitFil(n),a=+vaut(n,'min'),b=+vaut(n,'max'),pas=Math.abs(b-a)>=100?0:Math.abs(b-a)>=10?1:2;
+  const borne=(k,t)=>el('input',{type:'number',step:'any',value:+vaut(n,k),title:t,ariaLabel:t,onchange(e){const x=e.target.valueAsNumber;if(isFinite(x)){n.p[k]=x;enreg()}bpDessine()}});
+  const g=el('input',{type:'range',className:'glis',step:'any',disabled:suit,ariaLabel:'Valeur',title:suit?'Suit le fil branché sur « Valeur »':'Règle la variable',oninput(){bpRegler(n,+(+g.value).toFixed(pas),g)},onpointerdown(){g.tenu=true},onpointerup(){g.tenu=false},onpointercancel(){g.tenu=false}});
+  g.nom=vaut(n,'var');bpBornes(g,n,suit?a:+vaut(n,'v'));g.value=vaut(n,'v');return el('div',{className:'glisse'+(suit?' suit':'')},borne('min','Minimum'),g,borne('max','Maximum'))}
+const nomZones=z=>z.length?zonesDe(ledsDe(z),z.includes('touche')).map(x=>x.startsWith('led:')?(Z.b[x.slice(4)]?T('Bouton '+Z.b[x.slice(4)][2]):'LED '+x.slice(4)):T(C.zones.find(c=>c[0]==x)[1])).join(', '):'Aucune LED';
+function bpZones(ancre,n){document.querySelector('.pop')?.remove();const P=el('div',{className:'pop',role:'dialog',style:'width:470px'}),cote=vaut(n,'cote');
   const rendre=()=>{const z=vaut(n,'zones'),s=ledsDe(z),t=z.includes('touche'),pose=(x,b)=>{n.p.zones=zonesDe(x,b);enreg();ancre.textContent=T(nomZones(n.p.zones));rendre()};
     const k=stick('',sv=>{sv.onclick=e=>{const l=e.target.dataset.l;if(l==null)return;const x=new Set(s);x.has(+l)?x.delete(+l):x.add(+l);pose(x,t)}});for(let l=0;l<20;l++)k.mettre(l,s.has(l)?'#ffffff':null);
-    P.replaceChildren(el('em',{textContent:'Clique sur les LED ou sur un groupe'+(cote=='deux'?' (les deux sticks)':'')}),el('div',{className:'carte'},k.s,el('div',{className:'l'},...C.zones.map(([zz,x,ls])=>{const o=zz=='touche'?t:ls.every(a=>s.has(a));return el('button',{textContent:x,className:'z'+(o?' on':''),onclick(){if(zz=='touche')return pose(s,!t);const m=new Set(s);ls.forEach(a=>o?m.delete(a):m.add(a));pose(m,t)}})}))))};
+    P.replaceChildren(el('em',{textContent:'Clique sur les LED ou sur un groupe'+(cote=='deux'?' (les deux sticks)':'')}),el('div',{className:'carte'},k.s,...choixLeds(s,t,pose)),el('em',{textContent:'Double-clic : seulement celui-là'}))};
   rendre();document.body.append(P);bpPoser(P,ancre.getBoundingClientRect())}
 function bpPoser(P,a){const b=P.getBoundingClientRect();P.style.left=Math.max(8,Math.min(a.left,innerWidth-b.width-8))+'px';P.style.top=Math.max(8,Math.min(a.bottom+6,innerHeight-b.height-8))+'px'}
 
@@ -96,6 +108,8 @@ const typeDe=l=>genreDe(nd(l.de[0]).t).sorties.find(s=>s[0]==l.de[1])[2];
 function bpFils(){$('fils').replaceChildren(...bp.liens.map(l=>{const a=pinEl(...l.de,1),b=pinEl(...l.a,0),g=svg('g',{class:classe(typeDe(l))+(l==bpFil?' sel':'')}),d=courbe(pinPos(a),pinPos(b));g.append(svg('path',{class:'fil',d}),svg('path',{class:'prise',d}));g.l=l;return g}))}
 function bpFlux(){const o=F.bp;if(!bp||!o||o.id!=bp.id)return;
   for(const k in bpEls){const e=bpEls[k],v=o.v[k];if(e.t=='n'){const t=v==null?'':Math.abs(v)>=100?Math.round(v)+'':(+v).toFixed(2).replace('.',VIRG);if(e.va.textContent!=t)e.va.textContent=t}else if(e.t=='c')e.va.style.background=v||'none';else if(e.t=='b')e.i.classList.toggle('oui',v>.5||e.i.classList.contains('lie'))}
+  // Les curseurs montrent la vraie valeur, qu'elle vienne d'un fil ou d'une action.
+  for(const g of $('noeuds').querySelectorAll('.glis')){const x=o.vars[g.nom];if(x==null||g.tenu||document.activeElement==g&&Date.now()-actif<600)continue;if(x<+g.min)g.min=x;if(x>+g.max)g.max=x;if(Math.abs(g.value-x)>1e-4)g.value=x}
   const tops=new Set(o.tops);for(const g of $('fils').children){if(!g.l)continue;const k=g.l.de.join('.');g.classList.toggle('top',tops.has(k));g.classList.toggle('on',g.classList.contains('b')&&o.v[k]>.5)}
   if($('bpaide').dataset.trop!=o.trop+''){$('bpaide').dataset.trop=o.trop;bpAide()}bpVars()}
 function bpAide(t){if(!t&&bpAide.m)return;const A=$('bpaide'),trop=F.bp?.trop&&F.bp.id==bp?.id;A.className=t||trop?'err':'';
@@ -117,7 +131,7 @@ function bpColler(){if(!bpPresse||bp.noeuds.length+bpPresse.noeuds.length>300)re
   bp.noeuds.push(...c.noeuds);bp.liens.push(...c.liens);bpSel=new Set(c.noeuds.map(n=>n.id));bpPresse.noeuds.forEach(n=>{n.x+=30;n.y+=30});bpChange();bpInfo()}
 function bpCadrer(){if(!bp)return;const T=$('toile'),v=vueDe(),r=[...$('noeuds').children].map(e=>[e.offsetLeft,e.offsetTop,e.offsetLeft+e.offsetWidth,e.offsetTop+e.offsetHeight]);if(!r.length)return;
   const a=Math.min(...r.map(x=>x[0])),b=Math.min(...r.map(x=>x[1])),c=Math.max(...r.map(x=>x[2])),d=Math.max(...r.map(x=>x[3])),W=T.clientWidth-50,H=T.clientHeight-100;
-  v.z=Math.max(.3,Math.min(1.1,W/(c-a),H/(d-b)));v.x=25+(W-(c-a)*v.z)/2-a*v.z;v.y=58+(H-(d-b)*v.z)/2-b*v.z;bpPlace()}
+  v.z=Math.max(.3,Math.min(1.4,W/(c-a),H/(d-b)));v.x=25+(W-(c-a)*v.z)/2-a*v.z;v.y=58+(H-(d-b)*v.z)/2-b*v.z;bpPlace()}
 /* Menu des blocs ; depuis un fil lâché dans le vide, seulement ceux qui s'y branchent. */
 function bpMenu(x,y,ou,fil){document.querySelector('.pop')?.remove();const q=el('input',{type:'text',placeholder:'Chercher un bloc',ariaLabel:'Chercher un bloc'}),L=el('div',{className:'gr3'}),P=el('div',{className:'pop menu',role:'dialog'},q,L);let k=0,l=[];
   const simple=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -132,16 +146,24 @@ function bpMenu(x,y,ou,fil){document.querySelector('.pop')?.remove();const q=el(
 function bpInit(){const T=$('toile');let espace=false;
   $('bpneuf').append(opt('','Nouveau blueprint…'),opt('vide','Vide'),el('optgroup',{label:'À partir d’un exemple'},...C.modeles.map((m,i)=>opt(i,m.nom))));
   $('bpneuf').onchange=e=>{const v=e.target.value;e.target.value='';if(v)bpCreer(v=='vide'?bpVide():C.modeles[v])};
-  $('bpfic').append(el('button',{textContent:'Partager',title:'Enregistre ce blueprint dans un fichier',onclick(){if(!bp)return;const u=new Set(bp.noeuds.map(n=>n.p.anim)),a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({starled_blueprint:1,blueprint:bp,animations:cfg.animations.filter(x=>u.has('perso:'+x.id))},null,1)],{type:'application/json'})),download:bp.nom.replace(/[^\p{L}\d]+/gu,'-').toLowerCase()+'.blueprint.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}),
+  $('bpfic').append(el('button',{textContent:'Partager',title:'Enregistre ce blueprint dans un fichier .led',onclick(){if(!bp)return;const u=new Set(bp.noeuds.map(n=>n.p.anim)),a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify({starled_blueprint:1,blueprint:bp,animations:cfg.animations.filter(x=>u.has('perso:'+x.id))},null,1)],{type:'application/octet-stream'})),download:bp.nom.replace(/[^\p{L}\d]+/gu,'-').toLowerCase()+'.led'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}),
     el('button',{textContent:'Importer',onclick(){$('bpimp').click()}}),el('button',{textContent:'Dupliquer',onclick(){if(bp)bpCreer(bp)}}),el('button',{textContent:'Supprimer',title:'Annuler le rend',onclick(){if(!bp)return;cfg.blueprints=cfg.blueprints.filter(b=>b!=bp);enreg();bpChoisir(cfg.blueprints[0]||null)}}));
-  $('bpimp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const av=JSON.stringify(cfg);
+  const importer=async f=>{if(!f)return;const av=JSON.stringify(cfg);
     try{const d=JSON.parse(await f.text());if(!d.starled_blueprint||!Array.isArray(d.blueprint.noeuds)||d.blueprint.noeuds.some(n=>!genreDe(n.t)))throw 0;
       for(const a of d.animations||[]){const v=a.id;a.id=neufId();a.nom=nomLibre(a.nom);cfg.animations.push(a);d.blueprint.noeuds.forEach(n=>{if(n.p?.anim=='perso:'+v)n.p.anim='perso:'+a.id})}
       d.blueprint.noeuds.forEach(n=>n.p||={});const b={...bpVide(),...d.blueprint,id:neufId(),actif:true,nom:bpLibre(String(d.blueprint.nom||'Blueprint'))};cfg.blueprints.push(b);await garder();if(sauve!=JSON.stringify(cfg))throw 0;bpChoisir(b)}
     catch{cfg=JSON.parse(av);bpRetrouver();bpOuvrir();msg='Ce fichier n’est pas un blueprint valable';etat()}};
+  $('bpimp').onchange=e=>{const f=e.target.files[0];e.target.value='';importer(f)};
+  // Un fichier .led lâché sur le plan. Ailleurs dans la fenêtre : rien, plutôt que de quitter la page.
+  addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();if(vue=='Blueprints')importer(e.dataTransfer.files[0])});
+  // Largeur du volet des joysticks, au choix.
+  const D=$('bpdroite'),large=v=>{const m=innerWidth*.6;v=Math.round(Math.max(330,Math.min(m,v)));$('Blueprints').style.setProperty('--dr',v+'px');return v};
+  if(+localStorage.bpLarge)large(+localStorage.bpLarge);
+  $('bptire').onpointerdown=e=>{const x=e.clientX,w=D.offsetWidth;let v=w;e.target.setPointerCapture(e.pointerId);e.target.onpointermove=m=>{v=large(w+x-m.clientX)};e.target.onpointerup=e.target.onpointercancel=()=>{e.target.onpointermove=null;if(v!=w){localStorage.bpLarge=v;bpCadrer()}}};
+  $('bptire').ondblclick=()=>{delete localStorage.bpLarge;$('Blueprints').style.removeProperty('--dr');bpCadrer()};
   T.oncontextmenu=e=>e.preventDefault();
-  T.onwheel=e=>{if(!bp)return;e.preventDefault();const v=vueDe(),r=T.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,z=Math.max(.3,Math.min(1.6,v.z*Math.exp(-Math.sign(e.deltaY)*.12)));v.x=x-(x-v.x)*z/v.z;v.y=y-(y-v.y)*z/v.z;v.z=z;bpPlace()};
-  T.onpointerdown=e=>{if(!bp||e.target.closest('#bpbarre,.depart'))return;const pi=e.target.closest('.pin'),bl=e.target.closest('.nd');
+  T.onwheel=e=>{if(!bp||e.target.closest('#bptiroir'))return;e.preventDefault();const v=vueDe(),r=T.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,z=Math.max(.3,Math.min(2.5,v.z*Math.exp(-Math.sign(e.deltaY)*.12)));v.x=x-(x-v.x)*z/v.z;v.y=y-(y-v.y)*z/v.z;v.z=z;bpPlace()};
+  T.onpointerdown=e=>{if(!bp||e.target.closest('#bpbarre,.depart,#bptiroir'))return;const pi=e.target.closest('.pin'),bl=e.target.closest('.nd');
     if(e.button==1||e.button==2||espace)return voler(e);if(e.button)return;
     if(pi)return tirer(e,pi);if(e.target.closest('input,select,button,textarea'))return;
     const f=e.target.closest('#fils g');T.focus({preventScroll:true});

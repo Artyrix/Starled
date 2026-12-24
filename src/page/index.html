@@ -6,9 +6,9 @@
 <main id="Effets"><section class="col"><h2>En direct</h2><div class="sticks" id="v1"></div><div class="actifs"></div></section>
 <section><div class="l cat" id="cat"></div><div id="rs"></div><div class="l bas"><button id="plus">Nouvel effet</button><button id="av" aria-label="Page précédente">‹</button><button id="ap" aria-label="Page suivante">›</button></div></section>
 <section class="form" id="ed"></section></main>
-<main id="Blueprints"><section class="col"><h2>Mes blueprints</h2><div id="bps"></div><select id="bpneuf" aria-label="Nouveau blueprint"></select><div class="l" id="bpfic"></div></section>
-<section id="toile" tabindex="0" aria-label="Plan du blueprint"><div id="monde"><svg id="fils" width="1" height="1"></svg><div id="noeuds"></div></div><div id="cadre" hidden></div><div class="l" id="bpbarre"></div><div id="bpaide"></div></section>
-<section class="col" id="bpdroite"><div class="sticks" id="v5"></div><div id="bpinfo"></div></section></main>
+<main id="Blueprints">
+<section id="toile" tabindex="0" aria-label="Plan du blueprint"><div id="monde"><svg id="fils" width="1" height="1"></svg><div id="noeuds"></div></div><div id="cadre" hidden></div><div class="l" id="bpbarre"></div><div id="bptiroir" hidden><div id="bps"></div><select id="bpneuf" aria-label="Nouveau blueprint"></select><div class="l" id="bpfic"></div></div><div id="bpaide"></div></section>
+<section class="col" id="bpdroite"><div id="bptire" title="Tire pour agrandir les joysticks"></div><div class="sticks" id="v5"></div><div id="bpinfo"></div></section></main>
 <main id="Animations"><section class="col"><h2>Mes animations</h2><div id="ans" style="flex:1;min-height:0;overflow:hidden"></div><select id="neuve" aria-label="Nouvelle animation"></select></section>
 <section class="col"><div class="l" id="barre"></div><div class="sticks peint" id="v2" style="margin-top:8px"></div><div id="frise"></div><div class="l bas" id="etapes"></div></section>
 <section class="outils" id="outils"></section></main>
@@ -16,6 +16,7 @@
 <main id="Test"><section class="col"><h2>En direct</h2><div class="sticks" id="v3"></div><div class="actifs"></div></section><section id="essais"></section></main>
 <main id="Joysticks"><section class="col" id="j1"></section><section class="col" id="j2"></section></main>
 <main id="Réglages"><section id="g1"></section><section class="col" id="g2"></section></main>
+<main id="Guide"><section><h2>Guide</h2><div id="gch"></div></section><section class="col" id="gtx"></section></main>
 </div>
-<input type="file" id="fic" accept=".json" hidden><input type="file" id="bpimp" accept=".json" hidden><datalist id="vars"></datalist>
-<script src="/langue.js"></script><script src="/blueprint.js"></script><script src="/joysticks.js"></script><script src="/app.js"></script></body></html>
+<input type="file" id="fic" accept=".json" hidden><input type="file" id="bpimp" accept=".led,.json" hidden><datalist id="vars"></datalist>
+<script src="/langue.js"></script><script src="/blueprint.js"></script><script src="/joysticks.js"></script><script src="/guide.js"></script><script src="/app.js"></script></body></html>

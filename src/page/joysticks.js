@@ -1,10 +1,10 @@
 /* Page Joysticks : état, retour à l'éclairage d'usine, et le joystick unique (bêta). */
 const AXN=['X','Y','Z','Rotation X','Rotation Y','Rotation Z','Curseur 1','Curseur 2'],AXV={0:'X',1:'Y',2:'Z',3:'Rotation X',4:'Rotation Y',5:'Rotation Z',6:'Curseur 1',7:'Curseur 2'};
 let jyApprend=null,jyRepere=null,jyCle='',jyDit='',jyDit2='';
-const envoi=(u,b)=>fetch(u,{method:'PUT',headers:H,body:b}).then(async r=>r.ok?'':await r.text()).catch(()=>'Outil arrêté');
+const envoi=(u,b)=>demander(u,{method:'PUT',body:b},0).then(r=>r.ok?'':r.texte).catch(()=>'Outil arrêté');
 const jyNom=a=>T(a.cle.startsWith('044f:042a')?'SOL-R gauche':a.cle.startsWith('044f:0422')?'SOL-R droit':a.nom.replace(/^Thrustmaster /,''));
 async function jyRegle(o){const u=F.unique,e=await envoi('/virtuel',JSON.stringify({actif:u.actif,axes:u.sources,...o}));jyDit2=e;jyCle=''}
-function jyAutoriser(){jyDit2='Le système te demande ton accord…';jyCle='';fetch('/autoriser',{method:'POST',headers:H}).then(async r=>{jyDit2=r.ok?'Autorisé.':await r.text();jyCle=''})}
+function jyAutoriser(){jyDit2='Le système te demande ton accord…';jyCle='';demander('/autoriser',{method:'POST'},0).then(r=>{jyDit2=r.ok?'Autorisé.':r.texte;jyCle=''})}
 function joysticks(){const G=$('j1'),K=$('j2'),u=F.unique;if(!F.g)return;
   const ligne=(ok,t,d,...b)=>el('div',{className:'t'},el('span',{},el('i',{className:'pt '+ok}),t),el('span',{textContent:d,style:'color:var(--g)'}),...b);
   G.replaceChildren(el('h2',{textContent:'LED des joysticks'}),
@@ -38,4 +38,4 @@ function jyFlux(){const u=F.unique;if(vue!='Joysticks')return;
   const c=JSON.stringify([F.sticks,F.alim,F.usine,u&&[u.actif,u.en_marche,u.erreur,u.interdits,u.sources,u.appareils.map(a=>[a.cle,!!a.valeurs])],jyApprend,jyDit,jyDit2]);
   if(c!=jyCle&&!$('j2').contains(document.activeElement?.closest('select'))){jyCle=c;joysticks()}
   if(u)u.sortie.forEach((v,i)=>{const b=$('jy'+i);if(b)b.style.width=v*100+'%'})}
-const jySuivre=()=>fetch('/virtuel',{method:'POST',headers:H}).catch(()=>{});
+const jySuivre=()=>demander('/virtuel',{method:'POST'}).catch(()=>{});

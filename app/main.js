@@ -1,13 +1,14 @@
 // L'application du bureau : icône dans la barre, petit panneau d'état, fenêtre d'édition.
 // Tout le travail (jeu, joysticks, effets) est fait par le moteur Rust, lancé ici.
-const { app, BrowserWindow, ipcMain, Menu, nativeImage, screen, session, Tray } = require("electron");
+const { app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, Notification, screen, session, shell, Tray } = require("electron");
 const { execFile, spawn } = require("node:child_process");
 const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
-const { tmpdir } = require("node:os");
+const { release, tmpdir, uptime } = require("node:os");
 const { join } = require("node:path");
 const { createInterface } = require("node:readline");
 const { preparer, panneauDemande, auDemarrage, reglerDemarrage, envSysteme } = require("./installe");
 const maj = require("./maj");
+const journal = require("./journal");
 const { traducteur, choisirLangue } = require("./langue");
 
 if (process.env.STARLED_PROFIL) app.setPath("userData", process.env.STARLED_PROFIL);
@@ -39,11 +40,79 @@ function reglerLangue(reglage) {
   if (panneau && !panneau.isDestroyed()) panneau.webContents.send("langue", { langue, dico });
 }
 
+/* ---------- Journal et incidents ---------- */
+/** Tout ce que l'application écrit va aussi dans le journal. */
+function tenirJournal() {
+  journal.ouvrir(join(app.getPath("userData"), "journal"));
+  for (const k of ["log", "error"]) {
+    const o = console[k].bind(console);
+    console[k] = (...a) => {
+      try {
+        o(...a);
+      } catch {}
+      journal.ecrire(k === "log" ? "info" : "ERREUR", a.map((x) => (x instanceof Error ? x.stack : typeof x === "string" ? x : JSON.stringify(x))).join(" "));
+    };
+  }
+  process.stdout.on("error", () => {});
+  process.stderr.on("error", () => {});
+  process.on("uncaughtException", (e) => {
+    console.error("Application :", e);
+    incident("Une erreur est survenue dans Starled.");
+  });
+  process.on("unhandledRejection", (e) => console.error("Application (promesse) :", e));
+  app.on("child-process-gone", (_e, d) => d.reason !== "clean-exit" && console.error("Processus perdu :", d.type, d.name ?? "", d.reason, d.exitCode));
+  console.log(`Starled ${app.getVersion()} démarre, ${process.platform} ${release()}, Electron ${process.versions.electron}`);
+}
+
+/** Ce qui vient de mal se passer, montré dans l'éditeur et le panneau jusqu'à ce que le joueur le ferme. */
+let panne = "";
+function incident(texte) {
+  console.error("Incident :", texte);
+  panne = texte;
+  direPanne();
+  if (!editeur?.isFocused() && Notification.isSupported()) {
+    notif = new Notification({ title: "Starled", body: T(texte), icon: join(IMAGES, "icone.png"), silent: true });
+    notif.on("click", () => montrerPanneau());
+    notif.show();
+  }
+}
+let notif = null;
+function direPanne() {
+  for (const w of [panneau, editeur]) if (w && !w.isDestroyed()) w.webContents.send("incident", panne);
+}
+
+function voirJournal() {
+  const f = journal.chemin();
+  if (WIN) void shell.openPath(f);
+  else execFile("xdg-open", [f], { env: envSysteme() }, (e) => e && console.error("Ouverture du journal :", e.message));
+}
+
+const rapport = () => journal.anonyme(`Starled ${app.getVersion()}, ${process.platform} ${release()}\n${JSON.stringify(etat)}\n\n`) + journal.derniers(150);
+
+/** Un fichier posé au démarrage et retiré à l'arrêt : encore là au lancement suivant, c'est un plantage. */
+const TEMOIN = () => join(app.getPath("userData"), "en-marche");
+const allumage = () => Math.round(Date.now() / 1000 - uptime());
+function temoin() {
+  let avant = null;
+  try {
+    avant = +readFileSync(TEMOIN(), "utf8");
+  } catch {}
+  try {
+    writeFileSync(TEMOIN(), String(allumage()));
+  } catch {}
+  // Le PC a redémarré entre-temps : coupure ou extinction, Starled n'y est pour rien.
+  return avant !== null && Math.abs(avant - allumage()) < 180;
+}
+
 /* ---------- Moteur ---------- */
+let sourd = 0, arrets = [];
 function lancerMoteur() {
-  const m = spawn(MOTEUR, ["moteur"], { env: envSysteme(), stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
+  const m = spawn(MOTEUR, ["moteur"], { env: envSysteme(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
   moteur = m;
+  sourd = 0;
   const debut = Date.now();
+  createInterface({ input: m.stderr }).on("line", (l) => console.error("Moteur :", l));
+  m.stdin.on("error", () => {});
   createInterface({ input: m.stdout }).on("line", (l) => {
     console.log(l);
     const p = /^Réglages : http:\/\/127\.0\.0\.1:(\d+)/.exec(l);
@@ -54,13 +123,19 @@ function lancerMoteur() {
     void regarder();
   });
   let fini = false;
-  const fin = (e) => {
+  const fin = (e, signal) => {
     if (fini) return;
     fini = true;
-    if (e instanceof Error) console.error("Moteur :", e.message);
     if (moteur === m) moteur = null;
     etat = null;
     montrerEtat();
+    // Code 0 : on lui a demandé de s'arrêter.
+    if (!quitte && e !== 0) {
+      console.error(`Moteur arrêté : ${e instanceof Error ? e.message : signal ? `signal ${signal}` : `code ${e}`}`);
+      arrets = [...arrets.filter((x) => Date.now() - x < 60000), Date.now()];
+      if (arrets.length === 3) incident("Le moteur des LED s'arrête sans cesse. Redémarre Starled, et envoie le journal si ça continue.");
+      else if (arrets.length < 3) incident(m.sourd ? "Le moteur des LED ne répondait plus, Starled l'a relancé." : "Le moteur des LED s'est arrêté tout seul, Starled l'a relancé.");
+    }
     // Relancé tout seul ; moins vite s'il ne tient pas.
     if (!quitte) setTimeout(lancerMoteur, Date.now() - debut > 10000 ? 500 : 4000);
   };
@@ -75,9 +150,15 @@ async function regarder() {
   try {
     const r = await fetch(adresse() + "etat", { signal: AbortSignal.timeout(1500) });
     etat = await r.json();
+    sourd = 0;
     reglerLangue(etat.langue);
   } catch {
     etat = null;
+    // Une dizaine de secondes sans réponse alors qu'il tourne : bloqué, on le remplace.
+    if (++sourd === 8 && moteur) {
+      moteur.sourd = true;
+      moteur.kill("SIGKILL");
+    }
   }
   montrerEtat();
   maj.annoncer(!!etat?.jeu);
@@ -132,6 +213,7 @@ function montrerEtat() {
         { label: T("Voir l'état"), click: () => montrerPanneau() },
         { label: T("Ouvrir l'éditeur"), click: () => ouvrirEditeur() },
         ...menuMaj(),
+        { label: T("Voir le journal"), click: voirJournal },
         { type: "separator" },
         { label: T("Quitter Starled"), click: () => app.quit() },
       ]),
@@ -201,6 +283,13 @@ function creerPanneau() {
     fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, show: false, backgroundColor: "#0b1218", icon: join(IMAGES, "icone.png"), webPreferences,
   });
   garder(panneau);
+  ecouter(panneau, "Panneau");
+  panneau.on("session-end", () => rmSync(TEMOIN(), { force: true })); // Windows ferme la session
+  panneau.webContents.on("render-process-gone", (_e, d) => {
+    if (quitte || d.reason === "clean-exit") return;
+    panneau.destroy();
+    setTimeout(creerPanneau, 1000);
+  });
   panneau.on("page-title-updated", (e) => e.preventDefault());
   panneau.on("blur", () => {
     cacheA = Date.now();
@@ -245,6 +334,51 @@ function garder(w) {
   });
 }
 
+/** Les erreurs de la page vont dans le journal. */
+function ecouter(w, nom) {
+  w.webContents.on("console-message", (e) => {
+    if (e.level !== "error" && e.level !== "warning") return;
+    journal.ecrire(`${nom} ${e.level}`, `${e.message} (${e.sourceId?.split("/").pop()}:${e.lineNumber})`);
+    if (/^Uncaught (?!.*ResizeObserver)/.test(e.message)) incident("Une erreur est survenue dans Starled.");
+  });
+  w.webContents.on("render-process-gone", (_e, d) => d.reason !== "clean-exit" && console.error(`${nom} : page perdue, ${d.reason}, code ${d.exitCode}`));
+}
+
+/** Ferme la fenêtre plantée ou bloquée et en ouvre une neuve, sur la même page. */
+let rouvertures = [];
+function rouvrirEditeur(texte) {
+  if (!editeur || quitte) return;
+  const w = editeur, vue = decodeURIComponent(w.webContents.getURL().split("#")[1] ?? "");
+  retenirFenetre(w);
+  editeur = null;
+  w.destroy();
+  rouvertures = [...rouvertures.filter((x) => Date.now() - x < 60000), Date.now()];
+  if (rouvertures.length > 2) return incident("L'éditeur plante sans cesse, Starled l'a laissé fermé. Tes effets continuent.");
+  incident(texte);
+  ouvrirEditeur(vue);
+}
+
+/** La page n'arrive plus à joindre le moteur : s'il répond ici, c'est elle qui est bloquée. */
+async function pageSourde() {
+  const w = editeur;
+  try {
+    await (await fetch(adresse() + "qui", { signal: AbortSignal.timeout(1500) })).text();
+  } catch {
+    return; // Le moteur est en cause, « regarder » s'en occupe.
+  }
+  if (w && w === editeur) rouvrirEditeur("L'éditeur ne répondait plus, Starled l'a rouvert.");
+}
+
+function retenirFenetre(w) {
+  try {
+    mkdirSync(app.getPath("userData"), { recursive: true });
+    const n = w.getNormalBounds();
+    writeFileSync(FENETRE(), JSON.stringify({ width: n.width, height: n.height, agrandie: w.isMaximized() }));
+  } catch (e) {
+    console.error("Fenêtre :", e.message);
+  }
+}
+
 function ouvrirEditeur(vue) {
   cacher();
   if (!port) return;
@@ -267,16 +401,39 @@ function ouvrirEditeur(vue) {
   garder(w);
   if (b.agrandie) w.maximize();
   // Fermer libère la mémoire ; les effets continuent, ils vivent dans le moteur.
-  w.on("close", () => {
-    mkdirSync(app.getPath("userData"), { recursive: true });
-    const n = w.getNormalBounds();
-    writeFileSync(FENETRE(), JSON.stringify({ width: n.width, height: n.height, agrandie: w.isMaximized() }));
+  w.on("close", () => retenirFenetre(w));
+  w.on("closed", () => editeur === w && (editeur = null));
+  ecouter(w, "Éditeur");
+  let bloque = null;
+  w.on("unresponsive", () => {
+    console.error("Éditeur : ne répond plus");
+    clearTimeout(bloque);
+    bloque = setTimeout(() => editeur === w && rouvrirEditeur("L'éditeur ne répondait plus, Starled l'a rouvert."), 8000);
   });
-  w.on("closed", () => (editeur = null));
-  void w.loadURL(adresse(vue)).catch((e) => console.error("Éditeur :", e.message));
+  w.on("responsive", () => clearTimeout(bloque));
+  w.webContents.on("render-process-gone", (_e, d) => {
+    // Hors du signal d'Electron : la fenêtre ne se détruit pas pendant qu'il l'annonce.
+    if (d.reason !== "clean-exit") setImmediate(() => editeur === w && rouvrirEditeur("L'éditeur a planté, Starled l'a rouvert."));
+  });
+  // Le moteur peut être en train de redémarrer : on réessaie au lieu de laisser une fenêtre vide.
+  const charger = () => {
+    if (w.isDestroyed()) return;
+    w.loadURL(adresse(vue)).catch((e) => {
+      console.error("Éditeur :", e.message);
+      if (e.code !== "ERR_ABORTED") setTimeout(charger, 1000);
+    });
+  };
+  charger();
 }
 
 /* ---------- Appels des pages ---------- */
+/** La réponse est toujours lue : sinon elle garde sa connexion ouverte. */
+async function demander(quoi, o) {
+  const r = await fetch(adresse() + quoi, { ...o, headers: { "X-Starled": "1" } });
+  await r.text();
+  return r.ok;
+}
+
 function appels() {
   ipcMain.handle("fenetre", (e, quoi) => {
     const w = BrowserWindow.fromWebContents(e.sender);
@@ -284,21 +441,31 @@ function appels() {
     else if (quoi === "agrandir") w.isMaximized() ? w.unmaximize() : w.maximize();
     else if (quoi === "fermer") w.close();
   });
-  ipcMain.handle("etat", async () => ({ etat, demarrage: await auDemarrage(), version: app.getVersion(), maj: maj.vue(), langue, dico }));
+  ipcMain.handle("etat", async () => ({ etat, demarrage: await auDemarrage(), version: app.getVersion(), maj: maj.vue(), langue, dico, panne }));
   ipcMain.handle("maj", (_e, quoi) => (quoi === "nouveautes" ? void maj.nouveautes() : void maj.mettreAJour()));
-  ipcMain.handle("editeur", (_e, vue) => ouvrirEditeur(["Effets", "Blueprints", "Animations", "Constructeurs", "Test", "Joysticks", "Réglages"].includes(vue) ? vue : ""));
+  ipcMain.handle("editeur", (_e, vue) => ouvrirEditeur(["Effets", "Blueprints", "Animations", "Constructeurs", "Test", "Joysticks", "Réglages", "Guide"].includes(vue) ? vue : ""));
   ipcMain.handle("demarrage", (_e, oui) => reglerDemarrage(!!oui));
+  ipcMain.handle("journal", (_e, quoi) => (quoi === "copier" ? clipboard.writeText(rapport()) : voirJournal()));
+  ipcMain.handle("incident", (e, quoi) => {
+    if (quoi === "sourde") return editeur?.webContents === e.sender ? pageSourde() : undefined;
+    panne = "";
+    direPanne();
+  });
   ipcMain.handle("cacher", () => cacher());
   ipcMain.handle("quitter", () => app.quit());
   // Le moteur s'en charge ; le système demande l'accord du joueur.
-  ipcMain.handle("autoriser", async () => (await fetch(adresse() + "autoriser", { method: "POST", headers: { "X-Starled": "1" } })).ok);
-  ipcMain.handle("reprendre", async () => (await fetch(adresse() + "usine", { method: "PUT", headers: { "X-Starled": "1" }, body: "non" })).ok);
+  ipcMain.handle("autoriser", () => demander("autoriser", { method: "POST" }));
+  ipcMain.handle("reprendre", () => demander("usine", { method: "PUT", body: "non" }));
 }
 
 /* ---------- Démarrage ---------- */
 app.on("before-quit", () => {
   if (!quitte && KDE) execFile("busctl", ["--user", "call", "org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", SCRIPT], { env: envSysteme(), timeout: 2000 }, () => {});
   quitte = true;
+  if (journal.chemin()) {
+    rmSync(TEMOIN(), { force: true });
+    console.log("Starled s'arrête");
+  }
   // Fin de l'entrée standard : le moteur remet les LED au repos, enregistre et s'arrête.
   moteur?.stdin.end();
 });
@@ -306,6 +473,8 @@ app.on("window-all-closed", () => {});
 
 function demarrer() {
   app.on("second-instance", (_e, _a, _d, x) => (x?.quitter ? app.quit() : montrerPanneau()));
+  tenirJournal();
+  const plantage = temoin();
   void app.whenReady().then(async () => {
     appels();
     reglerLangue("auto"); // en attendant le moteur
@@ -320,6 +489,7 @@ function demarrer() {
     creerTray();
     if (!WIN) setInterval(() => void garderTray(), 20000);
     maj.demarrer(montrerMaj, montrerPanneau);
+    if (plantage) incident("Starled s'est fermé de façon inattendue la dernière fois.");
     if (panneauDemande()) {
       if (panneau.webContents.isLoading()) panneau.webContents.once("did-finish-load", montrerPanneau);
       else montrerPanneau();

@@ -75,6 +75,16 @@ function bandeau(v) {
   $("maj").replaceChildren(...l);
 }
 
+/** Un plantage : ce qui s'est passé, et le journal pour comprendre. */
+let panne = "";
+function alerter(t) {
+  panne = t;
+  $("inc").hidden = !t;
+  const s = document.createElement("span");
+  s.textContent = T(t);
+  $("inc").replaceChildren(s, bouton("Journal", () => S.journal()), bouton("×", () => S.incident("vu")));
+}
+
 $("x").onclick = () => S.cacher();
 $("q").onclick = () => S.quitter();
 $("dem").onchange = async (e) => {
@@ -96,12 +106,15 @@ function parler({ langue, dico }) {
   vu = "";
   dessiner(dernier[0]);
   bandeau(dernier[1]);
+  alerter(panne);
 }
 S.suivreLangue(parler);
 S.suivre(dessiner);
 S.suivreMaj(bandeau);
+S.suivreIncident(alerter);
 S.etat().then((x) => {
   dernier = [x.etat, x.maj];
+  panne = x.panne;
   parler(x);
   $("v").textContent = x.version;
   $("auto").hidden = x.demarrage === null;

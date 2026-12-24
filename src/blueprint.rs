@@ -80,7 +80,7 @@ pub const GENRES: &[Genre] = &[
     g!("mettre", "Changer une variable", "Déroulé", "Garde un nombre en mémoire sous un nom.", [GO, ("v", "Valeur", 'n', "1")], [SUITE], [("var", "Nom", "var", "compteur")]),
     g!("ajouter", "Ajouter à une variable", "Déroulé", "Ajoute (ou retire, si négatif) puis reste entre les deux bornes.", [GO, ("v", "Ajouter", 'n', "1"), ("min", "Minimum", 'n', "0"), ("max", "Maximum", 'n', "10")], [SUITE], [("var", "Nom", "var", "compteur")]),
 
-    g!("lire", "Variable", "Nombres", "Lit un nombre gardé en mémoire. 0 au départ.", [], [R], [("var", "", "var", "compteur")]),
+    g!("lire", "Variable", "Nombres", "Un nombre gardé en mémoire. Règle-le au curseur, ou branche un fil sur « Valeur » pour qu'il suive un résultat.", [("v", "Valeur", 'n', "0")], [R], [("var", "", "var", "compteur"), ("min", "Minimum", "borne", "0"), ("max", "Maximum", "borne", "1")]),
     g!("calcul", "Calcul", "Nombres", "Opération entre deux nombres.", [("a", "A", 'n', "0"), ("b", "B", 'n', "1")], [R], [("op", "", "choix:+=A + B|-=A − B|*=A × B|/=A ÷ B|min=Le plus petit|max=Le plus grand|%=Reste de A ÷ B|^=A puissance B", "+")]),
     g!("fonction", "Fonction", "Nombres", "Transforme un nombre.", [("a", "", 'n', "0")], [R], [("op", "", "choix:inverse=1 − x|abs=Sans le signe|arrondi=Arrondi|bas=Arrondi en dessous|racine=Racine carrée|doux=Départ et arrivée doux|sin=Sinus (1 = un tour)|fract=Après la virgule", "inverse")]),
     g!("plage", "Changer d'échelle", "Nombres", "Ramène un nombre d'une plage à une autre, sans en sortir.", [("a", "Nombre", 'n', "0"), ("a0", "De", 'n', "0"), ("a1", "à", 'n', "1"), ("b0", "Vers", 'n', "0"), ("b1", "à", 'n', "1")], [R], []),
@@ -280,7 +280,7 @@ fn choix(c: &str) -> impl Iterator<Item = &str> {
 
 /// Blocs dont les sorties de donnée viennent de leur mémoire, pas de leurs entrées.
 fn memoire(t: &str) -> bool {
-    matches!(t, "repeter" | "bascule" | "jouer")
+    matches!(t, "repeter" | "bascule" | "jouer" | "lire")
 }
 
 pub fn compatibles(de: char, vers: char) -> bool {
@@ -358,6 +358,8 @@ struct Etat {
 pub struct Marche {
     lance: bool,
     vars: BTreeMap<String, f32>,
+    /// Dernière valeur donnée par le curseur : elle ne s'impose que quand il bouge.
+    reglees: BTreeMap<String, f32>,
     etats: HashMap<u32, Etat>,
     /// Par bloc et par LED (40 = hors LED) : valeur, dernier calcul.
     lisse: HashMap<(u32, u8), (f32, Instant)>,
@@ -390,6 +392,12 @@ struct Calcul<'a> {
 }
 
 impl Marche {
+    fn retenir(&mut self, nom: String, v: f32) {
+        if self.vars.len() < 200 || self.vars.contains_key(&nom) {
+            self.vars.insert(nom, v);
+        }
+    }
+
     /// Clic sur « Lancer » d'un bloc dans l'éditeur.
     pub fn declencher(&mut self, noeud: u32, sortie: String) {
         self.a_lancer.push((noeud, sortie));
@@ -668,12 +676,39 @@ impl<'a> Calcul<'a> {
         }
     }
 
+    /// Une variable suit le fil branché sur elle ; sinon elle part de son curseur, puis les actions la changent.
+    fn variables(&mut self) {
+        let (mut fils, mut curseurs) = (BTreeMap::new(), BTreeMap::new());
+        for (i, n) in self.bp.noeuds.iter().enumerate().filter(|(_, n)| n.t == "lire") {
+            let nom = n.texte("var").to_owned();
+            if self.amont.contains_key(&(i, "v")) {
+                fils.entry(nom).or_insert(i);
+            } else if n.p.contains_key("v") {
+                curseurs.entry(nom).or_insert(n.nombre("v"));
+            }
+        }
+        curseurs.retain(|k, _| !fils.contains_key(k));
+        self.m.reglees.retain(|k, _| curseurs.contains_key(k));
+        for (k, v) in curseurs {
+            if self.m.reglees.insert(k.clone(), v) != Some(v) {
+                self.m.retenir(k, v);
+            }
+        }
+        // Tous les fils sont lus avant d'écrire : l'ordre des blocs ne compte pas.
+        let suivies: Vec<_> = fils.into_iter().map(|(k, i)| (k, self.n(i, "v"))).collect();
+        for (k, v) in suivies {
+            self.m.retenir(k, v);
+        }
+        self.fixe.clear();
+    }
+
     /// Évènements de cette image, attentes terminées, puis tout ce qu'ils entraînent.
     fn actions(&mut self) {
         let t = self.w.t;
         let mut file = Vec::new();
         let neuf = !std::mem::replace(&mut self.m.lance, true);
         self.m.trop = false;
+        self.variables();
         for (id, s) in std::mem::take(&mut self.m.a_lancer) {
             if let Some(i) = self.place.get(&id).copied() {
                 if let Some(s) = self.genres[i].sorties.iter().find(|x| x.0 == s && x.2 == 'x') {
@@ -844,9 +879,7 @@ impl<'a> Calcul<'a> {
                 } else {
                     v
                 };
-                if self.m.vars.len() < 200 || self.m.vars.contains_key(&nom) {
-                    self.m.vars.insert(nom, v);
-                }
+                self.m.retenir(nom, v);
                 self.fixe.clear();
                 self.part(file, i, "go");
             }
@@ -999,7 +1032,7 @@ mod tests {
             }
             let (mut m, t) = moteur(b);
             let mut s = Signaux::default();
-            s.etats.extend(["aux_commandes", "alerte_missile"]);
+            s.etats.extend(["aux_commandes", "alerte_missile", "tir"]);
             s.valeurs.insert("bouclier", 0.5);
             s.evts.push("degat_coque");
             m.trame(Some(s), ms(t, 20));
@@ -1060,6 +1093,31 @@ mod tests {
         assert!(allume.is_some_and(|a| (200..320).contains(&a)), "{allume:?}");
         assert_eq!(m.observation["vars"]["k"], 3.0, "la borne tient");
         assert_eq!(m.observation["v"]["2.i"], 4.0);
+    }
+
+    #[test]
+    fn variable_au_curseur_ou_au_fil() {
+        let j = |v| serde_json::json!(v);
+        let (mut m, t) = moteur(bp(
+            j(vec![n(1, "lire", serde_json::json!({ "var": "k", "v": 0.4 })), n(2, "debut", serde_json::json!({ "signal": "boost" })),
+                n(3, "ajouter", serde_json::json!({ "var": "k" })), n(4, "calcul", serde_json::json!({ "b": 0.5 })), n(5, "lire", serde_json::json!({ "var": "s" }))]),
+            j(vec![l(2, "go", 3, "go"), l(1, "r", 4, "a"), l(4, "r", 5, "v")]),
+        ));
+        m.suivre(Some(Suivi { id: "a".into(), ..Default::default() }), t);
+        let v = |m: &mut Moteur, k| {
+            m.images(ms(t, k));
+            ["k", "s"].map(|x| (m.observation["vars"][x].as_f64().unwrap() * 100.0).round())
+        };
+        assert_eq!(v(&mut m, 20), [40.0, 90.0], "le curseur donne le départ, le fil est suivi");
+        let mut s = Signaux::default();
+        s.etats.insert("boost");
+        m.trame(Some(s), ms(t, 40));
+        assert_eq!(v(&mut m, 40)[0], 140.0, "une action change la variable");
+        assert_eq!(v(&mut m, 60), [140.0, 190.0], "le curseur immobile ne la reprend pas");
+        m.cfg.blueprints[0].noeuds[0].p.insert("v".into(), 0.2.into());
+        assert_eq!(v(&mut m, 80), [20.0, 70.0], "le curseur bougé s'impose");
+        // Une variable peut dépendre de sa propre valeur : elle avance d'une image à l'autre.
+        bp(j(vec![n(1, "lire", serde_json::json!({})), n(2, "calcul", serde_json::json!({}))]), j(vec![l(1, "r", 2, "a"), l(2, "r", 1, "v")])).verifier(&anim_d_origine).unwrap();
     }
 
     #[test]
