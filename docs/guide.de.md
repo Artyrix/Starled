@@ -48,6 +48,19 @@ Das Ziel: Wenn du feuerst, pulsiert die Daumen-LED des rechten Joysticks von Bei
 7. Klicke auf „Dauertest“, um es ohne Spiel zu sehen. Bring Starled für das Spiel zuerst deinen Abzug bei: „Einstellungen“, Zeile „Feuern“.
 8. Füge zum Schluss „Variable“ von 1 bis 15 hinzu und schließ sie an „Mal pro Sekunde“ an: Ihr Regler bestimmt das Tempo.
 
+## Bedingungen: wenn, dann, sonst
+
+Eine Bedingung schränkt ein, was passiert: Ich drücke diese Taste, während eine Warnung läuft, also tu etwas anderes. Es gibt zwei Wege.
+
+1. Klicke in einem Effekt in der Zeile „Nur wenn“ auf „+ Bedingung“.
+2. Wähle eine gehaltene Taste, einen laufenden Effekt oder einen Spielzustand. Bis zu vier Bedingungen, alle müssen wahr sein.
+3. Klicke auf eine Bedingung, um das Gegenteil zu verlangen: Sie wird rot und beginnt mit Nicht.
+4. Um nur auf eine Taste zu reagieren, stell „Wann“ auf „Immer“ und füge die Taste als Bedingung hinzu.
+
+Bei einem Ereignis zählen die Bedingungen in dem Moment, in dem es eintritt. Bei einem Zustand zählen sie die ganze Zeit.
+
+Für ein Sonst nimmst du einen Blueprint: „Joystick-Taste“ startet die Aktion, „Laufender Effekt“ liefert die Bedingung und „Wenn… sonst“ wählt, wie es weitergeht.
+
 ## Drähte und Bedienung
 
 Ein Blueprint liest sich von links nach rechts: was passiert, was du daraus machst, dann die LEDs. Ein Anschluss passt nur zu einem der gleichen Art.
@@ -123,7 +136,7 @@ Startet einmal, wenn der Blueprint losläuft.
 - **Eingänge**: –
 - **Ausgänge**: Aktion
 
-**Spiel**: Spielzustand, Spielwert, Messwert, Hersteller, Schiffsname
+**Spiel**: Spielzustand, Laufender Effekt, Spielwert, Messwert, Hersteller, Schiffsname
 
 ### Spielzustand
 
@@ -133,6 +146,15 @@ Wahr, solange der Zustand andauert.
 
 - **Eingänge**: –
 - **Ausgänge**: Ja oder nein
+
+### Laufender Effekt
+
+Wahr, solange ein Effekt oder ein anderer Blueprint läuft. „Verzögerung“ hält es nach dem Ende noch ein paar Sekunden wahr.
+
+*Beispiel: Eine Taste, die bei Raketenwarnung eine Explosion abspielt und sonst nur einen Blitz.*
+
+- **Eingänge**: Verzögerung (eine zahl)
+- **Ausgänge**: Beginnt (aktion), Endet (aktion), Ja oder nein
 
 ### Spielwert
 

@@ -1,8 +1,8 @@
 //! Applique les règles : quel effet est actif, et la couleur finale de chaque LED.
 use crate::{
     anim::{self, Ctx},
-    blueprint::{essai_valeur, Couche, Marche, Monde, Pose},
-    config::{leds, Animation, Config, Cotes, Etape, Regle},
+    blueprint::{essai_valeur, Couche, EnCours, Marche, Monde, Pose},
+    config::{condition, leds, Condition, Animation, Config, Cotes, Etape, Regle},
     palette::{self, Couleur, Palette},
     entrees::{led_du_bouton, Bouton},
     signaux::{genre, Signaux},
@@ -34,6 +34,9 @@ pub struct Moteur {
     apercu: Option<(Etape, Instant)>,
     /// Par effet : déclenchement, dernier calcul, tours accomplis.
     phases: HashMap<(usize, u32), (Instant, Instant, f32)>,
+    /// Effets à conditions : déclenchement examiné, et début si les conditions étaient réunies.
+    conditions: HashMap<usize, (Instant, Option<Instant>)>,
+    pub effets: EnCours,
     /// Mémoire de chaque blueprint, par identifiant.
     marches: HashMap<String, Marche>,
     /// Blueprint ouvert dans l'éditeur, à renouveler.
@@ -81,6 +84,8 @@ impl Moteur {
             test: None,
             apercu: None,
             phases: HashMap::new(),
+            conditions: HashMap::new(),
+            effets: EnCours::default(),
             marches: HashMap::new(),
             suivi: None,
             observation: serde_json::Value::Null,
@@ -247,6 +252,7 @@ impl Moteur {
             valeurs: &self.s.valeurs,
             debut: &self.debut,
             boutons: &self.boutons,
+            effets: &self.effets,
             coeur: self.s.coeur,
             cadence: self.s.cadence,
             marque: self.marque(),
@@ -390,13 +396,67 @@ impl Moteur {
         e
     }
 
+    /// Début de l'effet s'il doit jouer maintenant. Un évènement examine les conditions quand il
+    /// arrive ; un état les examine sans cesse, et l'effet repart quand elles se réunissent.
+    fn depart(&mut self, k: usize, r: &Regle, etats: &HashSet<&'static str>, t: Instant) -> Option<Instant> {
+        let Some(d) = self.debut.get(r.quand.as_str()).copied() else {
+            self.conditions.remove(&k);
+            return None;
+        };
+        let debut = if r.si.is_empty() {
+            Some(d)
+        } else {
+            let ok = r.si.iter().all(|c| {
+                condition(c).is_some_and(|(voulu, c)| {
+                    voulu == match c {
+                        Condition::Etat(e) => etats.contains(e),
+                        Condition::Bouton(b) => self.boutons.contains_key(&b),
+                        Condition::Effet(e) => self.effets.joue(e, Duration::ZERO),
+                    }
+                })
+            });
+            let neuf = self.conditions.get(&k).is_none_or(|c| c.0 != d);
+            let c = self.conditions.entry(k).or_insert((d, None));
+            if genre(&r.quand) == Some('p') {
+                if neuf {
+                    *c = (d, ok.then_some(d));
+                }
+            } else {
+                *c = (d, if ok { c.1.filter(|_| !neuf).or(Some(t)) } else { None });
+            }
+            c.1
+        }?;
+        (r.duree == 0 || t.duration_since(debut).as_millis() < r.duree as u128).then_some(debut)
+    }
+
     pub fn images(&mut self, t: Instant) -> ([Image; 2], HashSet<&'static str>) {
         let etats = self.etats(t);
         let mut toile = [[[0f32; 3]; 20]; 2];
         let palette = self.cfg.palette(self.marque());
         let mut ordre: Vec<(usize, Regle)> = self.cfg.regles.iter().cloned().enumerate().filter(|(_, r)| r.actif).map(|(k, r)| (k, self.resoudre(r))).collect();
         ordre.sort_by_key(|(_, r)| r.priorite);
-        let mut couches = self.blueprints(t, &etats, &palette).into_iter().peekable();
+        // Les effets sans condition d'abord : les autres peuvent dépendre d'eux.
+        let mut departs = HashMap::new();
+        for avec in [false, true] {
+            for (k, r) in ordre.iter().filter(|(_, r)| r.si.is_empty() != avec) {
+                if let Some(d) = self.depart(*k, r, &etats, t) {
+                    departs.insert(*k, d);
+                    self.effets.vus.insert(format!("regle:{}", r.nom), t);
+                }
+            }
+        }
+        let couches = self.blueprints(t, &etats, &palette);
+        for (_, k, l) in &couches {
+            if l.iter().any(|c| match c {
+                Couche::Points(p) => p.iter().flatten().any(Option::is_some),
+                Couche::Anim(_) => true,
+            }) {
+                self.effets.vus.insert(format!("bp:{}", self.cfg.blueprints[*k].id), t);
+            }
+        }
+        self.effets.avant = Some(t);
+        self.effets.vus.retain(|_, v| t.duration_since(*v) < Duration::from_secs(61));
+        let mut couches = couches.into_iter().peekable();
         let seul = self.suivi.as_ref().filter(|s| s.0.seul).and_then(|s| self.cfg.blueprints.iter().position(|b| b.id == s.0.id));
         if let Some(i) = seul {
             ordre.clear();
@@ -409,11 +469,8 @@ impl Moteur {
                     self.peindre_couche(&mut toile, &palette, b, c, t);
                 }
             }
-            let Some(d) = self.debut.get(r.quand.as_str()) else { continue };
+            let Some(d) = departs.get(k) else { continue };
             let dt = t.duration_since(*d);
-            if r.duree > 0 && dt.as_millis() >= r.duree as u128 {
-                continue;
-            }
             // Valeur absente (vaisseau sans bouclier…) : on laisse voir dessous.
             let v = match self.s.valeurs.get(r.valeur.as_str()) {
                 Some(v) => *v,
@@ -888,6 +945,56 @@ mod tests {
             let vu = (0..40).any(|i| m.images(t + Duration::from_millis(i * 25)).0.iter().any(|x| x.values().any(|c| *c != [0; 3])));
             assert!(vu, "« {nom} » n'allume rien");
             m.boutons.clear();
+        }
+    }
+
+    #[test]
+    fn effet_sous_conditions() {
+        let mut c = Config::defaut();
+        c.luminosite = 1.0;
+        let prends = |n: &str| Config::defaut().regles.into_iter().find(|r| r.nom == n).unwrap();
+        let (mut a, mut b) = (prends("Coque touchée"), prends("Bouton appuyé"));
+        a.duree = 200;
+        a.si = vec!["bouton:droite:5".into()];
+        // « Toujours », tant que A joue et que le bouton 6 n'est pas tenu.
+        b.quand = "toujours".into();
+        b.si = vec!["effet:regle:Coque touchée".into(), "!bouton:droite:6".into()];
+        c.regles = vec![a, b];
+        c.verifier().unwrap();
+        let t0 = Instant::now();
+        let ms = |x: u64| t0 + Duration::from_millis(x);
+        let joue = |m: &Moteur, n: &str| m.effets.joue(&format!("regle:{n}"), Duration::ZERO);
+        let touche = |m: &mut Moteur, t: Instant| {
+            let mut s = Signaux::default();
+            s.evts.push("degat_coque");
+            m.trame(Some(s), t);
+            m.images(t);
+        };
+        let mut m = Moteur::new(c.clone());
+        touche(&mut m, ms(0));
+        assert!(!joue(&m, "Coque touchée"));
+        // Appuyer après coup ne rattrape pas l'évènement passé.
+        m.bouton((D, 5), true, ms(10));
+        m.images(ms(10));
+        assert!(!joue(&m, "Coque touchée") && !joue(&m, "Bouton appuyé"));
+        touche(&mut m, ms(20));
+        assert!(joue(&m, "Coque touchée"));
+        // Lâcher en route ne coupe pas l'évènement en cours.
+        m.bouton((D, 5), false, ms(30));
+        m.images(ms(30));
+        assert!(joue(&m, "Coque touchée") && joue(&m, "Bouton appuyé"));
+        m.bouton((D, 6), true, ms(40));
+        m.images(ms(40));
+        assert!(!joue(&m, "Bouton appuyé"));
+        m.bouton((D, 6), false, ms(50));
+        m.images(ms(50));
+        assert!(joue(&m, "Bouton appuyé"));
+        m.images(ms(400));
+        m.images(ms(420));
+        assert!(!joue(&m, "Coque touchée") && !joue(&m, "Bouton appuyé"));
+        for faux in ["boost", "etat:rien", "bouton:haut:5", "effet:Nom", "!"] {
+            c.regles[0].si = vec![faux.into()];
+            assert!(c.verifier().is_err(), "{faux}");
         }
     }
 

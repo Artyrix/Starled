@@ -48,6 +48,19 @@ Le but : quand tu tires, le pouce du joystick droit bat du beige à l'orange.
 7. Clique sur « Tester en continu » pour le voir sans jouer. En jeu, apprends d'abord ta gâchette à Starled : « Réglages », ligne « Tir ».
 8. Pour finir, ajoute « Variable », de 1 à 15, et branche-la sur « Fois par seconde » : son curseur règle la vitesse.
 
+## Conditions : si, alors, sinon
+
+Une condition limite ce qui se passe : « j'appuie sur ce bouton pendant qu'une alerte joue, alors fais autre chose ». Il y a deux façons de faire.
+
+1. Dans un effet, ligne « Seulement si », clique sur « + Condition ».
+2. Choisis un bouton tenu, un effet en train de jouer ou un état du jeu. Jusqu'à quatre conditions, toutes doivent être vraies.
+3. Clique sur une condition pour demander le contraire : elle devient rouge et commence par « Pas ».
+4. Pour réagir à un bouton seul, mets « Quand » sur « Toujours » et ajoute le bouton en condition.
+
+Avec un évènement, les conditions comptent à l'instant où il arrive. Avec un état, elles comptent tout le temps.
+
+Pour un « sinon », passe au blueprint : « Bouton du joystick » lance l'action, « Effet en cours » donne la condition, et « Si… sinon » choisit la suite.
+
 ## Les fils et les gestes
 
 Un blueprint se lit de gauche à droite : ce qui se passe, ce que tu en fais, puis les LED. Une prise ne se branche que sur une prise du même genre.
@@ -123,7 +136,7 @@ Part une fois, quand le blueprint se met en marche.
 - **Entrées** : –
 - **Sorties** : Action
 
-**Jeu** : État du jeu, Valeur du jeu, Mesure, Constructeur, Nom du vaisseau
+**Jeu** : État du jeu, Effet en cours, Valeur du jeu, Mesure, Constructeur, Nom du vaisseau
 
 ### État du jeu
 
@@ -133,6 +146,15 @@ Vrai tant que l'état dure.
 
 - **Entrées** : –
 - **Sorties** : Oui ou non
+
+### Effet en cours
+
+Vrai tant qu'un effet ou un autre blueprint joue. « Délai » le garde vrai quelques secondes après la fin.
+
+*Exemple : Un bouton qui lance une explosion pendant une alerte missile, et un simple flash sinon.*
+
+- **Entrées** : Délai (un nombre)
+- **Sorties** : Commence (action), Finit (action), Oui ou non
 
 ### Valeur du jeu
 

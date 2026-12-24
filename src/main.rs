@@ -429,9 +429,11 @@ async fn suivre(page: Option<&str>, moteur: bool) -> Result<(), String> {
             let mut e: Vec<_> = etats.into_iter().collect();
             e.sort_unstable();
             let virt = { let e = unique.lock().unwrap(); if e.regarde() { e.json() } else { serde_json::Value::Null } };
+            let mut en_cours: Vec<_> = m.effets.vus.keys().filter(|x| m.effets.joue(x, Duration::ZERO)).cloned().collect();
+            en_cours.sort_unstable();
             let h = |i: &Image| i.values().map(|[r, v, b]| format!("{r:02x}{v:02x}{b:02x}")).collect::<Vec<_>>();
             let t = serde_json::json!({
-                "g": h(&img[0]), "d": h(&img[1]), "etats": e, "bouton": dernier, "relie": relie, "simu": simu.is_some(),
+                "g": h(&img[0]), "d": h(&img[1]), "etats": e, "effets": en_cours, "bouton": dernier, "relie": relie, "simu": simu.is_some(),
                 "vaisseau": m.s.vaisseau, "marque": m.marque(), "usine": rendus, "unique": virt, "erreur": if panne.is_empty() { &erreur } else { &panne }, "bp": m.observation,
                 "sticks": cibles.each_ref().map(|c| c.erreur.lock().unwrap().clone()),
                 "alim": cibles.each_ref().map(|c| c.alim.lock().unwrap().clone()),

@@ -65,6 +65,7 @@ function bpBloc(n){const g=genreDe(n.t),lie=(e,s)=>bp.liens.some(l=>s?l.de[0]==n
     else if(sorte.startsWith('choix:'))c=S(sorte.slice(6).split('|').map(x=>{const i=x[0]=='='?1:x.indexOf('=');return opt(x.slice(0,i),x.slice(i+1))}));
     else if(sorte=='marque')c=S(C.marques.map(m=>opt(m.code,m.nom)));
     else if(sorte=='anim')c=S([...(cfg.animations.length?[el('optgroup',{label:'Mes animations'},...cfg.animations.map(a=>opt('perso:'+a.id,a.nom)))]:[]),el('optgroup',{label:'Prêtes à l’emploi'},...C.anims.map(a=>opt(...a)))]);
+    else if(sorte=='effet')c=S([opt('',v&&!nomEffet(v)?'Effet supprimé':'Choisir…'),...choixEffets(bp)]);
     else if(sorte=='couleur')c=puce(k);
     else if(sorte=='zones')c=el('button',{textContent:nomZones(v),title:'Choisir les LED',onclick(e){bpZones(e.currentTarget,n)}});
     else if(sorte=='bouton')c=el('button',{textContent:v?(v[0]=='gauche'?'Gauche ':'Droite ')+v[1]+' (changer)':'Apprendre',onclick(e){const b=e.currentTarget;b.textContent=T('Appuie sur le joystick…');b.classList.add('on');apprBp=x=>maj(k,x,1)}});

@@ -39,7 +39,19 @@ const GUIDE = [
       "Clique sur « Tester en continu » pour le voir sans jouer. En jeu, apprends d'abord ta gâchette à Starled : « Réglages », ligne « Tir ».",
       "Pour finir, ajoute « Variable », de 1 à 15, et branche-la sur « Fois par seconde » : son curseur règle la vitesse.",
     ]],
-    ["exemple", "Ouvrir l'exemple terminé"],
+    ["exemple", "Ouvrir l'exemple terminé", "Éclat quand je tire"],
+  ]],
+  ["conditions", "Conditions : si, alors, sinon", [
+    ["p", "Une condition limite ce qui se passe : « j'appuie sur ce bouton pendant qu'une alerte joue, alors fais autre chose ». Il y a deux façons de faire."],
+    ["etapes", [
+      "Dans un effet, ligne « Seulement si », clique sur « + Condition ».",
+      "Choisis un bouton tenu, un effet en train de jouer ou un état du jeu. Jusqu'à quatre conditions, toutes doivent être vraies.",
+      "Clique sur une condition pour demander le contraire : elle devient rouge et commence par « Pas ».",
+      "Pour réagir à un bouton seul, mets « Quand » sur « Toujours » et ajoute le bouton en condition.",
+    ]],
+    ["p", "Avec un évènement, les conditions comptent à l'instant où il arrive. Avec un état, elles comptent tout le temps."],
+    ["p", "Pour un « sinon », passe au blueprint : « Bouton du joystick » lance l'action, « Effet en cours » donne la condition, et « Si… sinon » choisit la suite."],
+    ["exemple", "Ouvrir cet exemple", "Bouton pendant une alerte"],
   ]],
   ["fils", "Les fils et les gestes", [
     ["p", "Un blueprint se lit de gauche à droite : ce qui se passe, ce que tu en fais, puis les LED. Une prise ne se branche que sur une prise du même genre."],
@@ -90,6 +102,7 @@ const EXEMPLES = {
   chaque: "Un éclat toutes les deux secondes tant qu'un missile approche.",
   lancement: "Donner sa valeur de départ à un compteur.",
   etat: "Allumer l'anneau tant que tu es aux commandes.",
+  encours: "Un bouton qui lance une explosion pendant une alerte missile, et un simple flash sinon.",
   valeur: "Faire rougir l'anneau à mesure que le bouclier baisse.",
   mesure: "Faire battre une LED au rythme du cœur de ton personnage.",
   marque: "Un effet réservé aux vaisseaux Drake.",

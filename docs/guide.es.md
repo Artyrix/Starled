@@ -48,6 +48,19 @@ El objetivo: cuando disparas, el pulgar del joystick derecho late del beige al n
 7. Haz clic en «Probar en continuo» para verlo sin jugar. Para el juego, enseña antes tu gatillo a Starled: «Ajustes», línea «Disparo».
 8. Para terminar, añade «Variable», de 1 a 15, y conéctala a «Veces por segundo»: su control ajusta la velocidad.
 
+## Condiciones: si, entonces, si no
+
+Una condición limita lo que pasa: pulso este botón mientras suena una alerta, entonces haz otra cosa. Hay dos maneras de hacerlo.
+
+1. En un efecto, en la línea «Solo si», haz clic en «+ Condición».
+2. Elige un botón pulsado, un efecto en marcha o un estado del juego. Hasta cuatro condiciones, y todas deben cumplirse.
+3. Haz clic en una condición para pedir lo contrario: se vuelve roja y empieza por No.
+4. Para reaccionar solo a un botón, pon «Cuándo» en «Siempre» y añade el botón como condición.
+
+Con un evento, las condiciones cuentan en el instante en que ocurre. Con un estado, cuentan todo el tiempo.
+
+Para un si no, usa un blueprint: «Botón del joystick» lanza la acción, «Efecto en marcha» da la condición y «Si… si no» elige lo que sigue.
+
 ## Cables y gestos
 
 Un blueprint se lee de izquierda a derecha: lo que pasa, lo que haces con ello y luego los LED. Una toma solo se conecta con otra del mismo tipo.
@@ -123,7 +136,7 @@ Sale una vez, cuando el blueprint se pone en marcha.
 - **Entradas**: –
 - **Salidas**: Acción
 
-**Juego**: Estado del juego, Valor del juego, Medida, Fabricante, Nombre de la nave
+**Juego**: Estado del juego, Efecto en marcha, Valor del juego, Medida, Fabricante, Nombre de la nave
 
 ### Estado del juego
 
@@ -133,6 +146,15 @@ Verdadero mientras dure el estado.
 
 - **Entradas**: –
 - **Salidas**: Sí o no
+
+### Efecto en marcha
+
+Verdadero mientras un efecto u otro blueprint está en marcha. «Margen» lo mantiene unos segundos tras el final.
+
+*Ejemplo: Un botón que lanza una explosión durante una alerta de misil, y un simple destello si no.*
+
+- **Entradas**: Margen (un número)
+- **Salidas**: Empieza (acción), Termina (acción), Sí o no
 
 ### Valor del juego
 

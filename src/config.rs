@@ -75,6 +75,10 @@ pub struct Regle {
     pub actif: bool,
     /// Identifiant d'un état ou d'un évènement du catalogue.
     pub quand: String,
+    /// Conditions qui doivent toutes être vraies : « etat:boost », « bouton:gauche:5 », « effet:regle:Nom »,
+    /// « effet:bp:id ». Un « ! » devant demande le contraire.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub si: Vec<String>,
     /// Valeur suivie par jauge, dégradé et rebours (sinon vide).
     #[serde(default)]
     pub valeur: String,
@@ -90,6 +94,28 @@ pub struct Regle {
     pub duree: u32,
     /// La plus haute passe devant.
     pub priorite: i32,
+}
+
+/// Une condition de `Regle::si`, sans son « ! ».
+pub enum Condition<'a> {
+    Etat(&'a str),
+    Bouton(Bouton),
+    /// Effet ou blueprint en train de jouer.
+    Effet(&'a str),
+}
+
+pub fn condition(c: &str) -> Option<(bool, Condition<'_>)> {
+    let (voulu, c) = c.strip_prefix('!').map_or((true, c), |c| (false, c));
+    let (sorte, x) = c.split_once(':')?;
+    Some((voulu, match sorte {
+        "etat" if genre(x) == Some('e') => Condition::Etat(x),
+        "effet" if x.starts_with("regle:") || x.starts_with("bp:") => Condition::Effet(x),
+        "bouton" => {
+            let (cote, n) = x.split_once(':')?;
+            Condition::Bouton((serde_json::from_value(cote.into()).ok()?, n.parse().ok()?))
+        }
+        _ => return None,
+    }))
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -286,6 +312,9 @@ impl Config {
             }
             if genre(&r.quand) == Some('p') && r.duree == 0 {
                 return e("un évènement a besoin d'une durée");
+            }
+            if r.si.len() > 4 || r.si.iter().any(|c| condition(c).is_none()) {
+                return e("condition inconnue, ou plus de quatre");
             }
             if !r.valeur.is_empty() && genre(&r.valeur) != Some('v') {
                 return e("valeur inconnue");
@@ -489,6 +518,7 @@ fn regles() -> Vec<Regle> {
             // Hors du vaisseau, le blanc tamisé reste calme ; ces effets s'activent au choix.
             actif: !["En EVA", "Cœur à pied", "Armistice", "Jeu non relié"].contains(&x.2),
             quand: x.3.into(),
+            si: Vec::new(),
             valeur: x.4.into(),
             anim: x.5.into(),
             cote: x.6,

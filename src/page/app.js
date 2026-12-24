@@ -143,7 +143,7 @@ function liste(){
       el('button',{textContent:'Essayer',onclick(e){e.stopPropagation();essai(r)}}));
     d.r=r;return d}));
   $('av').hidden=$('ap').hidden=l.length<=n;surligne()}
-function surligne(){const e=F.etats||[];for(const d of $('rs').children)d.classList.toggle('joue',d.r.actif&&d.r.quand!='toujours'&&e.includes(d.r.quand))}
+function surligne(){const e=F.effets||[];for(const d of $('rs').children)d.classList.toggle('joue',d.r.actif&&(d.r.quand!='toujours'||!!d.r.si?.length)&&e.includes('regle:'+d.r.nom))}
 const ledsDe=z=>new Set(z.flatMap(x=>x.startsWith('led:')?[+x.slice(4)]:(C.zones.find(c=>c[0]==x)||[,,[]])[2]));
 function zonesDe(s,touche){const z=[],reste=new Set(s);for(const n of TOUT){const l=C.zones.find(c=>c[0]==n)[2];if(l.every(x=>s.has(x))){z.push(n);l.forEach(x=>reste.delete(x))}}
   return[...z,...[...reste].sort((a,b)=>a-b).map(x=>'led:'+x),...(touche?['touche']:[])]}
@@ -153,6 +153,27 @@ function choixLeds(s,t,pose){const B=(id,x,ls,c='z')=>{const o=id=='touche'?t:ls
     const d=dernierClic[0]==id&&Date.now()-dernierClic[1]<400;dernierClic=[id,Date.now()];if(d)return pose(new Set(ls),id=='touche');if(id=='touche')return pose(s,!t);
     const n=new Set(s);ls.forEach(a=>o?n.delete(a):n.add(a));pose(n,t)}})};
   return[el('div',{className:'l'},...C.zones.map(([z,x,ls])=>B(z,x,ls))),el('div',{className:'seuls',role:'group',ariaLabel:'Boutons un par un'},...Object.entries(Z.b).sort((a,b)=>a[1][2]-b[1][2]).map(([l,b])=>B('led:'+l,''+b[2],[+l])))]}
+/* Conditions : « etat:… », « bouton:cote:n », « effet:regle:Nom », « effet:bp:id », avec « ! » pour le contraire. */
+const nomBouton=(c,n)=>T(c=='gauche'?'Gauche':'Droite')+' '+n,nomEffet=x=>x.startsWith('bp:')?cfg.blueprints.find(b=>'bp:'+b.id==x)?.nom:cfg.regles.find(r=>'regle:'+r.nom==x)?.nom;
+function nomCondition(c){const non=c[0]=='!',[s,...x]=(non?c.slice(1):c).split(':');
+  const n=s=='etat'?T(lib(x[0])):s=='bouton'?T('Bouton')+' '+nomBouton(...x):(n=>n?T(n):T('Effet supprimé'))(nomEffet(x.join(':')));return non?T('Pas : '+n):n}
+/* Effets et blueprints à choisir, sauf celui qu'on modifie. */
+const choixEffets=(sauf,pre='')=>[['Effets',cfg.regles.filter(r=>r!=sauf).map(r=>opt(pre+'regle:'+r.nom,r.nom))],['Blueprints',cfg.blueprints.filter(b=>b!=sauf).map(b=>opt(pre+'bp:'+b.id,b.nom))]].filter(x=>x[1].length).map(([label,l])=>el('optgroup',{label},...l));
+/* Un effet renommé garde ses liens. */
+function renomme(avant,r){if(avant==r.nom||cfg.regles.some(x=>x.nom==avant))return;const a='regle:'+avant,b='regle:'+r.nom;
+  for(const x of cfg.regles)if(x.si)x.si=x.si.map(c=>c=='effet:'+a?'effet:'+b:c=='!effet:'+a?'!effet:'+b:c);
+  for(const p of cfg.blueprints)for(const n of p.noeuds)if(n.t=='encours'&&n.p.effet==a)n.p.effet=b;enreg()}
+function conditions(r){const si=r.si||[],pose=l=>{r.si=l;enreg();liste();edit()};
+  return el('div',{className:'l conds'},...si.map((c,i)=>el('span',{className:'cond'+(c[0]=='!'?' non':'')},
+      el('button',{textContent:nomCondition(c),title:'Clique pour demander le contraire',onclick(){pose(si.map((x,j)=>j==i?(x[0]=='!'?x.slice(1):'!'+x):x))}}),
+      el('button',{textContent:'×',ariaLabel:'Retirer cette condition',onclick(){pose(si.filter((_,j)=>j!=i))}}))),
+    ...(si.length<4?[el('button',{className:'z',textContent:'+ Condition',onclick(e){nouvelleCondition(e.currentTarget,r,c=>{if(!si.includes(c))pose([...si,c])})}})]:[]))}
+function nouvelleCondition(ancre,r,cb){document.querySelector('.pop')?.remove();
+  const P=el('div',{className:'pop',role:'dialog'}),fini=c=>{P.remove();if(c)cb(c)},vide=()=>opt('','Choisir…');
+  P.append(el('em',{textContent:'Je tiens ce bouton du joystick'}),el('button',{textContent:'Apprendre',onclick(e){e.currentTarget.textContent=T('Appuie sur le joystick…');e.currentTarget.classList.add('on');apprBp=([c,n])=>{if(P.isConnected)fini('bouton:'+c+':'+n)}}}),
+    el('em',{textContent:'Cet effet est en train de jouer'}),choix('',[vide(),...choixEffets(r,'effet:')],fini),
+    el('em',{textContent:'Le jeu est dans cet état'}),choix('',[vide(),...C.signaux.filter(s=>s[1]=='e'&&s[0]!='toujours').map(s=>opt('etat:'+s[0],s[2]))],fini));
+  document.body.append(P);bpPoser(P,ancre.getBoundingClientRect())}
 const suitValeur=a=>['jauge','remplissage','degrade','rebours'].includes(a),REPETE=['respiration','clignote','impulsion','coeur','rotation','helice','defilement','convergence','balancier','alterne','etincelles'];
 function edit(){relancer();
   const r=sel,E=$('ed');if(!r){E.replaceChildren(el('p',{style:'grid-column:1/3',textContent:'Aucun effet ici. Clique sur Nouvel effet pour en créer un.'}));return}
@@ -164,9 +185,11 @@ function edit(){relancer();
   const carte=stick('',sv=>{sv.onclick=e=>{const l=e.target.dataset.l;if(l==null)return;const x=new Set(s);x.has(+l)?x.delete(+l):x.add(+l);pose(x,t)}});
   const cc=coulDe(r).find(c=>c!='#000000')||'#ffffff';for(let l=0;l<20;l++){carte.mettre(l,s.has(l)?cc:null)}
   const change=v=>{r.anim=v;const a=persoDe(r);if(suitValeur(v)&&!r.valeur)r.valeur=v=='rebours'?'rebours':'coque';if(!suitValeur(v)&&!a&&!REPETE.includes(v))r.valeur='';if(a){r.vitesse=0;if(ponct)r.duree=Math.min(60000,total(a))}enreg();liste();edit()};
+  const ancien=r.nom;
   E.replaceChildren(
-   ...L('Nom',el('input',{type:'text',value:T(r.nom),maxLength:40,ariaLabel:'Nom',oninput(e){r.nom=e.target.value;enreg();liste()}})),
+   ...L('Nom',el('input',{type:'text',value:T(r.nom),maxLength:40,ariaLabel:'Nom',oninput(e){r.nom=e.target.value;enreg();liste()},onchange(){renomme(ancien,r)}})),
    ...L('Quand',choix(r.quand,[el('optgroup',{label:'Évènements'},...sg('p')),el('optgroup',{label:'États'},...sg('e'))],v=>{r.quand=v;if(gen(v)=='p'&&!r.duree)r.duree=A?Math.min(60000,total(A)):600;enreg();liste();edit()})),
+   ...L('Seulement si',conditions(r)),
    ...L('Animation',el('div',{className:'l',style:'flex-wrap:nowrap'},choix(r.anim,[...(cfg.animations.length?[el('optgroup',{label:'Mes animations'},...cfg.animations.map(a=>opt('perso:'+a.id,a.nom)))]:[]),el('optgroup',{label:'Prêtes à l’emploi'},...C.anims.map(a=>opt(...a)))],change),
      el('button',{textContent:A?'Modifier':'Personnaliser',title:A?'Ouvrir dans l’éditeur':'En faire une animation à toi, modifiable étape par étape',onclick(){A?ouvrir(A):personnaliser(r)}}))),
    ...(suitValeur(r.anim)||A||REPETE.includes(r.anim)?L(REPETE.includes(r.anim)?'Accélère avec':'Avance selon',choix(r.valeur,[...(A?[opt('','Le temps')]:REPETE.includes(r.anim)?[opt('','Rien, vitesse fixe')]:[]),...sg('v')],maj('valeur',1))):[]),
@@ -180,7 +203,7 @@ function edit(){relancer();
    ...L('Rangé dans',choix(r.page,C.pages.map(p=>opt(p,p)),v=>{r.page=v;page=v;enreg();liste();edit()})),
    ...L('',el('div',{className:'l'},boutonTest(),
      el('button',{textContent:'Dupliquer',onclick(){const n=clone(r);n.nom=T(T(r.nom)+' (copie)').slice(0,40);cfg.regles.push(n);sel=n;enreg();liste();edit()}}),
-     ...(ori.regles.some(o=>o.nom==r.nom)?[el('button',{textContent:'D’origine',title:'Remettre cet effet comme au départ',onclick(){Object.assign(r,clone(ori.regles.find(o=>o.nom==r.nom)));page=r.page;enreg();liste();edit()}})]:[]),
+     ...(ori.regles.some(o=>o.nom==r.nom)?[el('button',{textContent:'D’origine',title:'Remettre cet effet comme au départ',onclick(){delete r.si;Object.assign(r,clone(ori.regles.find(o=>o.nom==r.nom)));page=r.page;enreg();liste();edit()}})]:[]),
      el('button',{textContent:'Supprimer',onclick(){cfg.regles=cfg.regles.filter(x=>x!=r);sel=duPage()[0]||null;enreg();liste();edit()}}))))}
 /* ---------- Animations ---------- */
 function nomLibre(n){n=n.slice(0,34);let x=n,i=2;while(cfg.animations.some(a=>a.nom==x))x=n+' '+i++;return x}
@@ -352,10 +375,10 @@ let gch='decouvrir',gbl='etat';
 function guide(){const c=GUIDE.find(x=>x[0]==gch);
   $('gch').replaceChildren(...GUIDE.map(x=>el('button',{className:'an'+(x==c?' on':''),textContent:x[1],onclick(){gch=x[0];guide()}})));
   const def=l=>el('dl',{className:'gdef'},...l.flatMap(([a,b])=>[el('dt',{textContent:a}),el('dd',{textContent:b})]));
-  $('gtx').replaceChildren(el('h2',{className:'gt',textContent:c[1]}),...c[2].map(([s,x])=>
+  $('gtx').replaceChildren(el('h2',{className:'gt',textContent:c[1]}),...c[2].map(([s,x,ex])=>
     s=='p'?el('p',{textContent:x}):s=='def'?def(x):s=='etapes'?el('ol',{className:'gpas'},...x.map(t=>el('li',{textContent:t}))):
     s=='prises'?el('dl',{className:'gdef'},...x.flatMap(([t,a,b])=>[el('dt',{},el('i',{className:'pin lie '+classe(t)}),a),el('dd',{textContent:b})])):
-    s=='exemple'?el('div',{className:'l'},el('button',{className:'on',textContent:x,onclick(){aller('Blueprints');bpCreer(C.modeles.find(m=>m.nom=='Éclat quand je tire'));tester(true)}})):guideBlocs()))}
+    s=='exemple'?el('div',{className:'l'},el('button',{className:'on',textContent:x,onclick(){aller('Blueprints');bpCreer(C.modeles.find(m=>m.nom==ex));tester(true)}})):guideBlocs()))}
 function guideBlocs(){const g=genreDe(gbl),R=el('div',{className:'gblocs'}),
     prises=(t,l,vide)=>[el('h4',{textContent:t}),l.length?el('ul',{},...l.map(p=>el('li',{},el('i',{className:'pin lie '+classe(p[2])}),p[1]||{x:'Action',b:'Oui ou non',n:'Un nombre',c:'Une couleur'}[p[2]]))):el('p',{textContent:vide})];
   R.append(el('div',{className:'gliste'},...Object.keys(FAM).map(f=>el('section',{style:'--fa:'+FAM[f]},el('h4',{textContent:f}),el('div',{className:'l'},...C.genres.filter(x=>x.famille==f).map(x=>el('button',{className:'z'+(x==g?' on':''),textContent:x.nom,onclick(){gbl=x.id;guide()}})))))),

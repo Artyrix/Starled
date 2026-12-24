@@ -6,12 +6,14 @@
   engine's answers and ran into a system limit.
 - **Crashes no longer go unnoticed**: Starled detects a stopped or frozen engine, or a crashed editor, restarts it and says so.
   A log is kept on your PC, and *Copy the report* prepares a text for a bug report.
-- **A guide**, in the app and [on GitHub](docs/guide.md): first effect, first blueprint, and what each of the 43 blocks does.
+- **Conditions**: an effect can now play *only if* you hold a button, another effect or blueprint is playing, or the game is in
+  a given state, or the opposite of these. In blueprints, the new *Effect playing* block does the same, with an optional delay.
+- **Documentation**: a guide in the app, and a [step-by-step wiki](https://github.com/Artyrix/Starled/wiki) with a page for every kind of block.
 - **Roomier blueprints**: the list is now a menu, and the joystick view can be enlarged by dragging its edge.
 - **Variable block**: set it with a slider, or connect a wire so it follows a result.
 - **Single buttons**: pick any of the eight buttons on its own, or four at a time as before. Double-click keeps only that one.
 - Blueprints are shared as `.led` files, and can be dropped on the canvas. Older `.json` files still open.
-- New example: *Flash when I fire*.
+- New examples: *Flash when I fire* and *Button during an alert*. Long block labels no longer stick out.
 
 ## 0.9.0 (2026-12-24)
 

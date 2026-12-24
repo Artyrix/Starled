@@ -48,6 +48,19 @@ The goal: when you fire, the thumb LED of the right joystick pulses from beige t
 7. Click “Test continuously” to see it without playing. In game, first teach Starled your trigger: “Settings”, line “Fire”.
 8. To finish, add “Variable”, from 1 to 15, and plug it into “Times per second”: its slider sets the speed.
 
+## Conditions: if, then, else
+
+A condition limits what happens: I press this button while an alert is playing, so do something else. There are two ways to do it.
+
+1. In an effect, on the “Only if” line, click “+ Condition”.
+2. Pick a held button, an effect that is playing, or a game state. Up to four conditions, and all of them must be true.
+3. Click a condition to ask for the opposite: it turns red and starts with Not.
+4. To react to a button alone, set “When” to “Always” and add the button as a condition.
+
+With an event, conditions count at the moment it happens. With a state, they count all the time.
+
+For an else, use a blueprint: “Joystick button” starts the action, “Effect playing” gives the condition, and “If… else” picks what comes next.
+
 ## Wires and controls
 
 A blueprint reads from left to right: what happens, what you make of it, then the LEDs. A socket only connects to a socket of the same kind.
@@ -123,7 +136,7 @@ Fires once, when the blueprint starts running.
 - **Inputs**: –
 - **Outputs**: Action
 
-**Game**: Game state, Game value, Measurement, Manufacturer, Ship name
+**Game**: Game state, Effect playing, Game value, Measurement, Manufacturer, Ship name
 
 ### Game state
 
@@ -133,6 +146,15 @@ True as long as the state lasts.
 
 - **Inputs**: –
 - **Outputs**: Yes or no
+
+### Effect playing
+
+True while an effect or another blueprint is playing. “Delay” keeps it true for a few seconds after the end.
+
+*Example: A button that plays an explosion during a missile alert, and a plain flash otherwise.*
+
+- **Inputs**: Delay (a number)
+- **Outputs**: Begins (action), Ends (action), Yes or no
 
 ### Game value
 

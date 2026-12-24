@@ -58,6 +58,7 @@ pub const GENRES: &[Genre] = &[
     g!("lancement", "Au démarrage", "Évènements", "Part une fois, quand le blueprint se met en marche.", [], [SUITE], []),
 
     g!("etat", "État du jeu", "Jeu", "Vrai tant que l'état dure.", [], [OUI], [("signal", "", "signal:e", "aux_commandes")]),
+    g!("encours", "Effet en cours", "Jeu", "Vrai tant qu'un effet ou un autre blueprint joue. « Délai » le garde vrai quelques secondes après la fin.", [("s", "Délai", 'n', "0")], [("go", "Commence", 'x'), ("fin", "Finit", 'x'), ("r", "", 'b')], [("effet", "", "effet", "")]),
     g!("valeur", "Valeur du jeu", "Jeu", "De 0 à 1 : 1 = plein. « Connue » est faux si le vaisseau ne donne pas cette valeur.", [], [("r", "", 'n'), ("la", "Connue", 'b')], [("signal", "", "signal:v", "bouclier")]),
     g!("mesure", "Mesure", "Jeu", "Battements du cœur par seconde, ou coups par seconde estimés pour l'arme.", [], [R], [("quoi", "", "choix:coeur=Rythme du cœur|cadence=Cadence de tir", "coeur")]),
     g!("marque", "Constructeur", "Jeu", "Vrai si le vaisseau vient de ce constructeur.", [], [OUI], [("code", "", "marque", "AEGS")]),
@@ -287,6 +288,20 @@ pub fn compatibles(de: char, vers: char) -> bool {
     de == vers || matches!((de, vers), ('b', 'n') | ('n', 'b'))
 }
 
+/// Effets et blueprints qui jouent, « regle:Nom » ou « bp:id ».
+#[derive(Default)]
+pub struct EnCours {
+    pub vus: HashMap<String, Instant>,
+    /// Image précédente : ce qui a été vu depuis joue encore.
+    pub avant: Option<Instant>,
+}
+
+impl EnCours {
+    pub fn joue(&self, id: &str, plus: Duration) -> bool {
+        self.vus.get(id).is_some_and(|v| self.avant.is_none_or(|a| *v + plus >= a))
+    }
+}
+
 /// Ce que le moteur sait de cet instant.
 pub struct Monde<'a> {
     pub t: Instant,
@@ -295,6 +310,7 @@ pub struct Monde<'a> {
     /// Dernier instant de chaque évènement.
     pub debut: &'a HashMap<&'static str, Instant>,
     pub boutons: &'a HashMap<(Cote, u16), Instant>,
+    pub effets: &'a EnCours,
     pub coeur: f32,
     pub cadence: f32,
     pub marque: &'a str,
@@ -534,13 +550,17 @@ impl<'a> Calcul<'a> {
         let t = w.t;
         let b = |b: bool| V::N(b as u8 as f32);
         match n.t.as_str() {
-            "etat" | "valeur" | "mesure" | "marque" | "vaisseau" if s == "r" && self.m.forces.contains_key(&n.id) => V::N(self.m.forces[&n.id]),
+            "etat" | "encours" | "valeur" | "mesure" | "marque" | "vaisseau" if s == "r" && self.m.forces.contains_key(&n.id) => V::N(self.m.forces[&n.id]),
             "bouton" if w.test.is_some_and(|t| t.rem_euclid(2.0) < 0.4) => b(true),
-            "etat" if w.test.is_some() => b(w.test.is_some_and(essai_etat)),
+            "etat" | "encours" if w.test.is_some() => b(w.test.is_some_and(essai_etat)),
             "valeur" if w.test.is_some() => if s == "la" { b(true) } else { V::N(w.test.map_or(0.0, essai_valeur)) },
             "mesure" if w.test.is_some() => V::N(if n.texte("quoi") == "coeur" { 1.25 } else { 8.0 }),
             "marque" | "vaisseau" if w.test.is_some() => b(true),
             "bouton" => b(self.m.forces.contains_key(&n.id) || n.bouton().is_some_and(|x| w.boutons.contains_key(&x))),
+            "encours" => {
+                let plus = Duration::from_secs_f32(self.n(i, "s").clamp(0.0, 60.0));
+                b(w.effets.joue(n.texte("effet"), plus))
+            }
             "etat" => b(w.etats.contains(n.texte("signal"))),
             "valeur" => {
                 let v = w.valeurs.get(n.texte("signal"));
@@ -743,11 +763,12 @@ impl<'a> Calcul<'a> {
                         }
                     }
                 }
-                "debut" | "front" | "bouton" => {
+                "debut" | "front" | "bouton" | "encours" => {
                     let v = match n.t.as_str() {
                         "debut" if self.w.test.is_some() => self.w.test.is_some_and(essai_etat),
                         "debut" => self.w.etats.contains(n.texte("signal")),
                         "bouton" => self.sortie(i, "tenu").n() > 0.5,
+                        "encours" => self.sortie(i, "r").n() > 0.5,
                         _ => self.oui(i, "si"),
                     };
                     let e = self.m.etats.entry(n.id).or_default();
@@ -947,6 +968,7 @@ impl<'a> Calcul<'a> {
                 page: String::new(),
                 actif: true,
                 quand: String::new(),
+                si: Vec::new(),
                 valeur: if suit { "fil".into() } else { String::new() },
                 anim,
                 cote: n.cote(),
@@ -1093,6 +1115,47 @@ mod tests {
         assert!(allume.is_some_and(|a| (200..320).contains(&a)), "{allume:?}");
         assert_eq!(m.observation["vars"]["k"], 3.0, "la borne tient");
         assert_eq!(m.observation["v"]["2.i"], 4.0);
+    }
+
+    /// Un bouton ne fait pas la même chose selon qu'un effet joue ou non.
+    #[test]
+    fn bouton_pendant_un_effet() {
+        let v = serde_json::json!({});
+        let b = bp(
+            serde_json::json!([
+                n(1, "bouton", serde_json::json!({ "b": ["droite", 5] })),
+                n(2, "encours", serde_json::json!({ "effet": "regle:Alerte", "s": 0.1 })),
+                n(3, "branche", v),
+                n(4, "ajouter", serde_json::json!({ "var": "pendant" })),
+                n(5, "ajouter", serde_json::json!({ "var": "sinon" })),
+            ]),
+            serde_json::json!([l(1, "go", 3, "go"), l(2, "r", 3, "si"), l(3, "vrai", 4, "go"), l(3, "faux", 5, "go")]),
+        );
+        let (mut m, t) = moteur(b);
+        let mut r = Config::defaut().regles.into_iter().find(|r| r.nom == "Missile en approche").unwrap();
+        r.nom = "Alerte".into();
+        m.cfg.regles = vec![r];
+        m.suivre(Some(Suivi { id: "a".into(), ..Default::default() }), t);
+        let appui = |m: &mut Moteur, x: u64, missile: bool| {
+            let mut s = Signaux::default();
+            if missile {
+                s.etats.insert("alerte_missile");
+            }
+            m.trame(Some(s), ms(t, x));
+            m.images(ms(t, x));
+            m.images(ms(t, x + 10));
+            m.bouton((Cote::Droite, 5), true, ms(t, x + 20));
+            m.images(ms(t, x + 20));
+            m.bouton((Cote::Droite, 5), false, ms(t, x + 30));
+            m.images(ms(t, x + 30));
+            let v = &m.observation["vars"];
+            (v["pendant"].as_f64().unwrap_or(0.0), v["sinon"].as_f64().unwrap_or(0.0))
+        };
+        assert_eq!(appui(&mut m, 40, false), (0.0, 1.0));
+        assert_eq!(appui(&mut m, 100, true), (1.0, 1.0));
+        // L'alerte vient de finir : encore dans le délai, puis plus.
+        assert_eq!(appui(&mut m, 150, false), (2.0, 1.0));
+        assert_eq!(appui(&mut m, 400, false), (2.0, 2.0));
     }
 
     #[test]

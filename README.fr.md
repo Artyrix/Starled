@@ -23,6 +23,7 @@ aux couleurs du constructeur de ton vaisseau. Et avec les blueprints, tu écris 
 - **Environ soixante-dix effets prêts** : tir, impacts sur le bouclier et la coque, missile en approche,
   modes de vol, quantum, minage, autodestruction, à pied… Chacun s'essaie, se modifie ou se coupe.
 - **Des blueprints** : des blocs à relier pour écrire tes conditions et tes effets.
+- **Des conditions** : seulement si tu tiens un bouton, seulement pendant qu'un autre effet joue, seulement dans tel état du jeu, ou le contraire.
 - **Des animations** dessinées étape par étape, LED par LED.
 - **23 palettes de constructeurs** : l'éclairage et la mise en route suivent le vaisseau piloté.
 - **Tout est en direct** : change une couleur, un fil ou une durée, les joysticks suivent aussitôt.
@@ -33,6 +34,22 @@ aux couleurs du constructeur de ton vaisseau. Et avec les blueprints, tu écris 
 
 L'interface existe en **français, anglais, allemand et espagnol** ; elle suit ton système et se change dans les réglages.
 Les traductions sont dans [app/langues](app/langues) : corrections et nouvelles langues sont bienvenues.
+
+## Documentation
+
+**[Ouvrir le wiki](https://github.com/Artyrix/Starled/wiki/Accueil)** : tout, étape par étape, avec une image à chaque fois.
+
+| | |
+|---|---|
+| [Installer Starled](https://github.com/Artyrix/Starled/wiki/Installer-Starled) | l'installer, relier le jeu, lui apprendre ta gâchette |
+| [Ton premier effet](https://github.com/Artyrix/Starled/wiki/Ton-premier-effet) | un flash rouge quand tu es touché, en deux minutes |
+| [Ton premier blueprint](https://github.com/Artyrix/Starled/wiki/Ton-premier-blueprint) | un script qui réagit quand tu tires, en huit étapes |
+| [Conditions](https://github.com/Artyrix/Starled/wiki/Conditions-si-alors) | si, alors, sinon : boutons, effets en train de jouer, états du jeu |
+| [Tous les blocs](https://github.com/Artyrix/Starled/wiki/Tous-les-blocs) | les 44 blocs, un par un : à quoi ils servent, comment, leurs prises |
+| [Recettes](https://github.com/Artyrix/Starled/wiki/Recettes) | huit scripts qui marchent, expliqués |
+| [Dépannage](https://github.com/Artyrix/Starled/wiki/Depannage) | quand quelque chose ne s'allume pas |
+
+Une version plus courte est dans l'application (onglet *Guide*) et [ici](docs/guide.fr.md).
 
 ## Blueprints
 
@@ -45,10 +62,9 @@ Un blueprint, ce sont des blocs reliés par des fils, comme dans Unreal Engine.
 - Tout est **en direct** : les valeurs s'affichent sur les blocs, les fils actifs s'allument.
   Tu peux aussi lancer un évènement ou imposer une valeur à la main, sans le jeu.
 - Les **variables ont un curseur**, et un fil peut les piloter pour qu'elles suivent un résultat.
-- Sept exemples sont fournis, et un blueprint se partage en fichier `.led` : importe-le, ou lâche-le sur le plan.
+- Huit exemples sont fournis, et un blueprint se partage en fichier `.led` : importe-le, ou lâche-le sur le plan.
 
-**Tu débutes ? Le [guide](docs/guide.fr.md) t'accompagne pour un premier effet et un premier blueprint, puis explique chaque bloc.**
-Il est aussi dans l'application, onglet *Guide*.
+**Tu débutes ? Va voir la documentation ci-dessus : elle part de zéro.**
 
 **Le bouclier faiblit : l'anneau rougit et bat plus vite**
 

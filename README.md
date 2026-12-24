@@ -23,6 +23,7 @@ in the colours of your ship's manufacturer. And with blueprints, you can script 
 - **About seventy ready-made effects**: weapon fire, shield and hull hits, missile warning, flight modes,
   quantum travel, mining, self-destruct, on foot… Each one can be tried, changed or switched off.
 - **Blueprints**: connect blocks to write your own conditions and effects (see below).
+- **Conditions**: only if you hold a button, only while another effect is playing, only in a given game state, or the opposite.
 - **Animations** drawn step by step, LED by LED.
 - **23 manufacturer palettes**: lighting and start-up animation follow the ship you are flying.
 - **Everything is live**: change a colour, a wire or a duration and the joysticks follow at once.
@@ -33,6 +34,22 @@ in the colours of your ship's manufacturer. And with blueprints, you can script 
 
 The interface is available in **English, French, German and Spanish**; it follows your system, and you can change it in
 the settings. Translations live in [app/langues](app/langues): corrections and new languages are welcome.
+
+## Documentation
+
+**[Open the wiki](https://github.com/Artyrix/Starled/wiki)**: everything step by step, with a picture at each step.
+
+| | |
+|---|---|
+| [Installation](https://github.com/Artyrix/Starled/wiki/Installation) | install it, connect the game, teach it your trigger |
+| [Your first effect](https://github.com/Artyrix/Starled/wiki/Your-first-effect) | a red flash when you are hit, in two minutes |
+| [Your first blueprint](https://github.com/Artyrix/Starled/wiki/Your-first-blueprint) | a script that reacts when you fire, in eight steps |
+| [Conditions](https://github.com/Artyrix/Starled/wiki/Conditions) | if, then, else: buttons, effects being played, game states |
+| [All blocks](https://github.com/Artyrix/Starled/wiki/Blocks) | the 44 blocks, one by one: what for, how, inputs and outputs |
+| [Recipes](https://github.com/Artyrix/Starled/wiki/Recipes) | eight working scripts, explained |
+| [Troubleshooting](https://github.com/Artyrix/Starled/wiki/Troubleshooting) | when something does not light up |
+
+A shorter version is in the app (*Guide* tab) and [here](docs/guide.md), also in [German](docs/guide.de.md) and [Spanish](docs/guide.es.md).
 
 ## Blueprints
 
@@ -45,10 +62,9 @@ A blueprint is a set of blocks joined by wires, as in Unreal Engine.
 - Everything is **live**: values show on the blocks and active wires light up.
   You can also fire an event or force a game value by hand, without the game running.
 - **Variables have a slider**, and a wire can drive them so they follow a result.
-- Seven examples are included, and a blueprint can be shared as a `.led` file: import it, or drop it on the canvas.
+- Eight examples are included, and a blueprint can be shared as a `.led` file: import it, or drop it on the canvas.
 
-**New to this? The [guide](docs/guide.md) walks you through a first effect and a first blueprint, then explains every block.**
-It is also in the app, under *Guide*.
+**New to this? See the documentation above: it starts from zero.**
 
 **The shield fails, the ring turns red and beats faster**
 
@@ -169,6 +185,7 @@ Questions, bugs or privacy: [open an issue](https://github.com/Artyrix/Starled/i
 | `src/virtuel.rs`, `src/systeme/uinput.rs` | single joystick (beta) |
 | `src/page/` | the interface, no framework and no build step |
 | `src/page/guide.js` | the guide, for the app and for `docs/guide*.md` (`node docs/faire-guide.mjs`) |
+| `docs/wiki-textes.mjs` | the wiki's texts; the same command writes `docs/wiki/`, and `docs/publier-wiki.sh` publishes it |
 | `app/` | the desktop app (Electron): tray, panel, window, installers |
 
 ## Credits and licence
