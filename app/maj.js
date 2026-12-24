@@ -127,9 +127,11 @@ function retenir(x) {
   }
 }
 
+let T = (s) => s;
+
 function notifier(titre, body) {
   if (!Notification.isSupported()) return;
-  notif = new Notification({ title: titre, body, icon: join(__dirname, "images", "icone.png"), silent: true });
+  notif = new Notification({ title: T(titre), body: T(body), icon: join(__dirname, "images", "icone.png"), silent: true });
   notif.on("click", () => montrer());
   notif.show();
 }
@@ -200,7 +202,8 @@ function demarrer(surChange, ouvrir) {
   nettoyer();
   setTimeout(nettoyer, 60000);
   const v = app.getVersion();
-  if (memoire.version && plusRecente(v, memoire.version)) notifier(`Starled ${v} est installé`, "La mise à jour est terminée.");
+  // Un peu plus tard : le moteur a donné la langue.
+  if (memoire.version && plusRecente(v, memoire.version)) setTimeout(() => notifier(`Starled ${v} est installé`, "La mise à jour est terminée."), 4000);
   if (memoire.version !== v) retenir({ version: v });
   if (!possible()) return;
   const passage = () => memoire.chercher && void chercher();
@@ -214,6 +217,7 @@ const possible = () => app.isPackaged && (WIN ? existsSync(join(process.resource
 module.exports = {
   demarrer, chercher, mettreAJour, annoncer, possible, plusRecente, choisir, telecharger,
   vue: () => vue,
+  traduire: (f) => (T = f),
   automatique: () => memoire.chercher,
   reglerAutomatique: (oui) => retenir({ chercher: oui }),
   nouveautes: () => shell.openExternal(`https://github.com/${DEPOT}/releases/latest`),

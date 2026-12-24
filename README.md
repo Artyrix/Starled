@@ -26,12 +26,13 @@ in the colours of your ship's manufacturer. And with blueprints, you can script 
 - **Animations** drawn step by step, LED by LED.
 - **23 manufacturer palettes**: lighting and start-up animation follow the ship you are flying.
 - **Everything is live**: change a colour, a wire or a duration and the joysticks follow at once.
-  *Tester en continu* keeps an effect, an animation or a blueprint running without the game while you edit it.
+  *Test continuously* keeps an effect, an animation or a blueprint running without the game while you edit it.
 - **A desktop app** for Linux and Windows: an icon in the tray, a small panel showing whether the joysticks and
   the game are connected, and a window to edit everything.
 - **Back to factory lighting** in one click, and back to Starled whenever you like.
 
-The interface is currently **in French only**.
+The interface is available in **English, French, German and Spanish**; it follows your system, and you can change it in
+the settings. Translations live in [app/langues](app/langues): corrections and new languages are welcome.
 
 ## Blueprints
 
@@ -89,7 +90,7 @@ virtual joystick that never changes, whatever port the real ones use. It copies 
 **[Download the latest version](https://github.com/Artyrix/Starled/releases/latest)**, for Linux or Windows.
 
 **Linux**: open `Starled-<version>-x86_64.AppImage`. It copies itself to `~/.local/share/starled`, adds itself to the menu
-and the desktop, and starts with your session. If the panel says the LEDs must be allowed, click *Autoriser*:
+and the desktop, and starts with your session. If the panel says the LEDs must be allowed, click *Allow*:
 your system asks for your password once, to add a udev rule. `--desinstaller` removes it.
 
 **Windows**: plug the joysticks in and open `Starled-Setup-<version>.exe`. The LED interface has no driver on Windows,
@@ -97,14 +98,14 @@ so the installer binds Microsoft's own WinUSB driver to it. The joystick itself 
 The installer is not signed, so SmartScreen may warn you.
 **It has only been tested under Wine, not on a real Windows PC**: the driver step in particular needs feedback.
 
-Then paste the telemetry passphrase shown in the game (Options > Comms, FOIP, VR) in *Réglages*.
+Then paste the telemetry passphrase shown in the game (Options > Comms, FOIP, VR) in *Settings*.
 
 ### Updates
 
 Starled looks for a new version on GitHub every six hours and offers it; nothing is installed until you click
-*Mettre à jour*. It then downloads the file, checks its SHA-256 fingerprint, replaces itself and restarts, keeping your
+*Update*. It then downloads the file, checks its SHA-256 fingerprint, replaces itself and restarts, keeping your
 settings. Windows asks for your permission first. No notification appears while the game is running, and the check can be
-switched off from the tray icon menu (*Chercher toute seule*). Apart from that request to GitHub, Starled sends nothing.
+switched off from the tray icon menu (*Check automatically*). Apart from that request to GitHub, Starled sends nothing.
 
 ### Building
 

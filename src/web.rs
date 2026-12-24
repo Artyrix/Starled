@@ -63,6 +63,10 @@ const FICHIERS: &[(&str, &str, &[u8])] = &[
     ("/", "text/html; charset=utf-8", include_bytes!("page/index.html")),
     ("/style.css", "text/css; charset=utf-8", include_bytes!("page/style.css")),
     ("/app.js", "text/javascript; charset=utf-8", include_bytes!("page/app.js")),
+    ("/langue.js", "text/javascript; charset=utf-8", include_bytes!("../app/langue.js")),
+    ("/langues/en.json", "application/json; charset=utf-8", include_bytes!("../app/langues/en.json")),
+    ("/langues/de.json", "application/json; charset=utf-8", include_bytes!("../app/langues/de.json")),
+    ("/langues/es.json", "application/json; charset=utf-8", include_bytes!("../app/langues/es.json")),
     ("/blueprint.js", "text/javascript; charset=utf-8", include_bytes!("page/blueprint.js")),
     ("/joysticks.js", "text/javascript; charset=utf-8", include_bytes!("page/joysticks.js")),
     ("/icone.svg", "image/svg+xml", include_bytes!("page/icone.svg")),
@@ -288,5 +292,43 @@ async fn client(mut s: TcpStream, p: Arc<Partage>) -> io::Result<()> {
             repondre(&mut s, "200 OK", f.1, f.2).await
         }
         _ => repondre(&mut s, "404 Not Found", "text/plain; charset=utf-8", "introuvable").await,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+
+    /// Un effet, un signal ou un bloc ajouté doit l'être aussi dans app/langues/*.json.
+    #[test]
+    fn catalogue_traduit() {
+        let c: Value = serde_json::from_str(&catalogue()).unwrap();
+        let s = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        let mut l: Vec<String> = Vec::new();
+        for (k, i) in [("signaux", 2), ("anims", 1), ("zones", 1), ("roles", 1)] {
+            l.extend(c[k].as_array().unwrap().iter().map(|x| s(&x[i])));
+        }
+        l.extend(PAGES.iter().map(|p| p.to_string()));
+        for m in c["marques"].as_array().unwrap() {
+            l.extend([s(&m["nom"]), s(&m["esprit"])]);
+        }
+        for g in c["genres"].as_array().unwrap() {
+            l.extend(["famille", "nom", "aide"].map(|k| s(&g[k])));
+            for r in g["reglages"].as_array().unwrap() {
+                l.push(s(&r[1]));
+                if let Some(x) = r[2].as_str().unwrap().strip_prefix("choix:") {
+                    l.extend(x.split('|').map(|x| x[1..].split_once('=').map_or("", |y| y.1).to_owned()));
+                }
+            }
+            l.extend(["entrees", "sorties"].iter().flat_map(|k| g[*k].as_array().unwrap()).map(|r| s(&r[1])));
+        }
+        l.extend(MODELES.iter().map(|m| m.nom.clone()));
+        l.extend(Config::defaut().regles.into_iter().map(|r| r.nom));
+        for f in FICHIERS.iter().filter(|f| f.0.starts_with("/langues/")) {
+            let d: Value = serde_json::from_slice(f.2).unwrap();
+            let manque: Vec<_> = l.iter().filter(|x| x.chars().any(char::is_alphabetic) && d.get(x.as_str()).is_none()).collect();
+            assert!(manque.is_empty(), "{} : {manque:?}", f.0);
+        }
     }
 }

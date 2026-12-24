@@ -1,11 +1,14 @@
 const $=i=>document.getElementById(i),H={'X-Starled':'1','Content-Type':'application/json'};
-const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k);return e};
+/* Tout ce qui s'affiche passe par T (langue.js) ; ce que le joueur tape (value) n'y passe pas. */
+let T=s=>s,langue='fr',VIRG=',';
+const AFFICHE=new Set(['textContent','title','ariaLabel','placeholder','label']);
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(let[a,v]of Object.entries(p)){if(AFFICHE.has(a))v=T(v);a in e?e[a]=v:e.setAttribute(a,v)}e.append(...k.map(T));return e};
 const NT={tir:'Tir',autodestruction:'Autodestruction',perso1:'Perso 1',perso2:'Perso 2',perso3:'Perso 3',perso4:'Perso 4'};
 const VUES=['Effets','Blueprints','Animations','Constructeurs','Test','Joysticks','Réglages'],AN=[4,5,6,11,12,13,14,15],TOUT=['pouce','logo','anneau','boutons_gauche','boutons_droite'];
 const PAL=['#ffffff','#ffd080','#ffa020','#ff4000','#ff0000','#ff0060','#ff20ff','#8020ff','#2040ff','#0090ff','#20ffff','#00ff90','#40ff20','#c0ff00','#38342c','#000000'];
 let C,cfg,ori,vue='Effets',page='Combat',sel=null,dec=0,appr=null,vuB=0,F={},minut,msg='',sauve='',passe=[],actif=Date.now(),hist=[];
 let mq=null,an=null,et=0,outil='@accent1',jumeau=true,joue=false,finJeu=0,copie=null;
-const lib=i=>(C.signaux.find(s=>s[0]==i)||[])[2]||i, gen=i=>(C.signaux.find(s=>s[0]==i)||[])[1];
+const lib=i=>T((C.signaux.find(s=>s[0]==i)||[])[2]||i), gen=i=>(C.signaux.find(s=>s[0]==i)||[])[1];
 const clone=x=>structuredClone(x),persoDe=r=>r.anim.startsWith('perso:')?cfg.animations.find(a=>'perso:'+a.id==r.anim):null;
 const plein=l=>Object.fromEntries(l.map(x=>[x[0],x]));
 const total=a=>a.etapes.reduce((s,e)=>s+e.ms,0),neufId=()=>Math.random().toString(36).slice(2,10);
@@ -76,7 +79,7 @@ const palDe=c=>({...marque(c).couleurs,...(cfg.palettes[c]||{})});
 const codeActif=()=>cfg.constructeur!='auto'?cfg.constructeur:F.marque||'RSI';
 function rgb(c,code){if(!c||c[0]!='@')return c||null;const[r,p]=c.slice(1).split(':'),h=palDe(code||codeActif())[r]||'#000000',k=(p==null?100:+p)/100;
   return'#'+[1,3,5].map(i=>Math.floor(parseInt(h.substr(i,2),16)*k).toString(16).padStart(2,'0')).join('')}
-const nomRole=c=>{const[r,p]=c.slice(1).split(':');return(C.roles.find(x=>x[0]==r)||[,r])[1]+(p?' à '+p+' %':'')};
+const nomRole=c=>{const[r,p]=c.slice(1).split(':');return T((C.roles.find(x=>x[0]==r)||[,r])[1]+(p?' à '+p+' %':''))};
 /* Choix d'une couleur : du constructeur (avec intensité) ou fixe */
 function choisir(ancre,val,cb){
   document.querySelector('.pop')?.remove();
@@ -84,7 +87,7 @@ function choisir(ancre,val,cb){
   function rendre(){const role=val[0]=='@',[r,p]=role?val.slice(1).split(':'):[];
     P.replaceChildren(el('em',{textContent:'Du constructeur ('+marque(codeActif()).nom+')'}),
      el('div',{className:'pal roles'},...C.roles.map(([k,n])=>el('button',{style:'background:'+rgb('@'+k),title:n,ariaLabel:n,className:k==r?'on':'',onclick(){pose('@'+k+(p&&role?':'+p:''))}}))),
-     ...(role?[el('div',{className:'cur'},nomRole('@'+r),el('input',{type:'range',min:2,max:100,value:p||100,ariaLabel:'Intensité',oninput(e){val='@'+r+(e.target.value<100?':'+e.target.value:'');cb(val);e.target.nextSibling.textContent=e.target.value+' %'}}),el('output',{textContent:(p||100)+' %',style:'width:46px'}))]:[]),
+     ...(role?[el('div',{className:'cur'},nomRole('@'+r),el('input',{type:'range',min:2,max:100,value:p||100,ariaLabel:'Intensité',oninput(e){val='@'+r+(e.target.value<100?':'+e.target.value:'');cb(val);e.target.nextSibling.textContent=T(e.target.value+' %')}}),el('output',{textContent:(p||100)+' %',style:'width:46px'}))]:[]),
      el('em',{textContent:'Fixe, pour tous les vaisseaux'}),
      el('div',{className:'pal'},...PAL.map(c=>el('button',{style:'background:'+c,ariaLabel:c,className:c==val?'on':'',onclick(){pose(c)}}))),
      el('div',{className:'l'},el('input',{type:'color',value:rgb(val)||'#ffffff',ariaLabel:'Autre couleur',oninput(e){val=e.target.value;cb(val)}}),'Autre couleur',el('button',{textContent:'Fermer',style:'margin-left:auto',onclick(){P.remove()}})))}
@@ -110,13 +113,13 @@ async function essai(r){tester(false);await garder();return poster('/essai',{reg
 /* L'interface prend la couleur du constructeur du vaisseau, éclaircie s'il le faut pour rester lisible. */
 function accent(){let v=[1,3,5].map(i=>parseInt(rgb('@base').substr(i,2),16));const lum=v=>.2126*v[0]+.7152*v[1]+.0722*v[2];
   for(let i=0;i<20&&lum(v)<150;i++)v=v.map(x=>Math.round(x+(255-x)*.12));document.documentElement.style.setProperty('--ac','rgb('+v.join()+')')}
-function etat(){const st=(F.sticks||[]).filter(Boolean),e=F.erreur||st.join(', '),m=msg&&msg!='Appliqué';
-  $('st').textContent=msg||(st.length?'Sticks : ':'')+e||(enTest?'Test en continu, le jeu est masqué':F.simu?'Jeu simulé':F.relie?'Relié au jeu'+((F.etats||[]).includes('aux_commandes')?', '+F.vaisseau:''):'En attente du jeu');
+function etat(){const st=(F.sticks||[]).filter(Boolean).map(T),e=T(F.erreur)||st.join(', '),m=msg&&msg!='Appliqué';
+  $('st').textContent=T(msg)||(st.length?T('Sticks : '+e):e)||T(enTest?'Test en continu, le jeu est masqué':F.simu?'Jeu simulé':F.relie?T('Relié au jeu')+((F.etats||[]).includes('aux_commandes')?', '+F.vaisseau:''):'En attente du jeu');
   $('st').className=m||e&&!msg?'err':msg||F.relie?'ok':'';$('st').title=$('st').textContent}
 function nav(){$('nav').replaceChildren(...VUES.map(v=>el('button',{textContent:v,className:v==vue?'on':'',onclick(){aller(v)}})));document.body.dataset.v=vue}
 const choix=(v,o,f)=>{const s=el('select',{onchange(){f(s.value)}},...o);s.value=v;return s};
 const opt=(v,t)=>el('option',{value:v,textContent:t}),tit=t=>el('h2',{textContent:t});
-function curseur(v,min,max,pas,txt,f){const o=el('output',{textContent:txt(v)});
+function curseur(v,min,max,pas,txt,f){txt=(f=>x=>T(''+f(x)))(txt);const o=el('output',{textContent:txt(v)});
   return el('div',{className:'cur'},el('input',{type:'range',min,max,step:pas,value:v,oninput(e){const x=+e.target.value;o.textContent=txt(x);f(x);enreg()}}),o)}
 /* ---------- Effets ---------- */
 const duPage=()=>cfg.regles.filter(r=>r.page==page).sort((a,b)=>b.priorite-a.priorite);
@@ -149,7 +152,7 @@ function edit(){relancer();
   const cc=coulDe(r).find(c=>c!='#000000')||'#ffffff';for(let l=0;l<20;l++){carte.mettre(l,s.has(l)?cc:null)}
   const change=v=>{r.anim=v;const a=persoDe(r);if(suitValeur(v)&&!r.valeur)r.valeur=v=='rebours'?'rebours':'coque';if(!suitValeur(v)&&!a&&!REPETE.includes(v))r.valeur='';if(a){r.vitesse=0;if(ponct)r.duree=Math.min(60000,total(a))}enreg();liste();edit()};
   E.replaceChildren(
-   ...L('Nom',el('input',{type:'text',value:r.nom,maxLength:40,ariaLabel:'Nom',oninput(e){r.nom=e.target.value;enreg();liste()}})),
+   ...L('Nom',el('input',{type:'text',value:T(r.nom),maxLength:40,ariaLabel:'Nom',oninput(e){r.nom=e.target.value;enreg();liste()}})),
    ...L('Quand',choix(r.quand,[el('optgroup',{label:'Évènements'},...sg('p')),el('optgroup',{label:'États'},...sg('e'))],v=>{r.quand=v;if(gen(v)=='p'&&!r.duree)r.duree=A?Math.min(60000,total(A)):600;enreg();liste();edit()})),
    ...L('Animation',el('div',{className:'l',style:'flex-wrap:nowrap'},choix(r.anim,[...(cfg.animations.length?[el('optgroup',{label:'Mes animations'},...cfg.animations.map(a=>opt('perso:'+a.id,a.nom)))]:[]),el('optgroup',{label:'Prêtes à l’emploi'},...C.anims.map(a=>opt(...a)))],change),
      el('button',{textContent:A?'Modifier':'Personnaliser',title:A?'Ouvrir dans l’éditeur':'En faire une animation à toi, modifiable étape par étape',onclick(){A?ouvrir(A):personnaliser(r)}}))),
@@ -158,25 +161,25 @@ function edit(){relancer();
    ...L('LED',el('div',{className:'carte'},carte.s,el('div',{className:'l'},...C.zones.map(([z,x,ls])=>{const o=z=='touche'?t:ls.every(a=>s.has(a));return el('button',{textContent:x,className:'z'+(o?' on':''),onclick(){if(z=='touche')return pose(s,!t);const n=new Set(s);ls.forEach(a=>o?n.delete(a):n.add(a));pose(n,t)}})})))),
    ...(A?[]:L('Couleurs',el('div',{className:'l',style:'gap:12px'},...r.couleurs.map((c,i)=>el('div',{className:'c'},el('button',{className:'puce'+(c[0]=='@'?' role':''),style:'background:'+rgb(c),title:c[0]=='@'?nomRole(c)+' du constructeur':c,ariaLabel:'Couleur '+(i+1),onclick(e){const b=e.currentTarget;choisir(b,r.couleurs[i],v=>{r.couleurs[i]=v;b.style.background=rgb(v);b.classList.toggle('role',v[0]=='@');enreg();liste()})}}),...(r.couleurs.length>1?[el('button',{textContent:'×',ariaLabel:'Retirer la couleur '+(i+1),onclick(){r.couleurs.splice(i,1);enreg();liste();edit()}})]:[]))),
      ...(r.couleurs.length<6?[el('button',{textContent:'+',ariaLabel:'Ajouter une couleur',onclick(){r.couleurs.push('@base');enreg();liste();edit()}})]:[])))),
-   ...(A&&r.valeur?[]:L('Vitesse',curseur(r.vitesse,0,A?5:15,.1,v=>v?(A?'× ':'')+(+v).toFixed(1).replace('.',',')+(A?'':' par s'):auto,v=>r.vitesse=v))),
-   ...L('Durée',curseur(r.duree,ponct?100:0,Math.max(5000,r.duree),50,v=>v?(v/1000).toFixed(2).replace('.',',')+' s':'tant que ça dure',v=>r.duree=v)),
+   ...(A&&r.valeur?[]:L('Vitesse',curseur(r.vitesse,0,A?5:15,.1,v=>v?(A?'× ':'')+(+v).toFixed(1).replace('.',VIRG)+(A?'':' par s'):auto,v=>r.vitesse=v))),
+   ...L('Durée',curseur(r.duree,ponct?100:0,Math.max(5000,r.duree),50,v=>v?(v/1000).toFixed(2).replace('.',VIRG)+' s':'tant que ça dure',v=>r.duree=v)),
    ...L('Priorité',curseur(r.priorite,0,100,1,v=>v,v=>{r.priorite=v;liste()})),
    ...L('Rangé dans',choix(r.page,C.pages.map(p=>opt(p,p)),v=>{r.page=v;page=v;enreg();liste();edit()})),
    ...L('',el('div',{className:'l'},boutonTest(),
-     el('button',{textContent:'Dupliquer',onclick(){const n=clone(r);n.nom=(r.nom+' (copie)').slice(0,40);cfg.regles.push(n);sel=n;enreg();liste();edit()}}),
+     el('button',{textContent:'Dupliquer',onclick(){const n=clone(r);n.nom=T(T(r.nom)+' (copie)').slice(0,40);cfg.regles.push(n);sel=n;enreg();liste();edit()}}),
      ...(ori.regles.some(o=>o.nom==r.nom)?[el('button',{textContent:'D’origine',title:'Remettre cet effet comme au départ',onclick(){Object.assign(r,clone(ori.regles.find(o=>o.nom==r.nom)));page=r.page;enreg();liste();edit()}})]:[]),
      el('button',{textContent:'Supprimer',onclick(){cfg.regles=cfg.regles.filter(x=>x!=r);sel=duPage()[0]||null;enreg();liste();edit()}}))))}
 /* ---------- Animations ---------- */
 function nomLibre(n){n=n.slice(0,34);let x=n,i=2;while(cfg.animations.some(a=>a.nom==x))x=n+' '+i++;return x}
 function ouvrir(a){an=a;et=0;aller('Animations')}
 async function convertir(r){return(await poster('/convertir',r)).json()}
-async function personnaliser(r){const av=r.anim,a=await convertir(r);a.id=neufId();a.nom=nomLibre(r.nom);cfg.animations.push(a);
+async function personnaliser(r){const av=r.anim,a=await convertir(r);a.id=neufId();a.nom=nomLibre(T(r.nom));cfg.animations.push(a);
   r.anim='perso:'+a.id;r.vitesse=0;if(!['jauge','remplissage','degrade'].includes(av))r.valeur='';enreg();ouvrir(a)}
 const nue=()=>({ms:200,fondu:true,g:Array(20).fill('#000000'),d:Array(20).fill('#000000')});
 async function creer(v){let a;if(!v)return;
   if(v=='vide')a={nom:'Mon animation',boucle:true,etapes:[nue()]};
   else a=await convertir({nom:C.anims.find(x=>x[0]==v)[1],page,actif:true,quand:'perso1',valeur:'',anim:v,cote:'deux',zones:TOUT,couleurs:v=='explosion'?['#ffffff','#ffc040','#ff3000','#300000']:['@accent1','@base:15'],vitesse:0,duree:1500,priorite:50});
-  a.id=neufId();a.nom=nomLibre(a.nom);cfg.animations.push(a);enreg();ouvrir(a)}
+  a.id=neufId();a.nom=nomLibre(T(a.nom));cfg.animations.push(a);enreg();ouvrir(a)}
 let enVol=false,aEnvoyer;
 async function montrerEtape(){ // garde l'étape affichée sur les vrais sticks
   aEnvoyer=vue=='Animations'&&an&&Date.now()-actif<90000?an.etapes[et]:null;if(enVol)return;enVol=true;
@@ -210,7 +213,7 @@ function barre(){const B=$('barre');if(!an){B.replaceChildren();return}
   B.replaceChildren(el('input',{type:'text',value:an.nom,maxLength:40,ariaLabel:'Nom de l’animation',style:'width:210px;font-weight:600',oninput(e){an.nom=e.target.value;enreg();lesAnims()}}),
    boutonTest(),
    el('label',{className:'l'},el('input',{type:'checkbox',checked:an.boucle,onchange(e){an.boucle=e.target.checked;enreg()}}),'En boucle'),
-   el('span',{style:'color:var(--g);margin-left:auto',textContent:(total(an)/1000).toFixed(2).replace('.',',')+' s, '+(u.length?u.length+(u.length>1?' effets l’utilisent':' effet l’utilise'):'pas encore utilisée')}),
+   el('span',{style:'color:var(--g);margin-left:auto',textContent:(total(an)/1000).toFixed(2).replace('.',VIRG)+' s, '+(u.length?u.length+(u.length>1?' effets l’utilisent':' effet l’utilise'):'pas encore utilisée')}),
    el('button',{textContent:u.length?'Voir l’effet':'Créer un effet avec',onclick(){if(u.length)sel=u[0];else{sel={nom:an.nom,page,actif:true,quand:'perso1',valeur:'',anim:'perso:'+an.id,cote:'deux',zones:[...TOUT],couleurs:['#ffffff'],vitesse:0,duree:0,priorite:85};cfg.regles.push(sel);enreg()}page=sel.page;aller('Effets')}}))}
 function lesAnims(){$('ans').replaceChildren(...(cfg.animations.length?cfg.animations.map(a=>el('button',{className:'an'+(a==an?' on':''),textContent:a.nom,onclick(){an=a;et=0;anim()}})):[el('p',{textContent:'Tu n’en as pas encore. Pars d’une page vide ou d’une animation toute prête avec le menu ci-dessous.'})]))}
 function boutonsEtape(){const n=an?an.etapes.length:0,B=(t,f,ok=true,x='')=>el('button',{textContent:t,disabled:!an||!ok,title:x,onclick(){f()}});
@@ -243,7 +246,7 @@ function anim(){relancer();lesAnims();barre();frise();boutonsEtape();outils();$(
 function marques(){const auto=cfg.constructeur=='auto';mq||=codeActif();
   $('mqs').replaceChildren(el('button',{className:'mq'+(auto?' on':''),style:'margin-bottom:7px;grid-template-columns:1fr',onclick(){cfg.constructeur='auto';mq=F.marque||mq;enreg();marques()}},el('span',{textContent:'Automatique, selon le vaisseau'})),
    ...C.marques.map(m=>{const p=palDe(m.code);return el('button',{className:'mq'+(m.code==mq?' on':''),onclick(){mq=m.code;marques()}},el('span',{textContent:m.nom}),el('i',{style:`background:linear-gradient(90deg,${p.lumiere} 0 34%,${p.lumiere2} 34% 56%,${p.base} 56% 78%,${p.accent1} 78%)`}))}));
-  const p=palDe(mq),m=marque(mq),x=cfg.palettes[mq]||{};$('mqn').textContent=m.nom;
+  const p=palDe(mq),m=marque(mq),x=cfg.palettes[mq]||{};$('mqn').textContent=T(m.nom);
   V.Constructeurs.forEach(s=>{for(let l=0;l<20;l++)s.mettre(l,l<4?p.lumiere:AN.includes(l)?p.base:l>=16?p.lumiere:p.accent1)});
   $('mqr').replaceChildren(tit('Esprit'),el('p',{textContent:m.esprit}),el('p',{textContent:'Animation : '+C.anims.find(a=>a[0]==m.signature)[1]+'. Mise en route : '+C.anims.find(a=>a[0]==m.entree)[1]+'.'}),tit('Couleurs'),
    el('div',{className:'duo'},...C.roles.map(([k,n])=>el('div',{className:'t',style:'grid-template-columns:minmax(0,1fr) auto auto;gap:7px;min-height:42px'},el('span',{textContent:n}),el('input',{type:'color',value:p[k],ariaLabel:n,oninput(e){(cfg.palettes[mq]||={})[k]=e.target.value;enreg()},onchange(){marques()}}),
@@ -259,20 +262,21 @@ function general(){
       el('div',{className:'l'},...l.map((b,i)=>el('button',{title:'Retirer',textContent:(b[0]=='gauche'?'Gauche ':'Droite ')+b[1]+' ×',onclick(){l.splice(i,1);enreg();general()}}))),
       el('button',{textContent:appr==t?'Appuie…':'Apprendre',className:appr==t?'on':'',onclick(){appr=appr==t?null:t;general()}}))}));
   const ph=el('input',{type:'password',placeholder:'Colle la phrase ici',ariaLabel:'Phrase secrète',autocomplete:'off',onkeydown(e){if(e.key=='Enter')bp2.click()}}),dit=el('p',{style:'margin:8px 0 0'}),
-    bp2=el('button',{textContent:'Relier',onclick:async()=>{if(!ph.value.trim())return;const r=await fetch('/phrase',{method:'PUT',headers:H,body:ph.value});if(r.ok)ph.value='';dit.textContent=r.ok?'Enregistrée, la liaison redémarre.':await r.text()}});
+    bp2=el('button',{textContent:'Relier',onclick:async()=>{if(!ph.value.trim())return;const r=await fetch('/phrase',{method:'PUT',headers:H,body:ph.value});if(r.ok)ph.value='';dit.textContent=T(r.ok?'Enregistrée, la liaison redémarre.':await r.text())}});
   $('g1').append(el('h2',{style:'margin-top:22px',textContent:'Liaison avec Star Citizen'}),el('p',{textContent:'La phrase secrète est dans le jeu : Options, Comms, FOIP, VR. Elle reste sur ce PC. À refaire seulement si tu la changes.'}),el('div',{className:'l',style:'flex-wrap:nowrap'},ph,bp2),dit);
   $('g2').replaceChildren(tit('Général'),
+    el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Langue',choix(cfg.langue,[opt('auto','Automatique'),...Object.entries(LANGUES).map(l=>opt(...l))],async v=>{cfg.langue=v;await garder();location.reload()})),
     el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Luminosité',curseur(cfg.luminosite,0,1,.05,v=>Math.round(v*100)+' %',v=>cfg.luminosite=v)),
     el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Autodestruction',curseur(cfg.autodestruction_s,5,120,1,v=>v+' s',v=>cfg.autodestruction_s=v)),
-    el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Appui pour armer',curseur(cfg.autodestruction_appui_ms,0,4000,100,v=>(v/1000).toFixed(1).replace('.',',')+' s',v=>cfg.autodestruction_appui_ms=v)),
-    el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Teintes des LED',curseur(cfg.teinte,1,4,.1,v=>v==1?'brutes':'× '+(+v).toFixed(1).replace('.',','),v=>cfg.teinte=v)),
+    el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Appui pour armer',curseur(cfg.autodestruction_appui_ms,0,4000,100,v=>(v/1000).toFixed(1).replace('.',VIRG)+' s',v=>cfg.autodestruction_appui_ms=v)),
+    el('div',{className:'t',style:'grid-template-columns:140px 1fr'},'Teintes des LED',curseur(cfg.teinte,1,4,.1,v=>v==1?'brutes':'× '+(+v).toFixed(1).replace('.',VIRG),v=>cfg.teinte=v)),
     el('p',{style:'margin-top:8px',textContent:'Monte les teintes si les couleurs pastel paraissent blanches sur tes sticks. Le jeu n’annonce pas l’autodestruction : l’outil la déduit de ton bouton, et un second appui l’annule. Règle la durée sur celle affichée en jeu.'}),
     el('label',{className:'l',style:'margin-bottom:22px'},el('input',{type:'checkbox',checked:cfg.tir_arme_prete,onchange(e){cfg.tir_arme_prete=e.target.checked;enreg()}}),'Animer le tir seulement si une arme est prête'),
-    el('div',{className:'t',style:'grid-template-columns:140px 1fr;margin-bottom:16px'},'Dossier du jeu',el('input',{type:'text',value:cfg.dossier_jeu,title:'Le dossier LIVE, qui contient Game.log. ',ariaLabel:'Dossier du jeu',onchange(e){cfg.dossier_jeu=e.target.value;enreg()}})),
+    el('div',{className:'t',style:'grid-template-columns:140px 1fr;margin-bottom:16px'},'Dossier du jeu',el('input',{type:'text',value:cfg.dossier_jeu,title:'Le dossier LIVE, qui contient Game.log.',ariaLabel:'Dossier du jeu',onchange(e){cfg.dossier_jeu=e.target.value;enreg()}})),
     tit('Sauvegarde'),el('div',{className:'l'},
      el('button',{textContent:'Exporter mes réglages',onclick(){const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(cfg,null,1)],{type:'application/json'})),download:'starled.json'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}),
      el('button',{textContent:'Importer',onclick(){$('fic').click()}}),
-     el('button',{textContent:'Remettre les effets d’origine',title:'Tes animations sont gardées ; Annuler revient en arrière',onclick(){if(confirm('Remplacer tous tes effets par ceux d’origine ? Tes animations sont gardées.')){cfg.regles=clone(ori.regles);sel=null;enreg();general()}}})),
+     el('button',{textContent:'Remettre les effets d’origine',title:'Tes animations sont gardées ; Annuler revient en arrière',onclick(){if(confirm(T('Remplacer tous tes effets par ceux d’origine ? Tes animations sont gardées.'))){cfg.regles=clone(ori.regles);sel=null;enreg();general()}}})),
     el('h2',{style:'margin-top:24px',textContent:'Derniers évènements'}),el('div',{className:'hist',id:'hist',textContent:hist.join('\n')||'Rien pour l’instant.'}),el('p',{style:'margin-top:auto',textContent:'Starled '+C.version+'. Outil indépendant et non officiel, ni approuvé ni pris en charge par Roberts Space Industries ou Cloud Imperium Games. Rien ne sort de ce PC.'}))}
 $('fic').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=JSON.parse(await f.text());if(!Array.isArray(n.regles)||!n.touches)throw 0;
   n.animations||=[];n.blueprints||=[];n.palettes||={};n.constructeur||='auto';n.teinte||=1.8;n.dossier_jeu=cfg.dossier_jeu;const av=cfg;cfg=n;await garder();if(sauve!=JSON.stringify(n))cfg=av;else{sel=null;an=cfg.animations[0]||null;et=0;bpRetrouver()}tout()}catch{msg='Ce fichier n’est pas une sauvegarde Starled';etat()}};
@@ -292,7 +296,7 @@ async function saut(k=()=>true){
   for(let i=0;i<=40&&k();i++){met({qt:4,qt_trajet:i/40});await dodo(130)}
   if(k()){met({qt:5,qt_charge:0,qt_calibration:0,qt_trajet:0});await dodo(1500);met({qt:2})}}
 async function jouer(nom,etapes){const n=++seq,k=()=>n==seq&&vue=='Test';
-  for(const[t,f,ms]of etapes){if(!k())return;scene=nom+' : '+t;await f(k);test();await dodo(ms)}
+  for(const[t,f,ms]of etapes){if(!k())return;scene=T(nom+' : '+t);await f(k);test();await dodo(ms)}
   if(k()){scene='';test()}}
 const tourne=()=>jouer('Scène',[
  ['à pied, au repos',()=>met({...S0(),classe:S.classe}),2500],['montée à bord',()=>met({vaisseau:true}),3600],['allumage',()=>met({allume:true}),3200],
@@ -316,7 +320,7 @@ function test(){if(vue!='Test')return;
   G.replaceChildren(
    el('div',{className:'large l scene'},el('button',{id:'sc',className:scene?'on':'',textContent:scene?'Arrêter la scène':'Jouer une scène complète',onclick(){if(scene){stop();met({...S0(),classe:S.classe})}else tourne()}}),
      el('span',{textContent:scene||'Clique dans l’ordre : monter, allumer, puis ce que tu veux. Les joysticks réagissent en vrai.',style:'color:var(--g)'})),
-   Q('Vaisseau',choix(C.marques.find(m=>(CLASSES[m.code]||m.code+'_Test')==S.classe)?.code||'AEGS',C.marques.map(m=>opt(m.code,m.nom)),v=>{stop();met({classe:CLASSES[v]||v+'_Test'})}),B('Au repos, à pied',()=>met({vaisseau:false}),!v),B('Monter à bord',()=>met({vaisseau:true}),false,!v),B('Allumer',()=>met({allume:true}),false,v&&!S.allume),B('Éteindre',()=>met({allume:false}),false,a),B('Descendre',()=>met({vaisseau:false}),false,v)),
+   Q('Vaisseau',choix(C.marques.find(m=>(CLASSES[m.code]||m.code+'_Test')==S.classe)?.code||'AEGS',C.marques.map(m=>opt(m.code,m.nom)),v=>{stop();met({classe:CLASSES[v]||v+'_Test'})}),B('Au repos, à pied',()=>met({vaisseau:false}),!v),B('Monter à bord',()=>met({vaisseau:true}),false,!v),B('Mettre en marche',()=>met({allume:true}),false,v&&!S.allume),B('Éteindre',()=>met({allume:false}),false,a),B('Descendre',()=>met({vaisseau:false}),false,v)),
    Q('Mode de vol',...[[2,'SCM'],[1,'NAV'],[3,'Furtif']].map(([m,t])=>B(t,()=>met({mode:m,vitesse:m==1?700:180}),a&&S.mode==m,a))),
    Q('Siège',...[[3,'Combat'],[5,'Missiles'],[6,'Scan'],[7,'Minage'],[11,'Récupération']].map(([m,t])=>B(t,()=>met({siege:m}),a&&S.siege==m,a))),
    Q('Arme',tir,...[['Gatling','Gatling'],['Laser Repeater','Répéteur'],['Laser Cannon','Canon']].map(([m,t])=>B(t,()=>met({arme:m}),a&&S.arme==m,a)),B('Changer de groupe',()=>met({groupe:S.groupe+1}),false,a)),
@@ -326,7 +330,7 @@ function test(){if(vue!='Test')return;
    Q('Vol',B('Boost',()=>met({boost:!S.boost,reserve:S.boost?1:.7}),S.boost,a),B('Train',async()=>{const s=S.train==3;met({train:s?4:2});await dodo(1800);met({train:s?1:3})},S.train==3,a),B(S.pose?'Décoller':'Se poser',()=>met({pose:!S.pose}),S.pose,a),T('Découplé','decouple')),
    Q('Quantum',B('Saut complet',()=>{const n=++seq;saut(()=>n==seq&&vue=='Test')},S.qt==3||S.qt==4,a)),
    Q('Alertes',T('Proximité','proximite'),B('Hydrogène bas',()=>met({hydrogene:S.hydrogene<.5?1:.1}),S.hydrogene<.5,a),B('Oxygène bas',()=>met({oxygene:S.oxygene<.5?1:.1}),S.oxygene<.5),B('Crimestat +1',()=>met({crime:S.crime+1})),B('Argent gagné',()=>met({argent:S.argent+500}))),
-   Q('Autodestruction (10 s)',B(S.autodestruction?'Annuler':'Armer',()=>met({autodestruction:!S.autodestruction}),S.autodestruction,a),B('Exploser maintenant',boum,false,v)),
+   Q('Autodestruction (10 s)',B(S.autodestruction?'Désarmer':'Armer',()=>met({autodestruction:!S.autodestruction}),S.autodestruction,a),B('Exploser maintenant',boum,false,v)),
    Q('Personnage',B('À terre',()=>evt('a_terre')),B('Mort',()=>evt('mort')),B('Réapparaître',()=>evt('reapparition'))));
   if(f)[...G.querySelectorAll('button')].find(b=>b.textContent==f)?.focus()}
 
@@ -337,7 +341,7 @@ setInterval(()=>{if(vue=='Test'){
 /* ---------- Application du bureau ---------- */
 if(window.starled){document.body.classList.add('appli');$('quit').remove();
   const mj=el('button',{id:'mj',hidden:true,onclick(){window.starled.maj()}});$('undo').before(mj);
-  const suivi=v=>{const t={dispo:`Mettre à jour (${v.version})`,charge:`Téléchargement : ${v.part} %`,installe:'Installation…',erreur:'Mise à jour : réessayer'}[v.etat];mj.hidden=!t;mj.textContent=t||'';mj.title=v.erreur;mj.disabled=v.etat==='charge'||v.etat==='installe'};
+  const suivi=v=>{const t={dispo:`Mettre à jour (${v.version})`,charge:`Téléchargement : ${v.part} %`,installe:'Installation…',erreur:'Mise à jour : réessayer'}[v.etat];mj.hidden=!t;mj.textContent=T(t||'');mj.title=T(v.erreur);mj.disabled=v.etat==='charge'||v.etat==='installe'};
   window.starled.suivreMaj(suivi);window.starled.etat().then(x=>suivi(x.maj));
   document.querySelector('header').append(el('div',{className:'fen'},...[['reduire','Réduire','M2 9h8'],['agrandir','Agrandir','M2.5 2.5h7v7h-7Z'],['fermer','Fermer (Starled reste dans la barre)','M2.5 2.5l7 7M9.500 2.500l-7 7']].map(([a,t,d])=>{const b=el('button',{className:'nu',title:t,ariaLabel:t,onclick(){window.starled.fenetre(a)}}),s=svg('svg',{viewBox:'0 0 12 12',width:12,height:12});s.append(svg('path',{d,fill:'none',stroke:'currentColor','stroke-width':1.3}));b.append(s);return b})))}
 /* ---------- Commun ---------- */
@@ -359,22 +363,29 @@ function flux(){const s=new EventSource('/flux');
     etaitRelie=F.relie;vu1=true;
     const cible=vue=='Test'?V.Test:vue=='Effets'||vue=='Blueprints'?V[vue]:vue=='Animations'&&joue?D:null;
     if(cible)'gd'.split('').forEach((k,i)=>F[k].forEach((c,l)=>cible[i].mettre(l,'#'+c)));
-    const a=F.etats.filter(x=>x!='toujours').map(lib).join(', ')+(F.bouton?'\nDernier bouton : '+F.bouton[1]+' '+F.bouton[2]:'');
+    const a=F.etats.filter(x=>x!='toujours').map(lib).join(', ')+(F.bouton?'\n'+T('Dernier bouton : '+F.bouton[1]+' '+F.bouton[2]):'');
     for(const d of document.querySelectorAll('.actifs'))if(d.textContent!=a)d.textContent=a;
     const n=new Set(F.etats.filter(x=>x!='bouton')),plus=[...n].filter(x=>!avant.has(x));
-    if(avant.size&&plus.length){hist.unshift(new Date().toLocaleTimeString('fr')+'  '+plus.map(lib).join(', '));hist.length=Math.min(hist.length,7);if($('hist'))$('hist').textContent=hist.join('\n')}avant=n;
+    if(avant.size&&plus.length){hist.unshift(new Date().toLocaleTimeString(langue)+'  '+plus.map(lib).join(', '));hist.length=Math.min(hist.length,7);if($('hist'))$('hist').textContent=hist.join('\n')}avant=n;
     if(F.bouton&&F.bouton[0]!=vuB){vuB=F.bouton[0];if(apprBp){apprBp([F.bouton[1],F.bouton[2]]);apprBp=null}if(appr){const l=cfg.touches[appr],b=[F.bouton[1],F.bouton[2]];if(!l.some(x=>x+''==b+''))l.push(b);appr=null;enreg();general()}}
     if(vue=='Blueprints')bpFlux();jyFlux();surligne();etat()};
   s.onerror=()=>{F={erreur:'Outil arrêté, relance-le'};etat()}}
 (async()=>{[C,cfg,ori]=await Promise.all(['/catalogue','/config','/defaut'].map(u=>fetch(u).then(r=>r.json())));
   sauve=JSON.stringify(cfg);
+  langue=window.starled?(await window.starled.etat()).langue:choisirLangue(cfg.langue,navigator.languages);
+  if(cfg.langue!='auto')langue=cfg.langue;
+  if(langue!='fr')T=traducteur(await fetch('/langues/'+langue+'.json').then(r=>r.json()));
+  if(langue=='en')VIRG='.';document.documentElement.lang=langue;
+  // La page elle-même.
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(w.nextNode())if(!w.currentNode.parentElement.closest('svg,script,style'))w.currentNode.data=T(w.currentNode.data);
+  for(const e of document.querySelectorAll('[title],[aria-label]'))for(const a of['title','aria-label'])if(e.hasAttribute(a))e.setAttribute(a,T(e.getAttribute(a)));
   for(const[v,i]of[['Effets','v1'],['Test','v3'],['Constructeurs','v4'],['Blueprints','v5']]){V[v]=[stick('Gauche'),stick('Droite')];$(i).append(...V[v].map(x=>x.fig))}
   D=[stick('Gauche',surStick(0)),stick('Droite',surStick(1))];$('v2').append(...D.map(x=>x.fig));
   $('neuve').append(opt('','Nouvelle animation…'),opt('vide','Page vide'),el('optgroup',{label:'À partir de'},...C.anims.filter(a=>a[0]!='rebours').map(a=>opt(...a))));
   $('neuve').onchange=e=>{const v=e.target.value;e.target.value='';creer(v)};
-  $('plus').onclick=()=>{const n={nom:'Nouvel effet',page,actif:true,quand:'perso1',valeur:'',anim:'flash',cote:'deux',zones:['anneau'],couleurs:['@vif','@base'],vitesse:0,duree:600,priorite:85};cfg.regles.push(n);sel=n;enreg();liste();edit()};
+  $('plus').onclick=()=>{const n={nom:T('Nouvel effet'),page,actif:true,quand:'perso1',valeur:'',anim:'flash',cote:'deux',zones:['anneau'],couleurs:['@vif','@base'],vitesse:0,duree:600,priorite:85};cfg.regles.push(n);sel=n;enreg();liste();edit()};
   $('av').onclick=()=>{dec-=parP();liste()};$('ap').onclick=()=>{dec+=parP();liste()};
-  if($('quit'))$('quit').onclick=()=>{if(confirm('Éteindre l’outil ? Les LED ne réagiront plus au jeu.'))fetch('/quitter',{method:'POST',headers:H})};
+  if($('quit'))$('quit').onclick=()=>{if(confirm(T('Éteindre l’outil ? Les LED ne réagiront plus au jeu.')))fetch('/quitter',{method:'POST',headers:H})};
   $('undo').onclick=annuler;$('undo').disabled=true;
   for(const t of['pointerdown','keydown'])addEventListener(t,()=>actif=Date.now(),true);
   addEventListener('keydown',e=>{if(e.ctrlKey&&e.key=='z'&&!/^(text)$/.test(e.target.type||'')){e.preventDefault();annuler()}});

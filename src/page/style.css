@@ -1,5 +1,5 @@
 /* Écran de bord : fond bleu nuit, traits fins, coins coupés. --ac suit le constructeur du vaisseau. */
-@font-face{font-family:Electrolize;src:url(/electrolize.ttf);font-display:block}
+@font-face{font-family:Electrolize;src:url(/electrolize.ttf);font-display:block;unicode-range:U+0-27,U+2A-10FFFF}
 :root{color-scheme:dark;--ac:#7fd6f7;--f:#060a0e;--p:#0b1218;--h:#14202a;--b:#22333f;--b2:#3b5464;--t:#e2ebf0;--g:#8fa4b1;--on:var(--ac);--sur:#05090c;--ti:Electrolize,system-ui,sans-serif}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden}

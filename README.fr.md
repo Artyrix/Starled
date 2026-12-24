@@ -31,6 +31,9 @@ aux couleurs du constructeur de ton vaisseau. Et avec les blueprints, tu écris 
   le jeu sont reliés, et une fenêtre pour tout régler.
 - **Retour à l'éclairage d'usine** en un clic, et reprise quand tu veux.
 
+L'interface existe en **français, anglais, allemand et espagnol** ; elle suit ton système et se change dans les réglages.
+Les traductions sont dans [app/langues](app/langues) : corrections et nouvelles langues sont bienvenues.
+
 ## Blueprints
 
 Un blueprint, ce sont des blocs reliés par des fils, comme dans Unreal Engine.

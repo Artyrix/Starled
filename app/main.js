@@ -8,6 +8,7 @@ const { join } = require("node:path");
 const { createInterface } = require("node:readline");
 const { preparer, panneauDemande, auDemarrage, reglerDemarrage, envSysteme } = require("./installe");
 const maj = require("./maj");
+const { traducteur, choisirLangue } = require("./langue");
 
 if (process.env.STARLED_PROFIL) app.setPath("userData", process.env.STARLED_PROFIL);
 else app.setPath("userData", join(app.getPath("appData"), "starled", "application"));
@@ -23,6 +24,20 @@ const webPreferences = { preload: join(__dirname, "preload.js"), contextIsolatio
 
 let tray = null, panneau = null, editeur = null, moteur = null;
 let port = 0, etat = null, quitte = false, cacheA = 0, image = "";
+
+/* ---------- Langue ---------- */
+let langue = "fr", dico = null, T = (s) => s;
+/** Celle des réglages, donnée par le moteur ; « auto » suit le système. */
+function reglerLangue(reglage) {
+  const l = choisirLangue(reglage, app.getPreferredSystemLanguages());
+  if (l === langue) return;
+  langue = l;
+  dico = l === "fr" ? null : JSON.parse(readFileSync(join(__dirname, "langues", `${l}.json`), "utf8"));
+  T = traducteur(dico);
+  maj.traduire(T);
+  image = "";
+  if (panneau && !panneau.isDestroyed()) panneau.webContents.send("langue", { langue, dico });
+}
 
 /* ---------- Moteur ---------- */
 function lancerMoteur() {
@@ -60,6 +75,7 @@ async function regarder() {
   try {
     const r = await fetch(adresse() + "etat", { signal: AbortSignal.timeout(1500) });
     etat = await r.json();
+    reglerLangue(etat.langue);
   } catch {
     etat = null;
   }
@@ -81,14 +97,14 @@ function menuMaj() {
   if (!maj.possible()) return [];
   const v = maj.vue();
   const ligne = {
-    dispo: { label: `Installer Starled ${v.version}`, click: () => (montrerPanneau(), maj.mettreAJour()) },
-    charge: { label: "Téléchargement…", enabled: false },
-    installe: { label: "Installation…", enabled: false },
-  }[v.etat] ?? { label: "Chercher une mise à jour", click: () => (montrerPanneau(), maj.chercher(true)) };
+    dispo: { label: T(`Installer Starled ${v.version}`), click: () => (montrerPanneau(), maj.mettreAJour()) },
+    charge: { label: T("Téléchargement…"), enabled: false },
+    installe: { label: T("Installation…"), enabled: false },
+  }[v.etat] ?? { label: T("Chercher une mise à jour"), click: () => (montrerPanneau(), maj.chercher(true)) };
   return [
     { type: "separator" },
     ligne,
-    { label: "Chercher toute seule", type: "checkbox", checked: maj.automatique(), click: (m) => maj.reglerAutomatique(m.checked) },
+    { label: T("Chercher toute seule"), type: "checkbox", checked: maj.automatique(), click: (m) => maj.reglerAutomatique(m.checked) },
   ];
 }
 
@@ -108,16 +124,16 @@ function montrerEtat() {
   if (image !== i + t) {
     image = i + t;
     tray.setImage(nativeImage.createFromPath(join(IMAGES, `${i}.png`)));
-    tray.setToolTip(`Starled : ${t}`);
+    tray.setToolTip(T(`Starled : ${t}`));
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: t, enabled: false },
+        { label: T(t), enabled: false },
         { type: "separator" },
-        { label: "Voir l'état", click: () => montrerPanneau() },
-        { label: "Ouvrir l'éditeur", click: () => ouvrirEditeur() },
+        { label: T("Voir l'état"), click: () => montrerPanneau() },
+        { label: T("Ouvrir l'éditeur"), click: () => ouvrirEditeur() },
         ...menuMaj(),
         { type: "separator" },
-        { label: "Quitter Starled", click: () => app.quit() },
+        { label: T("Quitter Starled"), click: () => app.quit() },
       ]),
     );
   }
@@ -268,7 +284,7 @@ function appels() {
     else if (quoi === "agrandir") w.isMaximized() ? w.unmaximize() : w.maximize();
     else if (quoi === "fermer") w.close();
   });
-  ipcMain.handle("etat", async () => ({ etat, demarrage: await auDemarrage(), version: app.getVersion(), maj: maj.vue() }));
+  ipcMain.handle("etat", async () => ({ etat, demarrage: await auDemarrage(), version: app.getVersion(), maj: maj.vue(), langue, dico }));
   ipcMain.handle("maj", (_e, quoi) => (quoi === "nouveautes" ? void maj.nouveautes() : void maj.mettreAJour()));
   ipcMain.handle("editeur", (_e, vue) => ouvrirEditeur(["Effets", "Blueprints", "Animations", "Constructeurs", "Test", "Joysticks", "Réglages"].includes(vue) ? vue : ""));
   ipcMain.handle("demarrage", (_e, oui) => reglerDemarrage(!!oui));
@@ -292,6 +308,7 @@ function demarrer() {
   app.on("second-instance", (_e, _a, _d, x) => (x?.quitter ? app.quit() : montrerPanneau()));
   void app.whenReady().then(async () => {
     appels();
+    reglerLangue("auto"); // en attendant le moteur
     // Les pages ne parlent qu'au moteur.
     session.defaultSession.webRequest.onBeforeRequest((d, ok) => ok({ cancel: !(/^(file|data|devtools|blob):/.test(d.url) || (port && d.url.startsWith(adresse()))) }));
     session.defaultSession.setPermissionRequestHandler((_w, _p, ok) => ok(false));

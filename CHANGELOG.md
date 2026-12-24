@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 (2026-12-24)
+
+- **Starled speaks English, German and Spanish** as well as French: editor, status panel, tray menu, notifications and
+  messages. It follows the system language, and the choice is in the settings. Existing settings stay in French.
+- One file per language in `app/langues`: corrections and new languages are welcome.
+
 ## 0.8.0 (2026-12-24)
 
 - **Updates from GitHub**: Starled offers new versions, then downloads, checks, installs and restarts in one click.

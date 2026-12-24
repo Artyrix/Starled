@@ -33,7 +33,10 @@ const systemctl = (...a) =>
 const bureau = (args = "") => `[Desktop Entry]
 Type=Application
 Name=Starled
-Comment=Les LED des joysticks suivent le vaisseau dans Star Citizen
+Comment=Joystick LEDs follow your ship in Star Citizen
+Comment[fr]=Les LED des joysticks suivent le vaisseau dans Star Citizen
+Comment[de]=Die Joystick-LEDs folgen deinem Schiff in Star Citizen
+Comment[es]=Los LED de los joysticks siguen a tu nave en Star Citizen
 Exec="${BIN}"${args}
 Icon=starled
 Terminal=false

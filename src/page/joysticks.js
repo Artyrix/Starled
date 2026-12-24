@@ -2,7 +2,7 @@
 const AXN=['X','Y','Z','Rotation X','Rotation Y','Rotation Z','Curseur 1','Curseur 2'],AXV={0:'X',1:'Y',2:'Z',3:'Rotation X',4:'Rotation Y',5:'Rotation Z',6:'Curseur 1',7:'Curseur 2'};
 let jyApprend=null,jyRepere=null,jyCle='',jyDit='',jyDit2='';
 const envoi=(u,b)=>fetch(u,{method:'PUT',headers:H,body:b}).then(async r=>r.ok?'':await r.text()).catch(()=>'Outil arrêté');
-const jyNom=a=>a.cle.startsWith('044f:042a')?'SOL-R gauche':a.cle.startsWith('044f:0422')?'SOL-R droit':a.nom.replace(/^Thrustmaster /,'');
+const jyNom=a=>T(a.cle.startsWith('044f:042a')?'SOL-R gauche':a.cle.startsWith('044f:0422')?'SOL-R droit':a.nom.replace(/^Thrustmaster /,''));
 async function jyRegle(o){const u=F.unique,e=await envoi('/virtuel',JSON.stringify({actif:u.actif,axes:u.sources,...o}));jyDit2=e;jyCle=''}
 function jyAutoriser(){jyDit2='Le système te demande ton accord…';jyCle='';fetch('/autoriser',{method:'POST',headers:H}).then(async r=>{jyDit2=r.ok?'Autorisé.':await r.text();jyCle=''})}
 function joysticks(){const G=$('j1'),K=$('j2'),u=F.unique;if(!F.g)return;
@@ -12,7 +12,7 @@ function joysticks(){const G=$('j1'),K=$('j2'),u=F.unique;if(!F.g)return;
     el('h2',{textContent:'Configuration d’usine',style:'margin-top:26px'}),
     el('p',{textContent:F.usine?'Starled ne touche plus aux joysticks. Si des couleurs sont restées, débranche-les puis rebranche-les : elles ne sont pas gardées en mémoire.':'Starled lâche les LED et redémarre les joysticks. Tes effets et tes réglages sont gardés, tu peux reprendre quand tu veux. Fais-le hors d’une partie : le jeu peut les perdre un instant.'}),
     el('div',{className:'l'},el('button',{className:F.usine?'on':'',textContent:F.usine?'Reprendre les LED':'Remettre les joysticks d’usine',onclick:async e=>{
-      if(!F.usine&&!confirm('Remettre les joysticks dans leur configuration d’usine ? Ils redémarrent un instant.'))return;e.target.disabled=true;const oui=!F.usine;
+      if(!F.usine&&!confirm(T('Remettre les joysticks dans leur configuration d’usine ? Ils redémarrent un instant.')))return;e.target.disabled=true;const oui=!F.usine;
       jyDit=await envoi('/usine',oui?'oui':'non')||(oui?'C’est fait.':'Starled pilote de nouveau les LED.');jyCle=''}})),
     el('p',{textContent:jyDit,role:'status'}),
     el('p',{style:'margin-top:auto',textContent:'Starled n’écrit que des couleurs. Il ne change ni les axes, ni les boutons, ni le logiciel interne des joysticks.'}));

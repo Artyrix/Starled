@@ -1,13 +1,13 @@
 // Panneau d'état : joysticks reconnus, jeu lancé, jeu relié, et l'accès à l'éditeur.
 const $ = (i) => document.getElementById(i);
 const S = window.starled;
-let vu = "";
+let vu = "", T = (s) => s, dernier = [null, { etat: "rien" }];
 
 function ligne(classe, titre, detail, bouton) {
   const d = document.createElement("div"), i = document.createElement("i"), b = document.createElement("b"), s = document.createElement("small");
   d.className = "l " + classe;
-  b.textContent = titre;
-  s.textContent = s.title = detail;
+  b.textContent = T(titre);
+  s.textContent = s.title = T(detail);
   d.append(i, b);
   if (bouton) d.append(bouton);
   d.append(s);
@@ -16,7 +16,7 @@ function ligne(classe, titre, detail, bouton) {
 
 function bouton(texte, f, classe = "") {
   const b = document.createElement("button");
-  b.textContent = texte;
+  b.textContent = T(texte);
   b.className = classe;
   b.onclick = f;
   return b;
@@ -39,6 +39,7 @@ function jeu(e) {
 }
 
 function dessiner(e) {
+  dernier[0] = e;
   const t = JSON.stringify(e);
   if (t === vu) return;
   vu = t;
@@ -46,14 +47,15 @@ function dessiner(e) {
   const l = [stick("Joystick gauche", e.sticks[0], e.usine), stick("Joystick droit", e.sticks[1], e.usine), jeu(e)];
   if (e.unique.actif && e.journal) l.push(ligne(e.unique.en_marche && !e.unique.interdits.length ? "ok" : "at", "Joystick unique (bêta)", e.unique.en_marche ? "En marche" : e.unique.erreur || "Démarrage…", bouton("Régler", () => S.editeur("Joysticks"))));
   else l.push(e.journal ? ligne("ok", "Dossier du jeu", "Trouvé") : ligne("ko", "Dossier du jeu", "Game.log introuvable", bouton("Régler", () => S.editeur("Réglages"))));
-  if (e.test) l.push(Object.assign(document.createElement("p"), { className: "av", textContent: "Un test est en cours, il masque le jeu." }));
-  else if (/enregistr/.test(e.erreur)) l.push(Object.assign(document.createElement("p"), { className: "av", textContent: e.erreur }));
+  if (e.test) l.push(Object.assign(document.createElement("p"), { className: "av", textContent: T("Un test est en cours, il masque le jeu.") }));
+  else if (/enregistr/.test(e.erreur)) l.push(Object.assign(document.createElement("p"), { className: "av", textContent: T(e.erreur) }));
   l.push(bouton("Ouvrir l'éditeur", () => S.editeur(), "ed"));
   $("m").replaceChildren(...l);
 }
 
 /** Bandeau de mise à jour : proposée, en téléchargement, ou l'erreur et un nouvel essai. */
 function bandeau(v) {
+  dernier[1] = v;
   const t = {
     dispo: `Starled ${v.version} est disponible`,
     cherche: "Recherche d'une mise à jour…",
@@ -65,7 +67,7 @@ function bandeau(v) {
   $("maj").hidden = !t;
   if (!t) return;
   const s = document.createElement("span");
-  s.textContent = s.title = t;
+  s.textContent = s.title = T(t);
   $("maj").style.setProperty("--n", v.etat === "charge" ? v.part : 0);
   const l = [s];
   if (v.etat === "dispo") l.push(bouton("Voir", () => S.maj("nouveautes")), bouton("Mettre à jour", () => S.maj(), "go"));
@@ -83,11 +85,24 @@ $("dem").onchange = async (e) => {
   }
 };
 addEventListener("keydown", (e) => e.key === "Escape" && S.cacher());
+/** Les textes de la page sont en français dans le HTML ; ils servent de clé, gardée de côté. */
+function parler({ langue, dico }) {
+  T = traducteur(dico);
+  document.documentElement.lang = langue;
+  $("q").textContent = T("Quitter");
+  $("demt").textContent = T("Démarrer avec la session");
+  $("x").ariaLabel = T("Fermer le panneau");
+  $("x").title = T("Fermer, Starled reste dans la barre");
+  vu = "";
+  dessiner(dernier[0]);
+  bandeau(dernier[1]);
+}
+S.suivreLangue(parler);
 S.suivre(dessiner);
 S.suivreMaj(bandeau);
 S.etat().then((x) => {
-  dessiner(x.etat);
-  bandeau(x.maj);
+  dernier = [x.etat, x.maj];
+  parler(x);
   $("v").textContent = x.version;
   $("auto").hidden = x.demarrage === null;
   $("dem").checked = !!x.demarrage;

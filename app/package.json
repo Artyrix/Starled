@@ -1,7 +1,7 @@
 {
   "name": "starled",
   "productName": "Starled",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Star Citizen telemetry drives the LEDs of Thrustmaster SOL-R joysticks (unofficial tool)",
   "author": "Artyrix",
@@ -27,6 +27,7 @@
     "files": [
       "*.js",
       "popup.*",
+      "langues/*",
       "images/*",
       "package.json"
     ],
@@ -46,7 +47,9 @@
     ],
     "electronLanguages": [
       "fr",
-      "en-US"
+      "en-US",
+      "de",
+      "es"
     ],
     "linux": {
       "target": [
@@ -87,8 +90,10 @@
       "include": "installeur.nsh",
       "artifactName": "Starled-Setup-${version}.${ext}",
       "installerLanguages": [
+        "en_US",
         "fr_FR",
-        "en_US"
+        "de_DE",
+        "es_ES"
       ],
       "deleteAppDataOnUninstall": false
     }

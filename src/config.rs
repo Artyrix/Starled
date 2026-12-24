@@ -117,8 +117,17 @@ pub struct Config {
     /// Renfort des teintes sur les LED (1 = aucun).
     #[serde(default = "teinte")]
     pub teinte: f32,
+    /// « auto » = celle du système. Les réglages d'avant ce choix restent en français.
+    #[serde(default = "francais")]
+    pub langue: String,
     #[serde(default)]
     pub version: u32,
+}
+
+pub const LANGUES: [&str; 5] = ["auto", "fr", "en", "de", "es"];
+
+fn francais() -> String {
+    "fr".into()
 }
 
 const VERSION: u32 = 5;
@@ -235,6 +244,9 @@ impl Config {
         if self.constructeur != "auto" && !MARQUES.iter().any(|m| m.code == self.constructeur) {
             return Err("constructeur inconnu".into());
         }
+        if !LANGUES.contains(&self.langue.as_str()) {
+            return Err("langue inconnue".into());
+        }
         if !(1.0..=4.0).contains(&self.teinte)
             || self.palettes.iter().any(|(k, p)| {
                 !MARQUES.iter().any(|m| m.code == *k)
@@ -326,6 +338,7 @@ impl Config {
             constructeur: auto(),
             palettes: BTreeMap::new(),
             teinte: teinte(),
+            langue: auto(),
             version: VERSION,
         }
     }

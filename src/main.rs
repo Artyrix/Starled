@@ -338,7 +338,7 @@ async fn suivre(page: Option<&str>, moteur: bool) -> Result<(), String> {
                     };
                     let _ = tx.send(serde_json::json!({
                         "version": env!("CARGO_PKG_VERSION"), "jeu": jeu.load(Ordering::Relaxed), "relie": relie,
-                        "journal": m.cfg.dossier_jeu.join("Game.log").exists(), "phrase": tache.is_some(),
+                        "langue": m.cfg.langue, "journal": m.cfg.dossier_jeu.join("Game.log").exists(), "phrase": tache.is_some(),
                         "a_bord": relie && m.s.etats.contains("aux_commandes"), "vaisseau": m.s.vaisseau,
                         "erreur": if panne.is_empty() { &erreur } else { &panne }, "test": m.en_test() || simu.is_some(),
                         "sticks": sticks, "usine": rendus, "unique": uni,
