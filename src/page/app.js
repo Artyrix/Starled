@@ -4,7 +4,7 @@ let T=s=>s,langue='fr',VIRG=',';
 const AFFICHE=new Set(['textContent','title','ariaLabel','placeholder','label']);
 const el=(t,p={},...k)=>{const e=document.createElement(t);for(let[a,v]of Object.entries(p)){if(AFFICHE.has(a))v=T(v);a in e?e[a]=v:e.setAttribute(a,v)}e.append(...k.map(T));return e};
 const NT={tir:'Tir',autodestruction:'Autodestruction',perso1:'Perso 1',perso2:'Perso 2',perso3:'Perso 3',perso4:'Perso 4'};
-const VUES=['Effets','Blueprints','Animations','Constructeurs','Test','Joysticks','Réglages','Guide'],AN=[4,5,6,11,12,13,14,15],TOUT=['pouce','logo','anneau','boutons_gauche','boutons_droite'];
+const VUES=['Effets','Blueprints','Presets','Animations','Constructeurs','Test','Joysticks','Réglages','Guide'],AN=[4,5,6,11,12,13,14,15],TOUT=['pouce','logo','anneau','boutons_gauche','boutons_droite'];
 const PAL=['#ffffff','#ffd080','#ffa020','#ff4000','#ff0000','#ff0060','#ff20ff','#8020ff','#2040ff','#0090ff','#20ffff','#00ff90','#40ff20','#c0ff00','#38342c','#000000'];
 let C,cfg,ori,vue='Effets',page='Combat',sel=null,dec=0,appr=null,vuB=0,F={},minut,msg='',sauve='',passe=[],actif=Date.now(),hist=[];
 let mq=null,an=null,et=0,outil='@accent1',jumeau=true,joue=false,finJeu=0,copie=null;
@@ -154,7 +154,8 @@ function choixLeds(s,t,pose){const B=(id,x,ls,c='z')=>{const o=id=='touche'?t:ls
     const n=new Set(s);ls.forEach(a=>o?n.delete(a):n.add(a));pose(n,t)}})};
   return[el('div',{className:'l'},...C.zones.map(([z,x,ls])=>B(z,x,ls))),el('div',{className:'seuls',role:'group',ariaLabel:'Boutons un par un'},...Object.entries(Z.b).sort((a,b)=>a[1][2]-b[1][2]).map(([l,b])=>B('led:'+l,''+b[2],[+l])))]}
 /* Conditions : « etat:… », « bouton:cote:n », « effet:regle:Nom », « effet:bp:id », avec « ! » pour le contraire. */
-const nomBouton=(c,n)=>T(c=='gauche'?'Gauche':'Droite')+' '+n,nomEffet=x=>x.startsWith('bp:')?cfg.blueprints.find(b=>'bp:'+b.id==x)?.nom:cfg.regles.find(r=>'regle:'+r.nom==x)?.nom;
+/* 101 à 104 : le chapeau, vu comme quatre boutons (src/entrees.rs). */
+const nomBouton=(c,n)=>T(c=='gauche'?'Gauche':'Droite')+' '+(n>100?T(['chapeau haut','chapeau droite','chapeau bas','chapeau gauche'][n-101]||''):n),nomEffet=x=>x.startsWith('bp:')?cfg.blueprints.find(b=>'bp:'+b.id==x)?.nom:cfg.regles.find(r=>'regle:'+r.nom==x)?.nom;
 function nomCondition(c){const non=c[0]=='!',[s,...x]=(non?c.slice(1):c).split(':');
   const n=s=='etat'?T(lib(x[0])):s=='bouton'?T('Bouton')+' '+nomBouton(...x):(n=>n?T(n):T('Effet supprimé'))(nomEffet(x.join(':')));return non?T('Pas : '+n):n}
 /* Effets et blueprints à choisir, sauf celui qu'on modifie. */
@@ -162,7 +163,8 @@ const choixEffets=(sauf,pre='')=>[['Effets',cfg.regles.filter(r=>r!=sauf).map(r=
 /* Un effet renommé garde ses liens. */
 function renomme(avant,r){if(avant==r.nom||cfg.regles.some(x=>x.nom==avant))return;const a='regle:'+avant,b='regle:'+r.nom;
   for(const x of cfg.regles)if(x.si)x.si=x.si.map(c=>c=='effet:'+a?'effet:'+b:c=='!effet:'+a?'!effet:'+b:c);
-  for(const p of cfg.blueprints)for(const n of p.noeuds)if(n.t=='encours'&&n.p.effet==a)n.p.effet=b;enreg()}
+  for(const p of cfg.blueprints)for(const n of p.noeuds)if(n.t=='encours'&&n.p.effet==a)n.p.effet=b;
+  for(const p of cfg.presets)if(a in p.effets){p.effets[b]=p.effets[a];delete p.effets[a]}enreg()}
 function conditions(r){const si=r.si||[],pose=l=>{r.si=l;enreg();liste();edit()};
   return el('div',{className:'l conds'},...si.map((c,i)=>el('span',{className:'cond'+(c[0]=='!'?' non':'')},
       el('button',{textContent:nomCondition(c),title:'Clique pour demander le contraire',onclick(){pose(si.map((x,j)=>j==i?(x[0]=='!'?x.slice(1):'!'+x):x))}}),
@@ -295,7 +297,7 @@ const demarre=()=>jouer('Cockpit',[['montée à bord',()=>{const c=S.classe;met(
 function general(){
   $('g1').replaceChildren(tit('Boutons suivis'),el('p',{textContent:'Clique sur Apprendre, puis appuie sur le bouton du joystick. L’outil regarde tes boutons, il n’appuie jamais à ta place.'}),
     ...C.touches.map(t=>{const l=cfg.touches[t]||=[];return el('div',{className:'t'},el('span',{textContent:NT[t]}),
-      el('div',{className:'l'},...l.map((b,i)=>el('button',{title:'Retirer',textContent:(b[0]=='gauche'?'Gauche ':'Droite ')+b[1]+' ×',onclick(){l.splice(i,1);enreg();general()}}))),
+      el('div',{className:'l'},...l.map((b,i)=>el('button',{title:'Retirer',textContent:nomBouton(...b)+' ×',onclick(){l.splice(i,1);enreg();general()}}))),
       el('button',{textContent:appr==t?'Appuie…':'Apprendre',className:appr==t?'on':'',onclick(){appr=appr==t?null:t;general()}}))}));
   const ph=el('input',{type:'password',placeholder:'Colle la phrase ici',ariaLabel:'Phrase secrète',autocomplete:'off',onkeydown(e){if(e.key=='Enter')bp2.click()}}),dit=el('p',{style:'margin:8px 0 0'}),
     bp2=el('button',{textContent:'Relier',onclick:async()=>{if(!ph.value.trim())return;const r=await demander('/phrase',{method:'PUT',body:ph.value});if(r.ok)ph.value='';dit.textContent=T(r.ok?'Enregistrée, la liaison redémarre.':r.texte)}});
@@ -405,12 +407,12 @@ function aller(v){if(v==vue)return tout();
   if(vue=='Test'){stop();clearTimeout(adT);S=S0();post('/simu','null')}
   if(enTest)tester(false);
   if(vue=='Blueprints')bpQuitter();
-  const av=vue;vue=v;if(av=='Animations')montrerEtape();if(v!='Réglages')appr=null;
+  apprBp=apprAxe=null;const av=vue;vue=v;if(av=='Animations')montrerEtape();if(v!='Réglages')appr=null;
   if(v=='Effets'&&!cfg.regles.includes(sel))sel=duPage()[0]||null;
   if(v=='Animations'&&!cfg.animations.includes(an)){an=cfg.animations[0]||null;et=0}
   document.querySelector('.pop')?.remove();tout();if(v=='Test')met(S0())}
-function tout(){nav();accent();history.replaceState(0,'','#'+vue);({Effets(){liste();edit()},Blueprints:bpOuvrir,Animations:anim,Constructeurs:marques,Test:test,Joysticks(){jyCle='';jySuivre();jyFlux()},'Réglages':general,Guide:guide})[vue]()}
-let apprBp=null,V={},etaitRelie=false,vu1=false,avant=new Set();
+function tout(){nav();accent();history.replaceState(0,'','#'+vue);({Effets(){liste();edit()},Blueprints:bpOuvrir,Presets:presets,Animations:anim,Constructeurs:marques,Test:test,Joysticks(){jyCle='';jySuivre();jyFlux()},'Réglages':general,Guide:guide})[vue]()}
+let apprBp=null,apprAxe=null,V={},etaitRelie=false,vu1=false,avant=new Set();
 function flux(){const s=new EventSource('/flux');
   s.onmessage=e=>{const am=F.marque;F=JSON.parse(e.data);if(!F.g)return;
     if(am!=F.marque)accent();if(am!=F.marque&&!document.querySelector('.pop')){if(vue=='Effets'){liste();if(!$('ed').contains(document.activeElement))edit()}if(vue=='Animations')anim()}
@@ -419,12 +421,13 @@ function flux(){const s=new EventSource('/flux');
     etaitRelie=F.relie;vu1=true;
     const cible=vue=='Test'?V.Test:vue=='Effets'||vue=='Blueprints'?V[vue]:vue=='Animations'&&joue?D:null;
     if(cible)'gd'.split('').forEach((k,i)=>F[k].forEach((c,l)=>cible[i].mettre(l,'#'+c)));
-    const a=F.etats.filter(x=>x!='toujours').map(lib).join(', ')+(F.bouton?'\n'+T('Dernier bouton : '+F.bouton[1]+' '+F.bouton[2]):'');
+    const a=F.etats.filter(x=>x!='toujours').map(lib).join(', ')+(F.bouton?'\n'+T('Dernier bouton')+(langue=='fr'?' : ':': ')+nomBouton(F.bouton[1],F.bouton[2]):'');
     for(const d of document.querySelectorAll('.actifs'))if(d.textContent!=a)d.textContent=a;
     const n=new Set(F.etats.filter(x=>x!='bouton')),plus=[...n].filter(x=>!avant.has(x));
     if(avant.size&&plus.length){hist.unshift(new Date().toLocaleTimeString(langue)+'  '+plus.map(lib).join(', '));hist.length=Math.min(hist.length,7);if($('hist'))$('hist').textContent=hist.join('\n')}avant=n;
     if(F.bouton&&F.bouton[0]!=vuB){vuB=F.bouton[0];if(apprBp){apprBp([F.bouton[1],F.bouton[2]]);apprBp=null}if(appr){const l=cfg.touches[appr],b=[F.bouton[1],F.bouton[2]];if(!l.some(x=>x+''==b+''))l.push(b);appr=null;enreg();general()}}
-    if(vue=='Blueprints')bpFlux();jyFlux();surligne();etat()};
+    if(apprAxe&&F.axes)for(const k in F.axes)if(Math.abs(F.axes[k]-(apprAxe.base[k]??F.axes[k]))>.2){const f=apprAxe.f,[c,a]=k.split(':');apprAxe=null;f([c,+a]);break}
+    prFlux();if(vue=='Blueprints')bpFlux();jyFlux();surligne();etat()};
   s.onerror=()=>{F={erreur:'Outil arrêté, relance-le'};etat()}}
 (async()=>{[C,cfg,ori]=await Promise.all(['/catalogue','/config','/defaut'].map(u=>fetch(u).then(r=>r.json())));
   sauve=JSON.stringify(cfg);

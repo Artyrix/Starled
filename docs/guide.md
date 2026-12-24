@@ -9,6 +9,7 @@ Starled reads what Star Citizen reports about your ship and picks the color of t
 
 - **Effects**: A simple rule: when this happens, play that animation on those LEDs. About 70 are ready to use.
 - **Blueprints**: Your own logic, with blocks joined by wires. For everything a simple effect cannot do.
+- **Presets**: Ready-made moods: turn the selector on the base to move from one to another.
 - **Animations**: Your animations, painted step by step, LED by LED.
 - **Manufacturers**: The colors of each ship brand. They change by themselves when you switch ships.
 - **Test**: A fake ship to try everything without starting the game.
@@ -61,6 +62,19 @@ With an event, conditions count at the moment it happens. With a state, they cou
 
 For an else, use a blueprint: “Joystick button” starts the action, “Effect playing” gives the condition, and “If… else” picks what comes next.
 
+## Axes, notches and presets
+
+Everything that moves on your joysticks can act on the LEDs: the stick, the sliders, the hat switch, the rotary selector and the wheel.
+
+1. One mood per notch: in “Presets”, click “New preset”, then “Learn”, and turn the selector on the base.
+2. Tick what this preset turns on and set its brightness. Repeat for the other notches.
+3. The wheel sends one press per notch instead. Teach it at the bottom left: it moves to the next or previous preset.
+4. In a blueprint, “Joystick axis” gives a position from 0 to 1. Connect it to an opacity, a color or a speed.
+5. “Rotary selector” connected to “Color from a list” gives one color per notch.
+6. For the wheel, add two “Joystick button” blocks and connect them to “Next” and “Previous” on “Step through a list”.
+
+At startup, Starled reads the position of the selector: the right preset is applied by itself.
+
 ## Wires and controls
 
 A blueprint reads from left to right: what happens, what you make of it, then the LEDs. A socket only connects to a socket of the same kind.
@@ -80,7 +94,7 @@ Red and green work together: true is 1, false is 0, and a number above 0.5 count
 
 ## All blocks
 
-**Events**: Game event, State change, Condition flips, Joystick button, Every…, On start
+**Events**: Game event, State change, Condition flips, Every…, On start
 
 ### Game event
 
@@ -109,15 +123,6 @@ Fires the moment the condition becomes true, or false again.
 - **Inputs**: Condition (yes or no)
 - **Outputs**: Becomes true (action), Becomes false (action)
 
-### Joystick button
-
-Click Learn, then press the button you want. The tool watches it, it never presses it for you.
-
-*Example: Change the cockpit mood with a spare joystick button.*
-
-- **Inputs**: –
-- **Outputs**: Pressed (action), Released (action), Held (yes or no)
-
 ### Every…
 
 Fires at regular intervals while “Active” is true.
@@ -135,6 +140,44 @@ Fires once, when the blueprint starts running.
 
 - **Inputs**: –
 - **Outputs**: Action
+
+**Joystick**: Joystick button, Joystick axis, Hat switch, Rotary selector
+
+### Joystick button
+
+Click Learn, then press the button you want. The tool watches it, it never presses it for you.
+
+*Example: Change the cockpit mood with a spare joystick button.*
+
+- **Inputs**: –
+- **Outputs**: Pressed (action), Released (action), Held (yes or no)
+
+### Joystick axis
+
+Stick, twist, slider… Click Learn, then move it. “Position” goes from 0 to 1, “From center” from −1 to 1.
+
+*Example: The slider on the base sets the brightness of the ring.*
+
+- **Inputs**: Dead zone (a number)
+- **Outputs**: Position (a number), From center (a number)
+
+### Hat switch
+
+The right hat on the grip (40): one action per direction, and a condition while it is held. The left one (30) sends buttons: use “Joystick button”.
+
+*Example: The light goes to the side you push the hat.*
+
+- **Inputs**: –
+- **Outputs**: Up (action), Right (action), Down (action), Left (action), Up held (yes or no), Right held (yes or no), Down held (yes or no), Left held (yes or no)
+
+### Rotary selector
+
+The selector on the base (buttons 20 to 23). Gives its position, from 1 to 4, even if it has not moved since startup.
+
+*Example: A different ring color on each notch.*
+
+- **Inputs**: –
+- **Outputs**: Changes (action), Notch (a number)
 
 **Game**: Game state, Effect playing, Game value, Measurement, Manufacturer, Ship name
 
@@ -330,6 +373,71 @@ Adds (or subtracts, if negative), then stays between the two limits.
 
 - **Inputs**: Action, Add (a number), Minimum (a number), Maximum (a number)
 - **Outputs**: Action
+
+**Lists**: Step through a list, Route, Number from a list, Color from a list, Add to a list, Remove from a list, Read a list
+
+### Step through a list
+
+For a wheel that sends one press per notch: remembers where you are, from 1 to the number of places.
+
+*Example: Scroll through your favorite colors with the wheel.*
+
+- **Inputs**: Next (action), Previous (action), Back to 1 (action), Number of places (a number)
+- **Outputs**: Changes (action), Place (a number)
+
+### Route
+
+Sends the action to the output with this number.
+
+*Example: A different animation for each notch of the selector.*
+
+- **Inputs**: Action, Place (a number)
+- **Outputs**: 1 (action), 2 (action), 3 (action), 4 (action), 5 (action), 6 (action), 7 (action), 8 (action)
+
+### Number from a list
+
+Gives the number stored at this place.
+
+*Example: Slow, medium, fast: one wave speed per notch.*
+
+- **Inputs**: Place (a number), 1 (a number), 2 (a number), 3 (a number), 4 (a number), 5 (a number), 6 (a number), 7 (a number), 8 (a number)
+- **Outputs**: A number
+
+### Color from a list
+
+Gives the color stored at this place.
+
+*Example: Blue when cruising, red in combat, green when mining.*
+
+- **Inputs**: Place (a number), 1 (a color), 2 (a color), 3 (a color), 4 (a color), 5 (a color), 6 (a color), 7 (a color), 8 (a color)
+- **Outputs**: A color
+
+### Add to a list
+
+Stores a number in a list that grows, up to 200 numbers.
+
+*Example: Remember the LEDs touched one after another.*
+
+- **Inputs**: Action, Number (a number)
+- **Outputs**: Action
+
+### Remove from a list
+
+Takes a number out of the list, or empties it. “Removed” keeps the last number taken out.
+
+*Example: Forget the oldest of the last five hits.*
+
+- **Inputs**: Action
+- **Outputs**: Action, Removed (a number)
+
+### Read a list
+
+The number at this place, how many there are, and whether the list contains the number you look for.
+
+*Example: Light only the LEDs whose number is in the list.*
+
+- **Inputs**: Place (a number), Number to find (a number)
+- **Outputs**: Number (a number), How many (a number), Contains (yes or no)
 
 **Numbers**: Variable, Math, Function, Change scale, Smooth
 

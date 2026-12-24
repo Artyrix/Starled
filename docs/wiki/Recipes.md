@@ -52,6 +52,24 @@ One button, two positions: **Toggle** remembers which one you are in and keeps t
 
 **Flicker** gives each LED its own random number, which chooses both its color and its strength. **Try:** blue and white for a cold fire.
 
+## One color per notch
+
+![One color per notch](images/en/recipe-9.png)
+
+The rotary selector gives a number from 1 to 4, and the list turns it into a color. Nothing else is needed. **Try:** replace **Color from a list** with **Number from a list** and drive the speed of an **Wave**.
+
+## Brightness slider
+
+![Brightness slider](images/en/recipe-10.png)
+
+The slider position goes straight to **Opacity**: it dims the light by hand. **First:** click **Learn** on the first block and move the slider. **Try:** connect it to **Amount** on **Mix** to slide from one color to another.
+
+## Color wheel
+
+![Color wheel](images/en/recipe-11.png)
+
+The wheel only sends presses, so **Step through a list** remembers where you are. **Try:** untick **Wrap around**, or change the number of places.
+
 ## Sharing yours
 
 **My blueprints** → **Share** gives you a `.led` file. Send it as it is: the other person opens it with **Import**, or drops it on the canvas. It contains only the blocks, nothing about you or your PC.

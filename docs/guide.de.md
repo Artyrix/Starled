@@ -9,6 +9,7 @@ Starled liest, was Star Citizen über dein Schiff meldet, und wählt die Farbe d
 
 - **Effekte**: Eine einfache Regel: Wenn dies passiert, spiel jene Animation auf diesen LEDs. Rund 70 sind fertig.
 - **Blueprints**: Deine eigene Logik aus Blöcken, die mit Drähten verbunden sind. Für alles, was ein einfacher Effekt nicht kann.
+- **Presets**: Fertige Stimmungen: Drehe den Wahlschalter der Basis, um zwischen ihnen zu wechseln.
 - **Animationen**: Deine Animationen, Schritt für Schritt und LED für LED gemalt.
 - **Hersteller**: Die Farben jeder Schiffsmarke. Sie wechseln von selbst, wenn du das Schiff wechselst.
 - **Test**: Ein simuliertes Schiff, um alles ohne das Spiel zu testen.
@@ -61,6 +62,19 @@ Bei einem Ereignis zählen die Bedingungen in dem Moment, in dem es eintritt. Be
 
 Für ein Sonst nimmst du einen Blueprint: „Joystick-Taste“ startet die Aktion, „Laufender Effekt“ liefert die Bedingung und „Wenn… sonst“ wählt, wie es weitergeht.
 
+## Achsen, Rasten und Presets
+
+Alles, was sich an deinen Joysticks bewegt, kann die LEDs steuern: Stick, Schieberegler, Coolie-Hat, Wahlschalter und Rad.
+
+1. Eine Stimmung je Raste: Klicke unter „Presets“ auf „Neues Preset“, dann auf „Lernen“ und drehe den Wahlschalter der Basis.
+2. Hake an, was dieses Preset einschaltet, und stelle seine Helligkeit ein. Wiederhole das für die anderen Rasten.
+3. Das Rad drückt dagegen je Raste einmal. Lerne es unten links an: Es wechselt zum nächsten oder vorigen Preset.
+4. In einem Blueprint gibt „Joystick-Achse“ eine Position von 0 bis 1 aus. Verbinde sie mit einer Deckkraft, einer Farbe oder einem Tempo.
+5. „Drehwahlschalter“, verbunden mit „Farbe aus einer Liste“, ergibt eine Farbe je Raste.
+6. Füge für das Rad zwei Blöcke „Joystick-Taste“ hinzu und verbinde sie mit „Weiter“ und „Zurück“ von „Liste durchlaufen“.
+
+Beim Start liest Starled die Stellung des Wahlschalters: Das richtige Preset wird von selbst gesetzt.
+
 ## Drähte und Bedienung
 
 Ein Blueprint liest sich von links nach rechts: was passiert, was du daraus machst, dann die LEDs. Ein Anschluss passt nur zu einem der gleichen Art.
@@ -80,7 +94,7 @@ Rot und Grün passen zusammen: Wahr ist 1, falsch ist 0, und eine Zahl über 0,5
 
 ## Alle Blöcke
 
-**Ereignisse**: Spielereignis, Zustandswechsel, Bedingung kippt, Joystick-Taste, Alle…, Beim Start
+**Ereignisse**: Spielereignis, Zustandswechsel, Bedingung kippt, Alle…, Beim Start
 
 ### Spielereignis
 
@@ -109,15 +123,6 @@ Startet, sobald die Bedingung wahr oder wieder falsch wird.
 - **Eingänge**: Bedingung (ja oder nein)
 - **Ausgänge**: Wird wahr (aktion), Wird falsch (aktion)
 
-### Joystick-Taste
-
-Klicke auf Lernen und drücke dann die gewünschte Taste. Das Programm beobachtet sie nur, es drückt nie für dich.
-
-*Beispiel: Die Cockpit-Stimmung mit einer freien Joystick-Taste wechseln.*
-
-- **Eingänge**: –
-- **Ausgänge**: Gedrückt (aktion), Losgelassen (aktion), Gehalten (ja oder nein)
-
 ### Alle…
 
 Startet in festem Abstand, solange „Aktiv“ wahr ist.
@@ -135,6 +140,44 @@ Startet einmal, wenn der Blueprint losläuft.
 
 - **Eingänge**: –
 - **Ausgänge**: Aktion
+
+**Joystick**: Joystick-Taste, Joystick-Achse, Coolie-Hat, Drehwahlschalter
+
+### Joystick-Taste
+
+Klicke auf Lernen und drücke dann die gewünschte Taste. Das Programm beobachtet sie nur, es drückt nie für dich.
+
+*Beispiel: Die Cockpit-Stimmung mit einer freien Joystick-Taste wechseln.*
+
+- **Eingänge**: –
+- **Ausgänge**: Gedrückt (aktion), Losgelassen (aktion), Gehalten (ja oder nein)
+
+### Joystick-Achse
+
+Stick, Drehung, Schieberegler … Klicke auf Lernen und bewege ihn. „Position“ geht von 0 bis 1, „Ab Mitte“ von −1 bis 1.
+
+*Beispiel: Der Schieberegler der Basis regelt die Helligkeit des Rings.*
+
+- **Eingänge**: Totzone (eine zahl)
+- **Ausgänge**: Position (eine zahl), Ab Mitte (eine zahl)
+
+### Coolie-Hat
+
+Der rechte Hat am Griff (40): eine Aktion je Richtung und eine Bedingung, solange sie gehalten wird. Der linke (30) sendet Tasten: Nimm dafür „Joystick-Taste“.
+
+*Beispiel: Das Licht geht zu der Seite, in die du den Hat drückst.*
+
+- **Eingänge**: –
+- **Ausgänge**: Oben (aktion), Rechts (aktion), Unten (aktion), Links (aktion), Oben gehalten (ja oder nein), Rechts gehalten (ja oder nein), Unten gehalten (ja oder nein), Links gehalten (ja oder nein)
+
+### Drehwahlschalter
+
+Der Wahlschalter an der Basis (Tasten 20 bis 23). Gibt seine Stellung von 1 bis 4 aus, auch wenn er seit dem Start nicht bewegt wurde.
+
+*Beispiel: Eine andere Ringfarbe auf jeder Raste.*
+
+- **Eingänge**: –
+- **Ausgänge**: Ändert sich (aktion), Raste (eine zahl)
 
 **Spiel**: Spielzustand, Laufender Effekt, Spielwert, Messwert, Hersteller, Schiffsname
 
@@ -330,6 +373,71 @@ Addiert (oder zieht ab, wenn negativ) und bleibt zwischen den beiden Grenzen.
 
 - **Eingänge**: Aktion, Addieren (eine zahl), Minimum (eine zahl), Maximum (eine zahl)
 - **Ausgänge**: Aktion
+
+**Listen**: Liste durchlaufen, Weiche, Zahl aus einer Liste, Farbe aus einer Liste, Zu einer Liste hinzufügen, Aus einer Liste entfernen, Liste lesen
+
+### Liste durchlaufen
+
+Für ein Rad, das je Raste einmal drückt: merkt sich, wo du bist, von 1 bis zur Anzahl der Plätze.
+
+*Beispiel: Mit dem Rad durch deine Lieblingsfarben blättern.*
+
+- **Eingänge**: Weiter (aktion), Zurück (aktion), Zurück auf 1 (aktion), Anzahl Plätze (eine zahl)
+- **Ausgänge**: Ändert sich (aktion), Platz (eine zahl)
+
+### Weiche
+
+Schickt die Aktion an den Ausgang mit dieser Nummer.
+
+*Beispiel: Eine andere Animation für jede Raste des Wahlschalters.*
+
+- **Eingänge**: Aktion, Platz (eine zahl)
+- **Ausgänge**: 1 (aktion), 2 (aktion), 3 (aktion), 4 (aktion), 5 (aktion), 6 (aktion), 7 (aktion), 8 (aktion)
+
+### Zahl aus einer Liste
+
+Gibt die Zahl auf diesem Platz aus.
+
+*Beispiel: Langsam, mittel, schnell: ein Wellentempo je Raste.*
+
+- **Eingänge**: Platz (eine zahl), 1 (eine zahl), 2 (eine zahl), 3 (eine zahl), 4 (eine zahl), 5 (eine zahl), 6 (eine zahl), 7 (eine zahl), 8 (eine zahl)
+- **Ausgänge**: Eine Zahl
+
+### Farbe aus einer Liste
+
+Gibt die Farbe auf diesem Platz aus.
+
+*Beispiel: Blau im Reiseflug, Rot im Kampf, Grün beim Bergbau.*
+
+- **Eingänge**: Platz (eine zahl), 1 (eine farbe), 2 (eine farbe), 3 (eine farbe), 4 (eine farbe), 5 (eine farbe), 6 (eine farbe), 7 (eine farbe), 8 (eine farbe)
+- **Ausgänge**: Eine Farbe
+
+### Zu einer Liste hinzufügen
+
+Legt eine Zahl in einer wachsenden Liste ab, bis zu 200 Zahlen.
+
+*Beispiel: Sich nacheinander berührte LEDs merken.*
+
+- **Eingänge**: Aktion, Zahl (eine zahl)
+- **Ausgänge**: Aktion
+
+### Aus einer Liste entfernen
+
+Nimmt eine Zahl aus der Liste oder leert sie. „Entfernt“ behält die zuletzt entnommene Zahl.
+
+*Beispiel: Den ältesten der letzten fünf Treffer vergessen.*
+
+- **Eingänge**: Aktion
+- **Ausgänge**: Aktion, Entfernt (eine zahl)
+
+### Liste lesen
+
+Die Zahl auf diesem Platz, wie viele es sind und ob die Liste die gesuchte Zahl enthält.
+
+*Beispiel: Nur die LEDs einschalten, deren Nummer in der Liste steht.*
+
+- **Eingänge**: Platz (eine zahl), Gesuchte Zahl (eine zahl)
+- **Ausgänge**: Zahl (eine zahl), Anzahl (eine zahl), Enthält (ja oder nein)
 
 **Zahlen**: Variable, Rechnung, Funktion, Skala ändern, Glätten
 

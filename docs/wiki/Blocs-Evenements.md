@@ -4,7 +4,7 @@
 
 Là où commencent les scripts. Ils envoient des **actions** (fils blancs) quand quelque chose arrive. Leur bouton *Lancer* permet de les faire partir à la main.
 
-[Évènement du jeu](#évènement-du-jeu) · [État qui change](#état-qui-change) · [Condition qui bascule](#condition-qui-bascule) · [Bouton du joystick](#bouton-du-joystick) · [Toutes les…](#toutes-les) · [Au démarrage](#au-démarrage)
+[Évènement du jeu](#évènement-du-jeu) · [État qui change](#état-qui-change) · [Condition qui bascule](#condition-qui-bascule) · [Toutes les…](#toutes-les) · [Au démarrage](#au-démarrage)
 
 ## Évènement du jeu
 
@@ -65,28 +65,6 @@ Même idée, avec n'importe quelle condition que tu fabriques. Relie un fil oui/
 |---|---|
 | Devient vraie | Action |
 | Devient fausse | Action |
-
----
-
-## Bouton du joystick
-
-![Bouton du joystick](images/fr/block-bouton.png)
-
-**Clique sur Apprendre puis appuie sur le bouton voulu. L'outil le regarde, il n'appuie jamais à ta place.**
-
-Clique sur **Apprendre**, puis appuie sur le bouton du joystick. **Appuyé** et **Relâché** sont des actions ; **Tenu** reste vrai tant que ton doigt est dessus, et peut donc servir de condition. Le jeu reçoit toujours le bouton comme d'habitude.
-
-> Exemple : Changer l'ambiance du cockpit avec un bouton libre du joystick.
-
-**Réglages sur le bloc**
-
-- le bouton à regarder
-
-| Sorties | Genre |
-|---|---|
-| Appuyé | Action |
-| Relâché | Action |
-| Tenu | Oui ou non |
 
 ---
 

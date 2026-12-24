@@ -52,6 +52,24 @@ Un bouton, deux positions : **Bascule** retient celle où tu es et garde l'ambia
 
 **Vacillement** donne à chaque LED son propre nombre au hasard, qui choisit sa couleur et sa force. **À essayer :** du bleu et du blanc pour un feu froid.
 
+## Une couleur par cran
+
+![Une couleur par cran](images/fr/recipe-9.png)
+
+Le sélecteur donne un nombre de 1 à 4, et la liste en fait une couleur. Il n'en faut pas plus. **À essayer :** remplace **Couleur dans une liste** par **Nombre dans une liste** et pilote la vitesse d'une **Onde**.
+
+## Curseur de luminosité
+
+![Curseur de luminosité](images/fr/recipe-10.png)
+
+La position du curseur va droit dans **Opacité** : il tamise la lumière à la main. **D'abord :** clique sur **Apprendre** dans le premier bloc et bouge le curseur. **À essayer :** relie-le au **Dosage** de **Mélanger** pour glisser d'une couleur à une autre.
+
+## Molette de couleurs
+
+![Molette de couleurs](images/fr/recipe-11.png)
+
+La molette n'envoie que des appuis : **Avancer dans une liste** retient donc où tu en es. **À essayer :** décoche **Repartir au début**, ou change le nombre de places.
+
 ## Partager les tiens
 
 **Mes blueprints** → **Partager** te donne un fichier `.led`. Envoie-le tel quel : l'autre l'ouvre avec **Importer**, ou le lâche sur le plan. Il ne contient que les blocs, rien sur toi ni sur ton PC.

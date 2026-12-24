@@ -118,6 +118,18 @@ pub fn condition(c: &str) -> Option<(bool, Condition<'_>)> {
     }))
 }
 
+/// Une ambiance : ce qui est allumé, et la luminosité. Un cran du sélecteur peut la choisir.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Preset {
+    pub id: String,
+    pub nom: String,
+    #[serde(default)]
+    pub boutons: Vec<Bouton>,
+    pub luminosite: f32,
+    /// « regle:Nom » ou « bp:id » → allumé. Ce qui n'y est pas (créé depuis) ne change pas.
+    pub effets: BTreeMap<String, bool>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Config {
     pub luminosite: f32,
@@ -134,6 +146,15 @@ pub struct Config {
     pub animations: Vec<Animation>,
     #[serde(default)]
     pub blueprints: Vec<Blueprint>,
+    #[serde(default)]
+    pub presets: Vec<Preset>,
+    /// Identifiant du dernier preset choisi.
+    #[serde(default)]
+    pub preset: String,
+    #[serde(default)]
+    pub preset_suivant: Vec<Bouton>,
+    #[serde(default)]
+    pub preset_precedent: Vec<Bouton>,
     /// « auto » = celui du vaisseau, sinon un code de constructeur.
     #[serde(default = "auto")]
     pub constructeur: String,
@@ -256,6 +277,31 @@ impl Config {
         self.animations.iter().find(|a| a.id == id)
     }
 
+    pub fn utiliser(&mut self, id: &str) -> bool {
+        let Some(p) = self.presets.iter().find(|p| p.id == id) else { return false };
+        for r in &mut self.regles {
+            r.actif = p.effets.get(&format!("regle:{}", r.nom)).copied().unwrap_or(r.actif);
+        }
+        for b in &mut self.blueprints {
+            b.actif = p.effets.get(&format!("bp:{}", b.id)).copied().unwrap_or(b.actif);
+        }
+        self.luminosite = p.luminosite;
+        self.preset = id.to_owned();
+        true
+    }
+
+    /// Le preset que ce bouton demande.
+    pub fn preset_du_bouton(&self, b: Bouton) -> Option<String> {
+        if let Some(p) = self.presets.iter().find(|p| p.boutons.contains(&b)) {
+            return Some(p.id.clone());
+        }
+        let n = self.presets.len();
+        let pas = if self.preset_suivant.contains(&b) { 1 } else if self.preset_precedent.contains(&b) { n.checked_sub(1)? } else { return None };
+        let i = self.presets.iter().position(|p| p.id == self.preset);
+        // Aucun choisi : « suivant » prend le premier, « précédent » le dernier.
+        self.presets.get(i.map_or(if pas == 1 { 0 } else { pas }, |i| (i + pas) % n)).map(|p| p.id.clone())
+    }
+
     pub fn anim_connue(&self, a: &str) -> bool {
         anim_d_origine(a) || self.animation(a).is_some()
     }
@@ -294,6 +340,14 @@ impl Config {
             }
             if a.etapes.iter().any(|x| !(20..=10_000).contains(&x.ms)) {
                 return e("durée d'étape hors limites");
+            }
+        }
+        if self.presets.len() > 24 {
+            return Err("trop de presets".into());
+        }
+        for (i, p) in self.presets.iter().enumerate() {
+            if p.id.is_empty() || self.presets[..i].iter().any(|x| x.id == p.id) || !(0.0..=1.0).contains(&p.luminosite) {
+                return Err(format!("preset « {} » invalide", p.nom));
             }
         }
         if self.blueprints.len() > 60 {
@@ -364,6 +418,10 @@ impl Config {
             regles: regles(),
             animations: Vec::new(),
             blueprints: Vec::new(),
+            presets: Vec::new(),
+            preset: String::new(),
+            preset_suivant: Vec::new(),
+            preset_precedent: Vec::new(),
             constructeur: auto(),
             palettes: BTreeMap::new(),
             teinte: teinte(),

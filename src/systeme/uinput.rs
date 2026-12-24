@@ -1,6 +1,6 @@
 //! Joystick virtuel sous Linux : lecture evdev avec capture exclusive, écriture par uinput.
 use crate::{
-    entrees::Bouton,
+    entrees::{chapeau, Geste},
     usb::Cote,
     virtuel::{Appareil, Etat, AXES, BOUTONS, CHAPEAUX, NOM, PRODUIT, VENDEUR},
 };
@@ -202,7 +202,7 @@ fn ouvrir(p: PathBuf, cle: String, nom: String) -> io::Result<Vrai> {
     Ok(Vrai { f, chemin: p, a, codes, bornes, capture: false })
 }
 
-pub fn boucle_virtuelle(etat: &Mutex<Etat>, tx: UnboundedSender<(Bouton, bool)>) {
+pub fn boucle_virtuelle(etat: &Mutex<Etat>, tx: UnboundedSender<(Cote, Geste)>) {
     let mut vrais: Vec<Vrai> = Vec::new();
     let mut virt: Option<Virtuel> = None;
     let mut cherche: Option<Instant> = None;
@@ -300,8 +300,17 @@ pub fn boucle_virtuelle(etat: &Mutex<Etat>, tx: UnboundedSender<(Bouton, bool)>)
                 EV_ABS if code_ < HAT => {
                     let p = s.part(code_, v);
                     e.axes.entry(s.a.cle.clone()).or_default().insert(code_, p);
+                    // Capturé, le joystick ne parle plus qu'à nous : les effets passent par ici.
+                    if let Some(c) = s.cote().filter(|_| s.capture && (code_ as usize) < AXES) {
+                        let _ = tx.send((c, Geste::Axe(code_ as u8, (p * 1000.0).round() / 1000.0)));
+                    }
                 }
                 EV_ABS if code_ < HAT + 8 => {
+                    if let Some(c) = s.cote().filter(|_| s.capture && code_ < HAT + 2) {
+                        for g in chapeau(code_ == HAT + 1, v) {
+                            let _ = tx.send((c, g));
+                        }
+                    }
                     if let (Some(d), Some((_, h))) = (virt.as_mut(), e.reglage.base(&s.a.cle)) {
                         let c = code_ + h as u16 * 2;
                         if c < HAT + CHAPEAUX as u16 * 2 {
@@ -314,9 +323,8 @@ pub fn boucle_virtuelle(etat: &Mutex<Etat>, tx: UnboundedSender<(Bouton, bool)>)
                     if let (Some(d), Some(b)) = (virt.as_mut(), e.reglage.bouton(&s.a.cle, n)) {
                         r = r.and(d.mettre(EV_KEY, code(b), v));
                     }
-                    // Capturé, le joystick ne parle plus qu'à nous : les effets de bouton passent par ici.
                     if let Some(c) = s.cote().filter(|_| s.capture) {
-                        let _ = tx.send(((c, n), v == 1));
+                        let _ = tx.send((c, Geste::Bouton(n, v == 1)));
                     }
                 }
                 _ => {}
@@ -340,9 +348,7 @@ pub fn boucle_virtuelle(etat: &Mutex<Etat>, tx: UnboundedSender<(Bouton, bool)>)
                 }
             }
             if let Some(c) = s.cote().filter(|_| s.capture) {
-                for n in 1..=s.a.boutons {
-                    let _ = tx.send(((c, n), false));
-                }
+                let _ = tx.send((c, Geste::Parti));
             }
         }
         if let Some(d) = virt.as_mut() {

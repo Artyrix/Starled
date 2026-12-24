@@ -73,8 +73,8 @@ for (const [k, l] of ["en", "fr"].entries()) {
     }
     return dit({
       "signal:p": X("an event, see ", "un évènement, voir ") + lien("signals"), "signal:e": X("a state, see ", "un état, voir ") + lien("signals"), "signal:v": X("a value, see ", "une valeur, voir ") + lien("signals"),
-      bouton: X("the button to watch", "le bouton à regarder"), effet: X("the effect or blueprint to watch", "l'effet ou le blueprint à surveiller"), marque: X("the manufacturer", "le constructeur"), texte: X(`text to look for in the name, *${v}* for example`, `texte à chercher dans le nom, par exemple *${v}*`),
-      var: X("the name of the variable", "le nom de la variable"), borne: X(`end of the slider (${v} at first)`, `extrémité du curseur (${v} au départ)`), coche: X("ticked at first", "coché au départ"), couleur: X("the color", "la couleur"), anim: X("the animation, ready-made or yours", "l'animation, toute prête ou à toi"),
+      bouton: X("the button to watch", "le bouton à regarder"), axe: X("the axis to follow", "l'axe à suivre"), liste: X("the name of the list", "le nom de la liste"), effet: X("the effect or blueprint to watch", "l'effet ou le blueprint à surveiller"), marque: X("the manufacturer", "le constructeur"), texte: X(`text to look for in the name, *${v}* for example`, `texte à chercher dans le nom, par exemple *${v}*`),
+      var: X("the name of the variable", "le nom de la variable"), borne: X(`end of the slider (${v} at first)`, `extrémité du curseur (${v} au départ)`), coche: +v ? X("ticked at first", "coché au départ") : X("not ticked at first", "décoché au départ"), couleur: X("the color", "la couleur"), anim: X("the animation, ready-made or yours", "l'animation, toute prête ou à toi"),
       zones: X("groups, or single LEDs; double-click keeps only one group", "groupes ou LED seules ; un double-clic ne garde qu'un groupe"), entier: X("the highest is painted on top", "la plus haute est peinte par-dessus"), note: X("your text, up to 400 characters", "ton texte, jusqu'à 400 caractères"),
     }[sorte]);
   };

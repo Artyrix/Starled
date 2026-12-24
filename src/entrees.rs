@@ -1,4 +1,4 @@
-//! Lecture des boutons des joysticks, en plus du jeu, sans les lui prendre.
+//! Lecture des joysticks (boutons, chapeau, axes), en plus du jeu, sans les lui prendre.
 use crate::{systeme, usb::Cote};
 use std::{
     collections::HashMap,
@@ -11,6 +11,36 @@ use tokio::sync::mpsc::UnboundedSender;
 
 pub type Bouton = (Cote, u16);
 
+/// Le chapeau compte comme quatre boutons, après tous les vrais : haut, droite, bas, gauche.
+pub const CHAPEAU: u16 = 101;
+/// Le sélecteur de la base garde toujours un de ces boutons enfoncé.
+pub const CRANS: std::ops::RangeInclusive<u16> = 20..=23;
+/// Axes d'une base, dans l'ordre du système : X, Y, Z, rotations X, Y, Z, curseurs 1 et 2.
+pub const AXES: usize = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Geste {
+    Bouton(u16, bool),
+    /// Déjà enfoncé quand on a ouvert le joystick : ce n'est pas un appui.
+    Deja(u16),
+    /// Position de 0 à 1.
+    Axe(u8, f32),
+    /// Joystick débranché : plus rien n'est tenu.
+    Parti,
+}
+
+/// Position arrondie au millième : au repos, un axe tremble un peu.
+pub fn part(v: i64, min: i64, max: i64) -> f32 {
+    let p = (v - min) as f64 / (max - min).max(1) as f64;
+    ((p.clamp(0.0, 1.0) * 1000.0).round() / 1000.0) as f32
+}
+
+/// Un des deux axes du chapeau (-1, 0, 1) : ses deux boutons.
+pub fn chapeau(vertical: bool, v: i32) -> [Geste; 2] {
+    let (moins, plus) = if vertical { (CHAPEAU, CHAPEAU + 2) } else { (CHAPEAU + 3, CHAPEAU + 1) };
+    [Geste::Bouton(moins, v < 0), Geste::Bouton(plus, v > 0)]
+}
+
 pub fn led_du_bouton(n: u16) -> Option<u8> {
     Some(match n {
         5 => 0x11, 6 => 0x10, 7 => 0x12, 8 => 0x13,
@@ -19,8 +49,8 @@ pub fn led_du_bouton(n: u16) -> Option<u8> {
     })
 }
 
-pub fn boucle(cote: Cote, tx: UnboundedSender<(Bouton, bool)>) {
-    while systeme::boutons(cote, &mut |n, appuye| tx.send(((cote, n), appuye)).is_ok()) {
+pub fn boucle(cote: Cote, tx: UnboundedSender<(Cote, Geste)>) {
+    while systeme::gestes(cote, &mut |g| tx.send((cote, g)).is_ok()) {
         thread::sleep(Duration::from_secs(2));
     }
 }
@@ -68,6 +98,13 @@ pub fn boutons_du_profil(xml: &str, actions: &[&str]) -> Vec<Bouton> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn axes_et_chapeau() {
+        assert_eq!([0, 32_768, 65_535, 70_000].map(|v| part(v, 0, 65_535)), [0.0, 0.5, 1.0, 1.0]);
+        assert_eq!(chapeau(true, -1), [Geste::Bouton(CHAPEAU, true), Geste::Bouton(CHAPEAU + 2, false)]);
+        assert_eq!(chapeau(false, 1), [Geste::Bouton(CHAPEAU + 3, false), Geste::Bouton(CHAPEAU + 1, true)]);
+    }
 
     #[test]
     fn lit_le_profil() {

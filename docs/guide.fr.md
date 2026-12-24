@@ -9,6 +9,7 @@ Starled lit ce que Star Citizen annonce sur ton vaisseau et choisit la couleur d
 
 - **Effets** : Une règle simple : quand telle chose arrive, joue telle animation sur telles LED. Environ 70 sont prêts.
 - **Blueprints** : Ta propre logique, avec des blocs reliés par des fils. Pour tout ce qu'un effet simple ne sait pas faire.
+- **Presets** : Des ambiances toutes prêtes : tourne le sélecteur de la base pour passer de l'une à l'autre.
 - **Animations** : Tes animations, peintes étape par étape, LED par LED.
 - **Constructeurs** : Les couleurs de chaque marque de vaisseau. Elles changent seules quand tu changes de vaisseau.
 - **Test** : Un faux vaisseau pour tout essayer sans lancer le jeu.
@@ -61,6 +62,19 @@ Avec un évènement, les conditions comptent à l'instant où il arrive. Avec un
 
 Pour un « sinon », passe au blueprint : « Bouton du joystick » lance l'action, « Effet en cours » donne la condition, et « Si… sinon » choisit la suite.
 
+## Axes, crans et presets
+
+Tout ce qui bouge sur tes joysticks peut agir sur les LED : le manche, les curseurs, le chapeau, le sélecteur à crans et la molette.
+
+1. Une ambiance par cran : dans « Presets », clique sur « Nouveau preset », puis sur « Apprendre » et tourne le sélecteur de la base.
+2. Coche ce que ce preset allume et règle sa luminosité. Recommence pour les autres crans.
+3. La molette, elle, fait un appui à chaque cran. Apprends-la en bas à gauche : elle passe au preset suivant ou précédent.
+4. Dans un blueprint, « Axe du joystick » donne une position de 0 à 1. Relie-la à une opacité, une couleur ou une vitesse.
+5. « Sélecteur à crans » relié à « Couleur dans une liste » donne une couleur par cran.
+6. Pour la molette, ajoute deux blocs « Bouton du joystick » et relie-les à « Suivant » et « Précédent » d'« Avancer dans une liste ».
+
+Au démarrage, Starled lit la position du sélecteur : le bon preset se met en place tout seul.
+
 ## Les fils et les gestes
 
 Un blueprint se lit de gauche à droite : ce qui se passe, ce que tu en fais, puis les LED. Une prise ne se branche que sur une prise du même genre.
@@ -80,7 +94,7 @@ Rouge et vert vont ensemble : vrai vaut 1, faux vaut 0, et un nombre au-dessus d
 
 ## Tous les blocs
 
-**Évènements** : Évènement du jeu, État qui change, Condition qui bascule, Bouton du joystick, Toutes les…, Au démarrage
+**Évènements** : Évènement du jeu, État qui change, Condition qui bascule, Toutes les…, Au démarrage
 
 ### Évènement du jeu
 
@@ -109,15 +123,6 @@ Part à l'instant où la condition devient vraie, ou redevient fausse.
 - **Entrées** : Condition (oui ou non)
 - **Sorties** : Devient vraie (action), Devient fausse (action)
 
-### Bouton du joystick
-
-Clique sur Apprendre puis appuie sur le bouton voulu. L'outil le regarde, il n'appuie jamais à ta place.
-
-*Exemple : Changer l'ambiance du cockpit avec un bouton libre du joystick.*
-
-- **Entrées** : –
-- **Sorties** : Appuyé (action), Relâché (action), Tenu (oui ou non)
-
 ### Toutes les…
 
 Part à intervalle régulier, tant que « Actif » est vrai.
@@ -135,6 +140,44 @@ Part une fois, quand le blueprint se met en marche.
 
 - **Entrées** : –
 - **Sorties** : Action
+
+**Joystick** : Bouton du joystick, Axe du joystick, Chapeau, Sélecteur à crans
+
+### Bouton du joystick
+
+Clique sur Apprendre puis appuie sur le bouton voulu. L'outil le regarde, il n'appuie jamais à ta place.
+
+*Exemple : Changer l'ambiance du cockpit avec un bouton libre du joystick.*
+
+- **Entrées** : –
+- **Sorties** : Appuyé (action), Relâché (action), Tenu (oui ou non)
+
+### Axe du joystick
+
+Manche, torsion, curseur… Clique sur Apprendre puis bouge-le. « Position » va de 0 à 1, « Depuis le centre » de −1 à 1.
+
+*Exemple : Le curseur de la base règle la luminosité de l'anneau.*
+
+- **Entrées** : Zone morte (un nombre)
+- **Sorties** : Position (un nombre), Depuis le centre (un nombre)
+
+### Chapeau
+
+Le chapeau de droite de la poignée (40) : une action par direction, et une condition tant qu'elle est tenue. Celui de gauche (30) envoie des boutons : prends « Bouton du joystick ».
+
+*Exemple : La lumière part du côté où tu pousses le chapeau.*
+
+- **Entrées** : –
+- **Sorties** : Haut (action), Droite (action), Bas (action), Gauche (action), Haut tenu (oui ou non), Droite tenue (oui ou non), Bas tenu (oui ou non), Gauche tenue (oui ou non)
+
+### Sélecteur à crans
+
+Le sélecteur de la base (boutons 20 à 23). Donne son cran, de 1 à 4, même s'il n'a pas bougé depuis le démarrage.
+
+*Exemple : Une couleur d'anneau différente sur chaque cran.*
+
+- **Entrées** : –
+- **Sorties** : Change (action), Cran (un nombre)
 
 **Jeu** : État du jeu, Effet en cours, Valeur du jeu, Mesure, Constructeur, Nom du vaisseau
 
@@ -330,6 +373,71 @@ Ajoute (ou retire, si négatif) puis reste entre les deux bornes.
 
 - **Entrées** : Action, Ajouter (un nombre), Minimum (un nombre), Maximum (un nombre)
 - **Sorties** : Action
+
+**Listes** : Avancer dans une liste, Aiguiller, Nombre dans une liste, Couleur dans une liste, Ajouter à une liste, Retirer d'une liste, Lire une liste
+
+### Avancer dans une liste
+
+Pour une molette qui fait un appui à chaque cran : retient la place où tu en es, de 1 au nombre de places.
+
+*Exemple : Faire défiler tes couleurs préférées avec la molette.*
+
+- **Entrées** : Suivant (action), Précédent (action), Revenir à 1 (action), Nombre de places (un nombre)
+- **Sorties** : Change (action), Place (un nombre)
+
+### Aiguiller
+
+Envoie l'action vers la sortie qui porte ce numéro.
+
+*Exemple : Une animation différente pour chaque cran du sélecteur.*
+
+- **Entrées** : Action, Place (un nombre)
+- **Sorties** : 1 (action), 2 (action), 3 (action), 4 (action), 5 (action), 6 (action), 7 (action), 8 (action)
+
+### Nombre dans une liste
+
+Donne le nombre rangé à cette place.
+
+*Exemple : Lent, moyen, rapide : une vitesse d'onde par cran.*
+
+- **Entrées** : Place (un nombre), 1 (un nombre), 2 (un nombre), 3 (un nombre), 4 (un nombre), 5 (un nombre), 6 (un nombre), 7 (un nombre), 8 (un nombre)
+- **Sorties** : Un nombre
+
+### Couleur dans une liste
+
+Donne la couleur rangée à cette place.
+
+*Exemple : Bleu en croisière, rouge en combat, vert en minage.*
+
+- **Entrées** : Place (un nombre), 1 (une couleur), 2 (une couleur), 3 (une couleur), 4 (une couleur), 5 (une couleur), 6 (une couleur), 7 (une couleur), 8 (une couleur)
+- **Sorties** : Une couleur
+
+### Ajouter à une liste
+
+Range un nombre dans une liste qui grandit, jusqu'à 200 nombres.
+
+*Exemple : Retenir les LED touchées l'une après l'autre.*
+
+- **Entrées** : Action, Nombre (un nombre)
+- **Sorties** : Action
+
+### Retirer d'une liste
+
+Enlève un nombre de la liste, ou la vide. « Retiré » garde le dernier nombre enlevé.
+
+*Exemple : Oublier le plus ancien des cinq derniers impacts.*
+
+- **Entrées** : Action
+- **Sorties** : Action, Retiré (un nombre)
+
+### Lire une liste
+
+Le nombre à cette place, combien il y en a, et si la liste contient le nombre cherché.
+
+*Exemple : Allumer seulement les LED dont le numéro est dans la liste.*
+
+- **Entrées** : Place (un nombre), Nombre cherché (un nombre)
+- **Sorties** : Nombre (un nombre), Combien (un nombre), Contient (oui ou non)
 
 **Nombres** : Variable, Calcul, Fonction, Changer d'échelle, Adoucir
 

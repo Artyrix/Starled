@@ -2,7 +2,7 @@
 
 [English](Blocks.md) · **Français**
 
-Les 44 blocs, par famille. Chaque page montre le bloc, à quoi il sert, comment il marche, et toutes ses prises.
+Les 54 blocs, par famille. Chaque page montre le bloc, à quoi il sert, comment il marche, et toutes ses prises.
 
 ### [Évènements](Blocs-Evenements.md)
 
@@ -13,9 +13,19 @@ Là où commencent les scripts. Ils envoient des **actions** (fils blancs) quand
 | [Évènement du jeu](Blocs-Evenements.md#évènement-du-jeu) | Part une fois, à l'instant où le jeu signale l'évènement. |
 | [État qui change](Blocs-Evenements.md#état-qui-change) | Part quand un état du jeu commence, puis quand il finit. |
 | [Condition qui bascule](Blocs-Evenements.md#condition-qui-bascule) | Part à l'instant où la condition devient vraie, ou redevient fausse. |
-| [Bouton du joystick](Blocs-Evenements.md#bouton-du-joystick) | Clique sur Apprendre puis appuie sur le bouton voulu. L'outil le regarde, il n'appuie jamais à ta place. |
 | [Toutes les…](Blocs-Evenements.md#toutes-les) | Part à intervalle régulier, tant que « Actif » est vrai. |
 | [Au démarrage](Blocs-Evenements.md#au-démarrage) | Part une fois, quand le blueprint se met en marche. |
+
+### [Joystick](Blocs-Joystick.md)
+
+Ce que font tes mains : boutons, manche, curseurs, chapeau, sélecteur à crans. Starled ne fait qu'écouter, le jeu reçoit toujours tout.
+
+| Bloc | Ce qu'il fait |
+|---|---|
+| [Bouton du joystick](Blocs-Joystick.md#bouton-du-joystick) | Clique sur Apprendre puis appuie sur le bouton voulu. L'outil le regarde, il n'appuie jamais à ta place. |
+| [Axe du joystick](Blocs-Joystick.md#axe-du-joystick) | Manche, torsion, curseur… Clique sur Apprendre puis bouge-le. « Position » va de 0 à 1, « Depuis le centre » de −1 à 1. |
+| [Chapeau](Blocs-Joystick.md#chapeau) | Le chapeau de droite de la poignée (40) : une action par direction, et une condition tant qu'elle est tenue. Celui de gauche (30) envoie des boutons : prends « Bouton du joystick ». |
+| [Sélecteur à crans](Blocs-Joystick.md#sélecteur-à-crans) | Le sélecteur de la base (boutons 20 à 23). Donne son cran, de 1 à 4, même s'il n'a pas bougé depuis le démarrage. |
 
 ### [Jeu](Blocs-Jeu.md)
 
@@ -58,6 +68,20 @@ Pour guider les actions : choisir, attendre, répéter, compter.
 | [Au hasard](Blocs-Deroule.md#au-hasard) | Part par A ou par B, au tirage. |
 | [Changer une variable](Blocs-Deroule.md#changer-une-variable) | Garde un nombre en mémoire sous un nom. |
 | [Ajouter à une variable](Blocs-Deroule.md#ajouter-à-une-variable) | Ajoute (ou retire, si négatif) puis reste entre les deux bornes. |
+
+### [Listes](Blocs-Listes.md)
+
+Pour choisir entre plusieurs valeurs, ou en retenir toute une série. Les places se comptent à partir de 1.
+
+| Bloc | Ce qu'il fait |
+|---|---|
+| [Avancer dans une liste](Blocs-Listes.md#avancer-dans-une-liste) | Pour une molette qui fait un appui à chaque cran : retient la place où tu en es, de 1 au nombre de places. |
+| [Aiguiller](Blocs-Listes.md#aiguiller) | Envoie l'action vers la sortie qui porte ce numéro. |
+| [Nombre dans une liste](Blocs-Listes.md#nombre-dans-une-liste) | Donne le nombre rangé à cette place. |
+| [Couleur dans une liste](Blocs-Listes.md#couleur-dans-une-liste) | Donne la couleur rangée à cette place. |
+| [Ajouter à une liste](Blocs-Listes.md#ajouter-à-une-liste) | Range un nombre dans une liste qui grandit, jusqu'à 200 nombres. |
+| [Retirer d'une liste](Blocs-Listes.md#retirer-dune-liste) | Enlève un nombre de la liste, ou la vide. « Retiré » garde le dernier nombre enlevé. |
+| [Lire une liste](Blocs-Listes.md#lire-une-liste) | Le nombre à cette place, combien il y en a, et si la liste contient le nombre cherché. |
 
 ### [Nombres](Blocs-Nombres.md)
 

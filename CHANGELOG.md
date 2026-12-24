@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 (2026-12-24)
+
+- **Presets**: remember which effects and blueprints are on, and the brightness. Link one to each notch of the selector on
+  the base, or go through them with the wheel. The notch is read at startup too.
+- **Moving values in blueprints**: stick, twist, slider, hat and rotary selector are now blocks, in the new *Joystick* family.
+- **Lists**: pick a number or a color by its place, send an action one way out of eight, or keep a real list that grows and shrinks.
+- **The Snake?!**: a [playable Snake](https://github.com/Artyrix/Starled/wiki/The-Snake) made only of blocks, to download from the wiki.
+- Three new examples: *One color per notch*, *Brightness slider* and *Color wheel*.
+- Large blueprints can be zoomed out until they fit, and notes grow with their text.
+- On Windows, reading the axes, the hat and the selector has not been tried on a real PC yet: reports are welcome.
+
 ## 0.10.0 (2026-12-24)
 
 - **Fixed: the editor froze after a while**, mostly while a blueprint was being edited or tested. It never released the

@@ -24,6 +24,7 @@ aux couleurs du constructeur de ton vaisseau. Et avec les blueprints, tu écris 
   modes de vol, quantum, minage, autodestruction, à pied… Chacun s'essaie, se modifie ou se coupe.
 - **Des blueprints** : des blocs à relier pour écrire tes conditions et tes effets.
 - **Des conditions** : seulement si tu tiens un bouton, seulement pendant qu'un autre effet joue, seulement dans tel état du jeu, ou le contraire.
+- **Des presets** : un ensemble d'effets par cran du sélecteur de la base, ou l'un après l'autre avec sa molette.
 - **Des animations** dessinées étape par étape, LED par LED.
 - **23 palettes de constructeurs** : l'éclairage et la mise en route suivent le vaisseau piloté.
 - **Tout est en direct** : change une couleur, un fil ou une durée, les joysticks suivent aussitôt.
@@ -35,6 +36,28 @@ aux couleurs du constructeur de ton vaisseau. Et avec les blueprints, tu écris 
 L'interface existe en **français, anglais, allemand et espagnol** ; elle suit ton système et se change dans les réglages.
 Les traductions sont dans [app/langues](app/langues) : corrections et nouvelles langues sont bienvenues.
 
+## Pas de joystick ? Essaie quand même
+
+Pas besoin d'un SOL-R, ni même du jeu, pour s'amuser avec Starled. Les deux sticks sont dessinés à l'écran, et leurs LED
+s'y allument exactement comme le moteur les calcule.
+
+- **Fais des blueprints** : relie des blocs, clique sur *Lancer* sur un évènement, et regarde les valeurs passer dans les fils.
+- **Règle des effets et des animations** : change une couleur ou une durée, *Tester en continu* montre aussitôt le résultat.
+- **Fais semblant de voler** : la page *Test* permet de choisir un vaisseau, de baisser ses boucliers ou de lancer un missile.
+- **Joue à Snake** : [The Snake?!](https://github.com/Artyrix/Starled/wiki/Le-Snake) est un jeu entier fait de blocs, et il se lance à la souris.
+
+Alors vas-y : installe-le, bidouille, et partage tes fichiers `.led` dans un [ticket](https://github.com/Artyrix/Starled/issues).
+Quelqu'un qui a les joysticks sera ravi de les voir s'allumer.
+
+## D'autres joysticks ?
+
+Starled ne connaît que le Thrustmaster SOL-R pour l'instant, mais je ne suis pas fermé à l'idée de l'ouvrir à d'autres
+joysticks et à d'autres périphériques. Ça se fera à la demande : s'il y en a, je verrai.
+
+Le souci, c'est le matériel. Chaque appareil a sa façon de piloter ses LED, et sans l'avoir en main, c'est compliqué.
+Si tu veux voir le tien pris en charge, [ouvre un ticket](https://github.com/Artyrix/Starled/issues) avec son nom exact,
+et dis-moi si tu pourrais faire des essais dessus.
+
 ## Documentation
 
 **[Ouvrir le wiki](https://github.com/Artyrix/Starled/wiki/Accueil)** : tout, étape par étape, avec une image à chaque fois.
@@ -45,9 +68,11 @@ Les traductions sont dans [app/langues](app/langues) : corrections et nouvelles 
 | [Ton premier effet](https://github.com/Artyrix/Starled/wiki/Ton-premier-effet) | un flash rouge quand tu es touché, en deux minutes |
 | [Ton premier blueprint](https://github.com/Artyrix/Starled/wiki/Ton-premier-blueprint) | un script qui réagit quand tu tires, en huit étapes |
 | [Conditions](https://github.com/Artyrix/Starled/wiki/Conditions-si-alors) | si, alors, sinon : boutons, effets en train de jouer, états du jeu |
-| [Tous les blocs](https://github.com/Artyrix/Starled/wiki/Tous-les-blocs) | les 44 blocs, un par un : à quoi ils servent, comment, leurs prises |
-| [Recettes](https://github.com/Artyrix/Starled/wiki/Recettes) | huit scripts qui marchent, expliqués |
+| [Axes, crans et presets](https://github.com/Artyrix/Starled/wiki/Axes-crans-presets) | manche, curseur, sélecteur, molette : les faire agir sur les LED |
+| [Tous les blocs](https://github.com/Artyrix/Starled/wiki/Tous-les-blocs) | les 54 blocs, un par un : à quoi ils servent, comment, leurs prises |
+| [Recettes](https://github.com/Artyrix/Starled/wiki/Recettes) | onze scripts qui marchent, expliqués |
 | [Dépannage](https://github.com/Artyrix/Starled/wiki/Depannage) | quand quelque chose ne s'allume pas |
+| [The Snake?!](https://github.com/Artyrix/Starled/wiki/Le-Snake) | un Snake jouable, fait uniquement de blocs, à télécharger |
 
 Une version plus courte est dans l'application (onglet *Guide*) et [ici](docs/guide.fr.md).
 
@@ -62,7 +87,8 @@ Un blueprint, ce sont des blocs reliés par des fils, comme dans Unreal Engine.
 - Tout est **en direct** : les valeurs s'affichent sur les blocs, les fils actifs s'allument.
   Tu peux aussi lancer un évènement ou imposer une valeur à la main, sans le jeu.
 - Les **variables ont un curseur**, et un fil peut les piloter pour qu'elles suivent un résultat.
-- Huit exemples sont fournis, et un blueprint se partage en fichier `.led` : importe-le, ou lâche-le sur le plan.
+- **Tes mains comptent aussi** : manche, curseur, chapeaux et sélecteur donnent des valeurs, et les listes choisissent parmi plusieurs.
+- Onze exemples sont fournis, et un blueprint se partage en fichier `.led` : importe-le, ou lâche-le sur le plan.
 
 **Tu débutes ? Va voir la documentation ci-dessus : elle part de zéro.**
 
@@ -106,7 +132,7 @@ joystick virtuel, toujours le même, quel que soit le port des vrais. Il recopie
 
 ## Installation
 
-Il faut une ou deux bases SOL-R, Star Citizen 5.0 ou plus récent avec la télémétrie activée, et Linux (x86-64) ou
+Pour éclairer tes joysticks en jeu, il faut une ou deux bases SOL-R ([sans, tu peux quand même essayer](#pas-de-joystick--essaie-quand-même)), Star Citizen 5.0 ou plus récent avec la télémétrie activée, et Linux (x86-64) ou
 Windows 10/11 (64 bits).
 
 **[Télécharger la dernière version](https://github.com/Artyrix/Starled/releases/latest)**, pour Linux ou Windows.
@@ -148,6 +174,7 @@ Question, bug ou vie privée : [ouvre un ticket](https://github.com/Artyrix/Star
   et la cadence est estimée d'après le nom de l'arme.
 - L'autodestruction est déduite du bouton de joystick que tu lui apprends ; le clavier n'est pas lu.
 - Le retour à l'éclairage d'usine redémarre les joysticks par l'USB. Aucune commande officielle n'est connue : si des couleurs restent, débranche-les une fois.
+- Sous Windows, la lecture des axes, du chapeau et du sélecteur n'a pas encore été essayée sur un vrai PC.
 - Les voyants D1/D2 clignotent à chaque changement : c'est le micrologiciel du joystick.
 
 ## Licence

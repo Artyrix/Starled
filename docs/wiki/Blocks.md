@@ -2,7 +2,7 @@
 
 **English** · [Français](Tous-les-blocs.md)
 
-The 44 blocks, by family. Each page shows the block, what it is for, how it works, and all its sockets.
+The 54 blocks, by family. Each page shows the block, what it is for, how it works, and all its sockets.
 
 ### [Events](Blocks-Events.md)
 
@@ -13,9 +13,19 @@ Where scripts start. They send **actions** (white wires) when something happens.
 | [Game event](Blocks-Events.md#game-event) | Fires once, the moment the game reports the event. |
 | [State change](Blocks-Events.md#state-change) | Fires when a game state begins, then when it ends. |
 | [Condition flips](Blocks-Events.md#condition-flips) | Fires the moment the condition becomes true, or false again. |
-| [Joystick button](Blocks-Events.md#joystick-button) | Click Learn, then press the button you want. The tool watches it, it never presses it for you. |
 | [Every…](Blocks-Events.md#every) | Fires at regular intervals while “Active” is true. |
 | [On start](Blocks-Events.md#on-start) | Fires once, when the blueprint starts running. |
+
+### [Joystick](Blocks-Joystick.md)
+
+What your hands do: buttons, stick, sliders, hat, rotary selector. Starled only listens, the game still receives everything.
+
+| Block | What it does |
+|---|---|
+| [Joystick button](Blocks-Joystick.md#joystick-button) | Click Learn, then press the button you want. The tool watches it, it never presses it for you. |
+| [Joystick axis](Blocks-Joystick.md#joystick-axis) | Stick, twist, slider… Click Learn, then move it. “Position” goes from 0 to 1, “From center” from −1 to 1. |
+| [Hat switch](Blocks-Joystick.md#hat-switch) | The right hat on the grip (40): one action per direction, and a condition while it is held. The left one (30) sends buttons: use “Joystick button”. |
+| [Rotary selector](Blocks-Joystick.md#rotary-selector) | The selector on the base (buttons 20 to 23). Gives its position, from 1 to 4, even if it has not moved since startup. |
 
 ### [Game](Blocks-Game.md)
 
@@ -58,6 +68,20 @@ To guide actions: choose, wait, repeat, count.
 | [Random](Blocks-Flow.md#random) | Goes out through A or B, by chance. |
 | [Set a variable](Blocks-Flow.md#set-a-variable) | Keeps a number in memory under a name. |
 | [Add to a variable](Blocks-Flow.md#add-to-a-variable) | Adds (or subtracts, if negative), then stays between the two limits. |
+
+### [Lists](Blocks-Lists.md)
+
+To choose among several values, or remember a series of them. A place is counted from 1.
+
+| Block | What it does |
+|---|---|
+| [Step through a list](Blocks-Lists.md#step-through-a-list) | For a wheel that sends one press per notch: remembers where you are, from 1 to the number of places. |
+| [Route](Blocks-Lists.md#route) | Sends the action to the output with this number. |
+| [Number from a list](Blocks-Lists.md#number-from-a-list) | Gives the number stored at this place. |
+| [Color from a list](Blocks-Lists.md#color-from-a-list) | Gives the color stored at this place. |
+| [Add to a list](Blocks-Lists.md#add-to-a-list) | Stores a number in a list that grows, up to 200 numbers. |
+| [Remove from a list](Blocks-Lists.md#remove-from-a-list) | Takes a number out of the list, or empties it. “Removed” keeps the last number taken out. |
+| [Read a list](Blocks-Lists.md#read-a-list) | The number at this place, how many there are, and whether the list contains the number you look for. |
 
 ### [Numbers](Blocks-Numbers.md)
 

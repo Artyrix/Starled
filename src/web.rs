@@ -69,6 +69,7 @@ const FICHIERS: &[(&str, &str, &[u8])] = &[
     ("/langues/es.json", "application/json; charset=utf-8", include_bytes!("../app/langues/es.json")),
     ("/blueprint.js", "text/javascript; charset=utf-8", include_bytes!("page/blueprint.js")),
     ("/guide.js", "text/javascript; charset=utf-8", include_bytes!("page/guide.js")),
+    ("/presets.js", "text/javascript; charset=utf-8", include_bytes!("page/presets.js")),
     ("/joysticks.js", "text/javascript; charset=utf-8", include_bytes!("page/joysticks.js")),
     ("/icone.svg", "image/svg+xml", include_bytes!("page/icone.svg")),
     ("/electrolize.ttf", "font/ttf", include_bytes!("page/Electrolize-Regular.ttf")),

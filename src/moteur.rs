@@ -4,12 +4,12 @@ use crate::{
     blueprint::{essai_valeur, Couche, EnCours, Marche, Monde, Pose},
     config::{condition, leds, Condition, Animation, Config, Cotes, Etape, Regle},
     palette::{self, Couleur, Palette},
-    entrees::{led_du_bouton, Bouton},
+    entrees::{led_du_bouton, Bouton, Geste, CRANS},
     signaux::{genre, Signaux},
     usb::{Cote, Image, Rgb},
 };
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     time::{Duration, Instant},
 };
 
@@ -23,6 +23,7 @@ pub struct Moteur {
     /// Début de chaque état actif, ou dernier instant de chaque évènement.
     debut: HashMap<&'static str, Instant>,
     boutons: HashMap<Bouton, Instant>,
+    axes: HashMap<(Cote, u8), f32>,
     autodestruction: Option<Instant>,
     appui_compte: bool,
     derniere_arme_prete: Option<Instant>,
@@ -76,6 +77,7 @@ impl Moteur {
             relie: false,
             debut: HashMap::new(),
             boutons: HashMap::new(),
+            axes: HashMap::new(),
             autodestruction: None,
             appui_compte: false,
             derniere_arme_prete: None,
@@ -114,12 +116,37 @@ impl Moteur {
         e
     }
 
+    /// Un geste sur un joystick. Vrai s'il a changé de preset.
+    pub fn geste(&mut self, cote: Cote, g: Geste, t: Instant) -> bool {
+        match g {
+            Geste::Bouton(n, oui) => self.bouton((cote, n), oui, t),
+            Geste::Deja(n) => self.bouton((cote, n), true, t),
+            Geste::Axe(a, v) => { self.axes.insert((cote, a), v); }
+            Geste::Parti => {
+                self.boutons.retain(|b, _| b.0 != cote);
+                self.axes.retain(|a, _| a.0 != cote);
+            }
+        }
+        let b = match g {
+            Geste::Bouton(n, true) => (cote, n),
+            // Au branchement, le sélecteur dit où il en est ; les autres boutons ne comptent pas.
+            Geste::Deja(n) if CRANS.contains(&n) => (cote, n),
+            _ => return false,
+        };
+        self.cfg.preset_du_bouton(b).is_some_and(|id| self.cfg.utiliser(&id))
+    }
+
     pub fn bouton(&mut self, b: Bouton, appuye: bool, t: Instant) {
         if appuye {
             self.boutons.insert(b, t);
         } else {
             self.boutons.remove(&b);
         }
+    }
+
+    /// Position de chaque axe, « cote:axe », pour la page.
+    pub fn axes_json(&self) -> BTreeMap<String, f32> {
+        self.axes.iter().map(|((c, a), v)| (format!("{}:{a}", c.nom()), *v)).collect()
     }
 
     /// Un vaisseau vient d'exploser : est-ce le mien ? Le journal cite aussi ceux des autres.
@@ -142,8 +169,9 @@ impl Moteur {
         if self.simu != oui {
             let cfg = self.cfg.clone();
             let boutons = std::mem::take(&mut self.boutons);
+            let axes = std::mem::take(&mut self.axes);
             let suivi = self.suivi.take();
-            *self = Self { simu: oui, boutons, suivi, ..Self::new(cfg) };
+            *self = Self { simu: oui, boutons, axes, suivi, ..Self::new(cfg) };
         }
     }
 
@@ -252,6 +280,7 @@ impl Moteur {
             valeurs: &self.s.valeurs,
             debut: &self.debut,
             boutons: &self.boutons,
+            axes: &self.axes,
             effets: &self.effets,
             coeur: self.s.coeur,
             cadence: self.s.cadence,
@@ -341,7 +370,8 @@ impl Moteur {
         if !e.contains("aux_commandes") {
             e.insert("hors_vaisseau");
         }
-        if !self.boutons.is_empty() {
+        // Le sélecteur garde toujours un cran enfoncé : ce n'est pas un appui.
+        if self.boutons.keys().any(|b| !CRANS.contains(&b.1)) {
             e.insert("bouton");
         }
         for p in ["perso1", "perso2", "perso3", "perso4"] {
@@ -996,6 +1026,33 @@ mod tests {
             c.regles[0].si = vec![faux.into()];
             assert!(c.verifier().is_err(), "{faux}");
         }
+    }
+
+    #[test]
+    fn presets_au_selecteur_et_a_la_molette() {
+        use crate::config::Preset;
+        let (mut m, t) = moteur();
+        let nom = m.cfg.regles[0].nom.clone();
+        let p = |id: &str, b: Vec<Bouton>, lum: f32, oui: bool| Preset { id: id.into(), nom: id.into(), boutons: b, luminosite: lum, effets: [(format!("regle:{nom}"), oui), ("bp:supprime".into(), true)].into() };
+        m.cfg.presets = vec![p("combat", vec![(D, 20)], 1.0, true), p("discret", vec![(D, 21)], 0.2, false), p("croisiere", vec![], 0.6, true)];
+        m.cfg.preset_suivant = vec![(D, 10)];
+        m.cfg.preset_precedent = vec![(D, 9)];
+        m.cfg.verifier().unwrap();
+        let autres: Vec<bool> = m.cfg.regles[1..].iter().map(|r| r.actif).collect();
+        let etat = |m: &Moteur| (m.cfg.preset.clone(), m.cfg.luminosite, m.cfg.regles[0].actif);
+        assert!(m.geste(D, Geste::Deja(21), t), "le cran déjà choisi s'applique au démarrage");
+        assert_eq!(etat(&m), ("discret".into(), 0.2, false));
+        assert!(!m.etats(t).contains("bouton"), "un cran n'est pas un appui");
+        assert!(!m.geste(D, Geste::Bouton(21, false), t) && m.geste(D, Geste::Bouton(20, true), t));
+        assert_eq!(etat(&m), ("combat".into(), 1.0, true));
+        for (b, id) in [(9, "croisiere"), (10, "combat"), (10, "discret")] {
+            assert!(m.geste(D, Geste::Bouton(b, true), t));
+            assert_eq!(m.cfg.preset, id);
+        }
+        assert!(!m.geste(D, Geste::Deja(10), t) && !m.geste(D, Geste::Bouton(5, true), t));
+        assert_eq!(autres, m.cfg.regles[1..].iter().map(|r| r.actif).collect::<Vec<_>>(), "le reste ne bouge pas");
+        m.cfg.presets.clear();
+        assert!(!m.geste(D, Geste::Bouton(9, true), t) && !m.geste(D, Geste::Bouton(10, true), t));
     }
 
     #[test]

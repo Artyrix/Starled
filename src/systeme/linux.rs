@@ -1,5 +1,8 @@
 //! Linux : LED par usbfs, boutons par evdev.
-use crate::usb::Cote;
+use crate::{
+    entrees::{chapeau, part, Geste, AXES},
+    usb::Cote,
+};
 use std::{
     env, fs, io,
     io::Read,
@@ -126,8 +129,8 @@ fn numero(code: u16) -> Option<u16> {
     }
 }
 
-/// Lit les boutons d'un stick jusqu'à ce qu'il parte, ou que `f` rende faux.
-pub fn boutons(cote: Cote, f: &mut dyn FnMut(u16, bool) -> bool) -> bool {
+/// Lit un stick jusqu'à ce qu'il parte, ou que `f` rende faux.
+pub fn gestes(cote: Cote, f: &mut dyn FnMut(Geste) -> bool) -> bool {
     let chemin = || {
         for e in fs::read_dir("/sys/class/input").ok()?.flatten() {
             let n = e.file_name().into_string().ok()?;
@@ -138,19 +141,48 @@ pub fn boutons(cote: Cote, f: &mut dyn FnMut(u16, bool) -> bool) -> bool {
         }
         None
     };
-    if let Some(mut s) = chemin().and_then(|p| fs::File::open(p).ok()) {
-        let mut b = [0u8; 24]; // struct input_event sur 64 bits
-        while s.read_exact(&mut b).is_ok() {
-            let (typ, code) = (u16::from_ne_bytes([b[16], b[17]]), u16::from_ne_bytes([b[18], b[19]]));
-            let v = i32::from_ne_bytes([b[20], b[21], b[22], b[23]]);
-            if let (1, Some(n), 0 | 1) = (typ, numero(code), v) {
-                if !f(n, v == 1) {
-                    return false;
-                }
+    let Some(mut s) = chemin().and_then(|p| fs::File::open(p).ok()) else { return true };
+    let mut bornes = [(0i64, 65_535i64); AXES];
+    let mut avant = [-1.0f32; AXES];
+    // Le système n'annonce que les changements : on demande d'abord où en est chaque commande.
+    let mut b = [0u8; 96];
+    // SAFETY: EVIOCGKEY(96), tampon de cette taille.
+    if unsafe { libc::ioctl(s.as_raw_fd(), 0x8060_4518, b.as_mut_ptr()) } >= 0 {
+        let tenus = (0..768u16).filter(|c| b[(c / 8) as usize] >> (c % 8) & 1 == 1).filter_map(numero);
+        if !tenus.collect::<Vec<_>>().into_iter().all(|n| f(Geste::Deja(n))) {
+            return false;
+        }
+    }
+    for a in 0..AXES {
+        let mut i = [0i32; 6];
+        // SAFETY: EVIOCGABS(a), struct input_absinfo = six entiers.
+        if unsafe { libc::ioctl(s.as_raw_fd(), 0x8018_4540 + a as libc::c_ulong, i.as_mut_ptr()) } >= 0 && i[2] > i[1] {
+            bornes[a] = (i[1].into(), i[2].into());
+            avant[a] = part(i[0].into(), bornes[a].0, bornes[a].1);
+            if !f(Geste::Axe(a as u8, avant[a])) {
+                return false;
             }
         }
     }
-    true
+    let mut b = [0u8; 24]; // struct input_event sur 64 bits
+    while s.read_exact(&mut b).is_ok() {
+        let (typ, code) = (u16::from_ne_bytes([b[16], b[17]]), u16::from_ne_bytes([b[18], b[19]]));
+        let v = i32::from_ne_bytes([b[20], b[21], b[22], b[23]]);
+        let suite = match (typ, code) {
+            (1, _) if v < 2 => numero(code).is_none_or(|n| f(Geste::Bouton(n, v == 1))),
+            (3, 0..=7) => {
+                let a = code as usize;
+                let p = part(v.into(), bornes[a].0, bornes[a].1);
+                std::mem::replace(&mut avant[a], p) == p || f(Geste::Axe(a as u8, p))
+            }
+            (3, 0x10 | 0x11) => chapeau(code == 0x11, v).into_iter().all(&mut *f),
+            _ => true,
+        };
+        if !suite {
+            return false;
+        }
+    }
+    f(Geste::Parti)
 }
 
 pub fn dossier() -> PathBuf {

@@ -24,6 +24,7 @@ in the colours of your ship's manufacturer. And with blueprints, you can script 
   quantum travel, mining, self-destruct, on foot… Each one can be tried, changed or switched off.
 - **Blueprints**: connect blocks to write your own conditions and effects (see below).
 - **Conditions**: only if you hold a button, only while another effect is playing, only in a given game state, or the opposite.
+- **Presets**: one set of effects per notch of the selector on the base, or stepped through with its wheel.
 - **Animations** drawn step by step, LED by LED.
 - **23 manufacturer palettes**: lighting and start-up animation follow the ship you are flying.
 - **Everything is live**: change a colour, a wire or a duration and the joysticks follow at once.
@@ -35,6 +36,28 @@ in the colours of your ship's manufacturer. And with blueprints, you can script 
 The interface is available in **English, French, German and Spanish**; it follows your system, and you can change it in
 the settings. Translations live in [app/langues](app/langues): corrections and new languages are welcome.
 
+## No joystick? Try it anyway
+
+You do not need a SOL-R, or even the game, to have fun with Starled. Both sticks are drawn on screen, and their LEDs
+light up there exactly as the engine computes them.
+
+- **Build blueprints**: connect blocks, press *Run* on an event, and watch values move along the wires.
+- **Tune effects and animations**: change a colour or a duration, and *Test continuously* shows the result at once.
+- **Pretend to fly**: the *Test* page lets you choose a ship, drop its shields or launch a missile.
+- **Play Snake**: [The Snake?!](https://github.com/Artyrix/Starled/wiki/The-Snake) is a whole game made of blocks, and you can start it with the mouse.
+
+So go ahead: install it, break things, and share your `.led` files in an [issue](https://github.com/Artyrix/Starled/issues).
+Someone with the joysticks will be happy to see them light up.
+
+## Other joysticks
+
+Starled only knows the Thrustmaster SOL-R for now, but I am open to supporting other joysticks and devices.
+It will depend on demand: if people ask for one, I will look into it.
+
+The catch is hardware. Every device has its own way of driving its LEDs, and doing that without having it in my hands is hard.
+If you would like yours supported, [open an issue](https://github.com/Artyrix/Starled/issues) with its exact name,
+and tell me whether you could run tests on it.
+
 ## Documentation
 
 **[Open the wiki](https://github.com/Artyrix/Starled/wiki)**: everything step by step, with a picture at each step.
@@ -45,9 +68,11 @@ the settings. Translations live in [app/langues](app/langues): corrections and n
 | [Your first effect](https://github.com/Artyrix/Starled/wiki/Your-first-effect) | a red flash when you are hit, in two minutes |
 | [Your first blueprint](https://github.com/Artyrix/Starled/wiki/Your-first-blueprint) | a script that reacts when you fire, in eight steps |
 | [Conditions](https://github.com/Artyrix/Starled/wiki/Conditions) | if, then, else: buttons, effects being played, game states |
-| [All blocks](https://github.com/Artyrix/Starled/wiki/Blocks) | the 44 blocks, one by one: what for, how, inputs and outputs |
-| [Recipes](https://github.com/Artyrix/Starled/wiki/Recipes) | eight working scripts, explained |
+| [Axes, notches and presets](https://github.com/Artyrix/Starled/wiki/Axes-notches-presets) | stick, slider, selector, wheel: make them act on the LEDs |
+| [All blocks](https://github.com/Artyrix/Starled/wiki/Blocks) | the 54 blocks, one by one: what for, how, inputs and outputs |
+| [Recipes](https://github.com/Artyrix/Starled/wiki/Recipes) | eleven working scripts, explained |
 | [Troubleshooting](https://github.com/Artyrix/Starled/wiki/Troubleshooting) | when something does not light up |
+| [The Snake?!](https://github.com/Artyrix/Starled/wiki/The-Snake) | a playable Snake made only of blocks, to download |
 
 A shorter version is in the app (*Guide* tab) and [here](docs/guide.md), also in [German](docs/guide.de.md) and [Spanish](docs/guide.es.md).
 
@@ -62,7 +87,8 @@ A blueprint is a set of blocks joined by wires, as in Unreal Engine.
 - Everything is **live**: values show on the blocks and active wires light up.
   You can also fire an event or force a game value by hand, without the game running.
 - **Variables have a slider**, and a wire can drive them so they follow a result.
-- Eight examples are included, and a blueprint can be shared as a `.led` file: import it, or drop it on the canvas.
+- **Your hands count too**: stick, slider, hats and selector give values, and lists choose among several of them.
+- Eleven examples are included, and a blueprint can be shared as a `.led` file: import it, or drop it on the canvas.
 
 **New to this? See the documentation above: it starts from zero.**
 
@@ -101,8 +127,8 @@ virtual joystick that never changes, whatever port the real ones use. It copies 
 
 ## Requirements
 
-- One or two Thrustmaster SOL-R bases (USB `044f:0422` and `044f:042a`).
-- Star Citizen 5.0 or later, with telemetry enabled.
+- One or two Thrustmaster SOL-R bases (USB `044f:0422` and `044f:042a`). [None? You can still try it](#no-joystick-try-it-anyway).
+- Star Citizen 5.0 or later, with telemetry enabled, to follow the game.
 - Linux (x86-64) or Windows 10/11 (64-bit).
 
 ## Installation
@@ -169,6 +195,7 @@ Questions, bugs or privacy: [open an issue](https://github.com/Artyrix/Starled/i
   and the rate of fire is estimated from the weapon's name.
 - Self-destruct is inferred from the joystick button you teach it; the keyboard is not read.
 - *Factory lighting* restarts the joysticks over USB. No official reset command is known: if colours remain, unplug them once.
+- On Windows, reading the axes, the hat and the selector has not been tried on a real PC yet.
 - The D1/D2 indicators blink on every change: that is the joystick's own firmware.
 
 ## Development
@@ -186,6 +213,7 @@ Questions, bugs or privacy: [open an issue](https://github.com/Artyrix/Starled/i
 | `src/page/` | the interface, no framework and no build step |
 | `src/page/guide.js` | the guide, for the app and for `docs/guide*.md` (`node docs/faire-guide.mjs`) |
 | `docs/wiki-textes.mjs` | the wiki's texts; the same command writes `docs/wiki/`, and `docs/publier-wiki.sh` publishes it |
+| `docs/the-snake.py` | writes the two Snake files of the wiki; `tests/snake.rs` has robots play them |
 | `app/` | the desktop app (Electron): tray, panel, window, installers |
 
 ## Credits and licence

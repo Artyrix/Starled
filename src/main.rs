@@ -275,6 +275,8 @@ async fn suivre(page: Option<&str>, moteur: bool) -> Result<(), String> {
     let mut relie = false;
     let mut dernier = serde_json::Value::Null;
     let mut appuis = 0u64;
+    // Changements de preset faits depuis un joystick, pour que la page suive.
+    let mut presets = 0u64;
     // STARLED_JOURNAL=1 : note chaque changement d'état, pour comprendre ce que le jeu envoie.
     let suivi = env::var_os("STARLED_JOURNAL").is_some();
     let mut avant = std::collections::HashSet::new();
@@ -304,11 +306,14 @@ async fn suivre(page: Option<&str>, moteur: bool) -> Result<(), String> {
                     }
                 }
             }
-            Some((b, v)) = boutons.recv() => {
-                m.bouton(b, v, Instant::now());
-                if v {
+            Some((c, g)) = boutons.recv() => {
+                if m.geste(c, g, Instant::now()) {
+                    presets += 1;
+                    a_sauver.get_or_insert(Instant::now());
+                }
+                if let entrees::Geste::Bouton(n, true) = g {
                     appuis += 1;
-                    dernier = serde_json::json!([appuis, b.0, b.1]);
+                    dernier = serde_json::json!([appuis, c, n]);
                 }
             }
             Some((classe, auto)) = destructions.recv() => {
@@ -433,7 +438,7 @@ async fn suivre(page: Option<&str>, moteur: bool) -> Result<(), String> {
             en_cours.sort_unstable();
             let h = |i: &Image| i.values().map(|[r, v, b]| format!("{r:02x}{v:02x}{b:02x}")).collect::<Vec<_>>();
             let t = serde_json::json!({
-                "g": h(&img[0]), "d": h(&img[1]), "etats": e, "effets": en_cours, "bouton": dernier, "relie": relie, "simu": simu.is_some(),
+                "g": h(&img[0]), "d": h(&img[1]), "etats": e, "effets": en_cours, "bouton": dernier, "axes": m.axes_json(), "preset": [presets, m.cfg.preset], "relie": relie, "simu": simu.is_some(),
                 "vaisseau": m.s.vaisseau, "marque": m.marque(), "usine": rendus, "unique": virt, "erreur": if panne.is_empty() { &erreur } else { &panne }, "bp": m.observation,
                 "sticks": cibles.each_ref().map(|c| c.erreur.lock().unwrap().clone()),
                 "alim": cibles.each_ref().map(|c| c.alim.lock().unwrap().clone()),

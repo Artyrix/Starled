@@ -14,10 +14,12 @@ Starled lights your Thrustmaster SOL-R joysticks with what happens to your ship 
 | Make a first effect, in two minutes | [Your first effect](Your-first-effect.md) |
 | Make a first script with blocks | [Your first blueprint](Your-first-blueprint.md) |
 | React only if a button is held or another effect is playing | [Conditions: if, then, else](Conditions.md) |
+| Change mood by turning a selector on the base | [Axes, notches and presets](Axes-notches-presets.md) |
 | Know what a block does | [All blocks](Blocks.md) |
 | Start from a working example | [Recipes](Recipes.md) |
 | See everything the game can report | [Everything the game reports](Game-signals.md) |
 | Fix a problem | [Troubleshooting](Troubleshooting.md) |
+| See how far blueprints can go | [The Snake?!](The-Snake.md) |
 
 ## The idea in three sentences
 

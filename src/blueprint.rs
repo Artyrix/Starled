@@ -7,6 +7,7 @@ use crate::{
     anim::{position, ANIMS, ANNEAU},
     config::{leds, zone_connue, Cotes, Regle},
     palette::{Couleur, Palette, MARQUES},
+    entrees::{AXES, CHAPEAU, CRANS},
     signaux::genre,
     usb::Cote,
 };
@@ -47,15 +48,20 @@ const R: Sortie = ("r", "", 'n');
 const OUI: Sortie = ("r", "", 'b');
 const ZONES: Reglage = ("zones", "LED", "zones", "[\"pouce\",\"logo\",\"anneau\",\"boutons_gauche\",\"boutons_droite\"]");
 const COTE: Reglage = ("cote", "Stick", "choix:deux=Les deux|gauche=Gauche|droite=Droite", "deux");
+const COTE1: Reglage = ("cote", "Stick", "choix:gauche=Gauche|droite=Droite", "droite");
 const ORDRE: Reglage = ("ordre", "Couche", "entier", "0");
 
 pub const GENRES: &[Genre] = &[
     g!("evt", "Évènement du jeu", "Évènements", "Part une fois, à l'instant où le jeu signale l'évènement.", [], [SUITE], [("signal", "", "signal:p", "degat_bouclier")]),
     g!("debut", "État qui change", "Évènements", "Part quand un état du jeu commence, puis quand il finit.", [], [("go", "Commence", 'x'), ("fin", "Finit", 'x')], [("signal", "", "signal:e", "boost")]),
     g!("front", "Condition qui bascule", "Évènements", "Part à l'instant où la condition devient vraie, ou redevient fausse.", [("si", "Condition", 'b', "0")], [("go", "Devient vraie", 'x'), ("fin", "Devient fausse", 'x')], []),
-    g!("bouton", "Bouton du joystick", "Évènements", "Clique sur Apprendre puis appuie sur le bouton voulu. L'outil le regarde, il n'appuie jamais à ta place.", [], [("go", "Appuyé", 'x'), ("fin", "Relâché", 'x'), ("tenu", "Tenu", 'b')], [("b", "", "bouton", "")]),
+    g!("bouton", "Bouton du joystick", "Joystick", "Clique sur Apprendre puis appuie sur le bouton voulu. L'outil le regarde, il n'appuie jamais à ta place.", [], [("go", "Appuyé", 'x'), ("fin", "Relâché", 'x'), ("tenu", "Tenu", 'b')], [("b", "", "bouton", "")]),
     g!("chaque", "Toutes les…", "Évènements", "Part à intervalle régulier, tant que « Actif » est vrai.", [("si", "Actif", 'b', "1"), ("s", "Secondes", 'n', "1")], [SUITE], []),
     g!("lancement", "Au démarrage", "Évènements", "Part une fois, quand le blueprint se met en marche.", [], [SUITE], []),
+
+    g!("axe", "Axe du joystick", "Joystick", "Manche, torsion, curseur… Clique sur Apprendre puis bouge-le. « Position » va de 0 à 1, « Depuis le centre » de −1 à 1.", [("m", "Zone morte", 'n', "0.05")], [("r", "Position", 'n'), ("c", "Depuis le centre", 'n')], [("a", "", "axe", ""), ("inv", "Inverser", "coche", "0")]),
+    g!("chapeau", "Chapeau", "Joystick", "Le chapeau de droite de la poignée (40) : une action par direction, et une condition tant qu'elle est tenue. Celui de gauche (30) envoie des boutons : prends « Bouton du joystick ».", [], [("h", "Haut", 'x'), ("d", "Droite", 'x'), ("b", "Bas", 'x'), ("g", "Gauche", 'x'), ("th", "Haut tenu", 'b'), ("td", "Droite tenue", 'b'), ("tb", "Bas tenu", 'b'), ("tg", "Gauche tenue", 'b')], [COTE1]),
+    g!("cran", "Sélecteur à crans", "Joystick", "Le sélecteur de la base (boutons 20 à 23). Donne son cran, de 1 à 4, même s'il n'a pas bougé depuis le démarrage.", [], [("go", "Change", 'x'), ("r", "Cran", 'n')], [COTE1]),
 
     g!("etat", "État du jeu", "Jeu", "Vrai tant que l'état dure.", [], [OUI], [("signal", "", "signal:e", "aux_commandes")]),
     g!("encours", "Effet en cours", "Jeu", "Vrai tant qu'un effet ou un autre blueprint joue. « Délai » le garde vrai quelques secondes après la fin.", [("s", "Délai", 'n', "0")], [("go", "Commence", 'x'), ("fin", "Finit", 'x'), ("r", "", 'b')], [("effet", "", "effet", "")]),
@@ -80,6 +86,14 @@ pub const GENRES: &[Genre] = &[
     g!("hasard", "Au hasard", "Déroulé", "Part par A ou par B, au tirage.", [GO, ("k", "Chance de A", 'n', "0.5")], [("a", "A", 'x'), ("b", "B", 'x')], []),
     g!("mettre", "Changer une variable", "Déroulé", "Garde un nombre en mémoire sous un nom.", [GO, ("v", "Valeur", 'n', "1")], [SUITE], [("var", "Nom", "var", "compteur")]),
     g!("ajouter", "Ajouter à une variable", "Déroulé", "Ajoute (ou retire, si négatif) puis reste entre les deux bornes.", [GO, ("v", "Ajouter", 'n', "1"), ("min", "Minimum", 'n', "0"), ("max", "Maximum", 'n', "10")], [SUITE], [("var", "Nom", "var", "compteur")]),
+
+    g!("rang", "Avancer dans une liste", "Listes", "Pour une molette qui fait un appui à chaque cran : retient la place où tu en es, de 1 au nombre de places.", [("plus", "Suivant", 'x', ""), ("moins", "Précédent", 'x', ""), ("zero", "Revenir à 1", 'x', ""), ("n", "Nombre de places", 'n', "4")], [("go", "Change", 'x'), ("r", "Place", 'n')], [("tour", "Repartir au début", "coche", "1")]),
+    g!("aiguille", "Aiguiller", "Listes", "Envoie l'action vers la sortie qui porte ce numéro.", [GO, ("i", "Place", 'n', "1")], [("1", "1", 'x'), ("2", "2", 'x'), ("3", "3", 'x'), ("4", "4", 'x'), ("5", "5", 'x'), ("6", "6", 'x'), ("7", "7", 'x'), ("8", "8", 'x')], []),
+    g!("parmi", "Nombre dans une liste", "Listes", "Donne le nombre rangé à cette place.", [("i", "Place", 'n', "1"), ("v1", "1", 'n', "1"), ("v2", "2", 'n', "2"), ("v3", "3", 'n', "3"), ("v4", "4", 'n', "4"), ("v5", "5", 'n', "5"), ("v6", "6", 'n', "6"), ("v7", "7", 'n', "7"), ("v8", "8", 'n', "8")], [R], []),
+    g!("parmi_c", "Couleur dans une liste", "Listes", "Donne la couleur rangée à cette place.", [("i", "Place", 'n', "1"), ("v1", "1", 'c', "@base"), ("v2", "2", 'c', "@accent1"), ("v3", "3", 'c', "@vif"), ("v4", "4", 'c', "@critique"), ("v5", "5", 'c', ""), ("v6", "6", 'c', ""), ("v7", "7", 'c', ""), ("v8", "8", 'c', "")], [("r", "", 'c')], []),
+    g!("l_ajoute", "Ajouter à une liste", "Listes", "Range un nombre dans une liste qui grandit, jusqu'à 200 nombres.", [GO, ("v", "Nombre", 'n', "1")], [SUITE], [("liste", "Nom", "liste", "liste"), ("ou", "", "choix:fin=À la fin|debut=Au début", "fin")]),
+    g!("l_retire", "Retirer d'une liste", "Listes", "Enlève un nombre de la liste, ou la vide. « Retiré » garde le dernier nombre enlevé.", [GO], [SUITE, ("v", "Retiré", 'n')], [("liste", "Nom", "liste", "liste"), ("ou", "", "choix:debut=Le premier|fin=Le dernier|tout=Tout", "debut")]),
+    g!("l_lit", "Lire une liste", "Listes", "Le nombre à cette place, combien il y en a, et si la liste contient le nombre cherché.", [("i", "Place", 'n', "1"), ("x", "Nombre cherché", 'n', "0")], [("r", "Nombre", 'n'), ("n", "Combien", 'n'), ("la", "Contient", 'b')], [("liste", "Nom", "liste", "liste")]),
 
     g!("lire", "Variable", "Nombres", "Un nombre gardé en mémoire. Règle-le au curseur, ou branche un fil sur « Valeur » pour qu'il suive un résultat.", [("v", "Valeur", 'n', "0")], [R], [("var", "", "var", "compteur"), ("min", "Minimum", "borne", "0"), ("max", "Maximum", "borne", "1")]),
     g!("calcul", "Calcul", "Nombres", "Opération entre deux nombres.", [("a", "A", 'n', "0"), ("b", "B", 'n', "1")], [R], [("op", "", "choix:+=A + B|-=A − B|*=A × B|/=A ÷ B|min=Le plus petit|max=Le plus grand|%=Reste de A ÷ B|^=A puissance B", "+")]),
@@ -178,6 +192,14 @@ impl Noeud {
         }
     }
 
+    fn axe(&self) -> Option<(Cote, u8)> {
+        serde_json::from_value(self.p.get("a")?.clone()).ok().filter(|a: &(Cote, u8)| (a.1 as usize) < AXES)
+    }
+
+    fn stick(&self) -> Cote {
+        if self.texte("cote") == "gauche" { Cote::Gauche } else { Cote::Droite }
+    }
+
     fn bouton(&self) -> Option<(Cote, u16)> {
         serde_json::from_value(self.p.get("b")?.clone()).ok()
     }
@@ -205,6 +227,7 @@ impl Blueprint {
                     "anim" => anim_connue(v),
                     "couleur" => couleur(v).is_some(),
                     "zones" => n.zones().iter().all(|z| zone_connue(z)),
+                    "axe" => n.p.get("a").is_none_or(|a| a.is_null() || n.axe().is_some()),
                     "bouton" => n.p.get("b").is_none_or(|b| b.is_null() || n.bouton().is_some()),
                     c => c.strip_prefix("choix:").is_none_or(|c| {
                         // « <=A » : l'identifiant s'arrête au premier « = » suivi d'un texte.
@@ -281,7 +304,7 @@ fn choix(c: &str) -> impl Iterator<Item = &str> {
 
 /// Blocs dont les sorties de donnée viennent de leur mémoire, pas de leurs entrées.
 fn memoire(t: &str) -> bool {
-    matches!(t, "repeter" | "bascule" | "jouer" | "lire")
+    matches!(t, "repeter" | "bascule" | "jouer" | "lire" | "rang" | "l_retire")
 }
 
 pub fn compatibles(de: char, vers: char) -> bool {
@@ -310,6 +333,7 @@ pub struct Monde<'a> {
     /// Dernier instant de chaque évènement.
     pub debut: &'a HashMap<&'static str, Instant>,
     pub boutons: &'a HashMap<(Cote, u16), Instant>,
+    pub axes: &'a HashMap<(Cote, u8), f32>,
     pub effets: &'a EnCours,
     pub coeur: f32,
     pub cadence: f32,
@@ -374,6 +398,7 @@ struct Etat {
 pub struct Marche {
     lance: bool,
     vars: BTreeMap<String, f32>,
+    listes: BTreeMap<String, Vec<f32>>,
     /// Dernière valeur donnée par le curseur : elle ne s'impose que quand il bouge.
     reglees: BTreeMap<String, f32>,
     etats: HashMap<u32, Etat>,
@@ -441,7 +466,7 @@ impl Marche {
                 v.insert(format!("{}.{}", bp.noeuds[i].id, s.0), x);
             }
         }
-        serde_json::json!({ "id": bp.id, "v": v, "tops": recents, "vars": self.vars, "trop": self.trop })
+        serde_json::json!({ "id": bp.id, "v": v, "tops": recents, "vars": self.vars, "listes": self.listes, "trop": self.trop })
     }
 }
 
@@ -556,6 +581,46 @@ impl<'a> Calcul<'a> {
             "valeur" if w.test.is_some() => if s == "la" { b(true) } else { V::N(w.test.map_or(0.0, essai_valeur)) },
             "mesure" if w.test.is_some() => V::N(if n.texte("quoi") == "coeur" { 1.25 } else { 8.0 }),
             "marque" | "vaisseau" if w.test.is_some() => b(true),
+            "axe" => {
+                let brut = if let Some(f) = self.m.forces.get(&n.id) { *f } else if let Some(t) = w.test { essai_valeur(t) } else {
+                    // Débranché ou pas encore appris : au centre.
+                    n.axe().and_then(|a| w.axes.get(&a)).copied().unwrap_or(0.5)
+                };
+                let v = if n.nombre("inv") > 0.5 { 1.0 - brut } else { brut };
+                if s == "r" {
+                    V::N(v)
+                } else {
+                    let (x, m) = (v * 2.0 - 1.0, self.n(i, "m").clamp(0.0, 0.95));
+                    V::N(x.signum() * ((x.abs() - m) / (1.0 - m)).max(0.0))
+                }
+            }
+            "chapeau" => {
+                let k = match s { "th" => 0, "td" => 1, "tb" => 2, _ => 3 };
+                b(w.test.map_or_else(|| w.boutons.contains_key(&(n.stick(), CHAPEAU + k)), |t| t.rem_euclid(4.0) as u16 == k))
+            }
+            // Entre deux crans, aucun n'est enfoncé : on garde le dernier.
+            "cran" => V::N(match w.test {
+                Some(t) => (t / 2.0).floor().rem_euclid(4.0) + 1.0,
+                None => CRANS.zip(1u8..).find(|(c, _)| w.boutons.contains_key(&(n.stick(), *c))).map_or_else(|| self.m.etats.get(&n.id).map_or(0.0, |e| e.n), |(_, k)| k as f32),
+            }),
+            "rang" => {
+                let nb = self.n(i, "n").round().clamp(1.0, 200.0);
+                V::N(self.m.etats.get(&n.id).map_or(1.0, |e| e.n + 1.0).min(nb))
+            }
+            "parmi" | "parmi_c" => {
+                let k = self.n(i, "i").round().clamp(1.0, 8.0) as usize - 1;
+                self.entree(i, ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"][k])
+            }
+            "l_retire" => V::N(self.m.etats.get(&n.id).map_or(0.0, |e| e.n)),
+            "l_lit" => {
+                let (k, x) = (self.n(i, "i").round(), self.n(i, "x"));
+                let l = self.m.listes.get(n.texte("liste")).map_or(&[][..], |l| l);
+                match s {
+                    "n" => V::N(l.len() as f32),
+                    "la" => b(l.iter().any(|v| (v - x).abs() < 0.01)),
+                    _ => V::N(if k >= 1.0 { l.get(k as usize - 1).copied().unwrap_or(0.0) } else { 0.0 }),
+                }
+            }
             "bouton" => b(self.m.forces.contains_key(&n.id) || n.bouton().is_some_and(|x| w.boutons.contains_key(&x))),
             "encours" => {
                 let plus = Duration::from_secs_f32(self.n(i, "s").clamp(0.0, 60.0));
@@ -776,6 +841,29 @@ impl<'a> Calcul<'a> {
                         top = Some(if v { "go" } else { "fin" });
                     }
                 }
+                "chapeau" => {
+                    let v = ["th", "td", "tb", "tg"].map(|s| self.sortie(i, s).n() > 0.5);
+                    let bits = v.iter().enumerate().map(|(k, v)| (*v as u8) << k).sum::<u8>();
+                    let e = self.m.etats.entry(n.id).or_default();
+                    let avant = std::mem::replace(&mut e.n, bits as f32) as u8;
+                    let connu = e.oui.replace(true).is_some();
+                    for (_, s) in ["h", "d", "b", "g"].into_iter().enumerate().filter(|(k, _)| connu && (bits & !avant) >> k & 1 == 1) {
+                        self.fixe.clear();
+                        self.part(&mut file, i, s);
+                        self.vider(&mut file);
+                    }
+                }
+                "cran" => {
+                    let v = self.sortie(i, "r").n();
+                    let e = self.m.etats.entry(n.id).or_default();
+                    // La première position lue n'est pas un changement.
+                    if std::mem::replace(&mut e.n, v) != v && e.oui.is_some() {
+                        top = Some("go");
+                    }
+                    if v > 0.0 {
+                        e.oui = Some(true);
+                    }
+                }
                 "chaque" => {
                     let (si, s) = (self.oui(i, "si"), self.n(i, "s").max(0.02));
                     let e = self.m.etats.entry(n.id).or_default();
@@ -890,6 +978,55 @@ impl<'a> Calcul<'a> {
                 self.m.tirage = self.m.tirage.wrapping_add(1);
                 let g = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
                 self.part(file, i, if hasard(self.m.tirage, g) < k { "a" } else { "b" });
+            }
+            "aiguille" => {
+                let k = self.n(i, "i").round();
+                if (1.0..=8.0).contains(&k) {
+                    self.part(file, i, ["1", "2", "3", "4", "5", "6", "7", "8"][k as usize - 1]);
+                }
+            }
+            "rang" => {
+                let nb = self.n(i, "n").round().clamp(1.0, 200.0);
+                let tour = n.nombre("tour") > 0.5;
+                let x = self.m.etats.entry(id).or_default();
+                let avant = x.n.min(nb - 1.0);
+                x.n = match e {
+                    "zero" => 0.0,
+                    "plus" if avant + 1.0 >= nb => if tour { 0.0 } else { avant },
+                    "plus" => avant + 1.0,
+                    _ if avant < 1.0 => if tour { nb - 1.0 } else { 0.0 },
+                    _ => avant - 1.0,
+                };
+                let change = x.n != avant;
+                self.fixe.clear();
+                if change {
+                    self.part(file, i, "go");
+                }
+            }
+            "l_ajoute" => {
+                let v = self.n(i, "v");
+                let nom = n.texte("liste");
+                if self.m.listes.len() < 50 || self.m.listes.contains_key(nom) {
+                    let l = self.m.listes.entry(nom.to_owned()).or_default();
+                    if l.len() < 200 {
+                        l.insert(if n.texte("ou") == "debut" { 0 } else { l.len() }, v);
+                    }
+                }
+                self.fixe.clear();
+                self.part(file, i, "go");
+            }
+            "l_retire" => {
+                let ou = n.texte("ou");
+                let v = self.m.listes.get_mut(n.texte("liste")).and_then(|l| match ou {
+                    "tout" => { l.clear(); None }
+                    "fin" => l.pop(),
+                    _ => (!l.is_empty()).then(|| l.remove(0)),
+                });
+                if let Some(v) = v {
+                    self.m.etats.entry(id).or_default().n = v;
+                }
+                self.fixe.clear();
+                self.part(file, i, "go");
             }
             "mettre" | "ajouter" => {
                 let v = self.n(i, "v");
@@ -1061,6 +1198,79 @@ mod tests {
             m.bouton(bouton, true, ms(t, 20));
             assert!((1..60).any(|k| eclaire(&m.images(ms(t, 20 + k * 20)).0)), "{nom} n'allume rien");
         }
+    }
+
+    fn vars(m: &Moteur, k: &str) -> f64 {
+        m.observation["vars"][k].as_f64().unwrap_or(-1.0)
+    }
+
+    fn regarde(m: &mut Moteur, t: Instant) {
+        m.suivre(Some(Suivi { id: "a".into(), ..Default::default() }), t);
+        m.images(t);
+    }
+
+    #[test]
+    fn axe_chapeau_et_selecteur() {
+        use crate::entrees::Geste;
+        let j = serde_json::json!([
+            n(1, "axe", serde_json::json!({ "a": ["droite", 2] })), n(2, "lire", serde_json::json!({ "var": "pos" })), n(3, "lire", serde_json::json!({ "var": "centre" })),
+            n(4, "cran", serde_json::json!({ "cote": "gauche" })), n(5, "lire", serde_json::json!({ "var": "cran" })),
+            n(6, "ajouter", serde_json::json!({ "var": "change" })),
+            n(7, "chapeau", serde_json::json!({})), n(8, "ajouter", serde_json::json!({ "var": "haut" })), n(9, "ajouter", serde_json::json!({ "var": "droite" })),
+        ]);
+        let (mut m, t) = moteur(bp(j, serde_json::json!([l(1, "r", 2, "v"), l(1, "c", 3, "v"), l(4, "r", 5, "v"), l(4, "go", 6, "go"), l(7, "h", 8, "go"), l(7, "d", 9, "go")])));
+        let (g, d) = (Cote::Gauche, Cote::Droite);
+        regarde(&mut m, ms(t, 20));
+        assert_eq!((vars(&m, "pos"), vars(&m, "centre"), vars(&m, "cran")), (0.5, 0.0, 0.0), "débranché : au centre");
+        m.geste(g, Geste::Deja(22), ms(t, 30));
+        m.geste(d, Geste::Axe(2, 1.0), ms(t, 30));
+        regarde(&mut m, ms(t, 40));
+        assert_eq!((vars(&m, "pos"), vars(&m, "centre"), vars(&m, "cran"), vars(&m, "change")), (1.0, 1.0, 3.0, -1.0), "cran connu dès le départ, sans évènement");
+        m.geste(g, Geste::Bouton(22, false), ms(t, 50));
+        m.geste(d, Geste::Axe(2, 0.51), ms(t, 50));
+        regarde(&mut m, ms(t, 60));
+        assert_eq!((vars(&m, "cran"), vars(&m, "centre")), (3.0, 0.0), "entre deux crans, puis dans la zone morte");
+        m.geste(g, Geste::Bouton(23, true), ms(t, 70));
+        for x in crate::entrees::chapeau(true, -1).into_iter().chain(crate::entrees::chapeau(false, 1)) {
+            m.geste(d, x, ms(t, 70));
+        }
+        regarde(&mut m, ms(t, 80));
+        regarde(&mut m, ms(t, 100));
+        assert_eq!((vars(&m, "cran"), vars(&m, "change"), vars(&m, "haut"), vars(&m, "droite")), (4.0, 1.0, 1.0, 1.0), "une diagonale fait les deux");
+        m.geste(d, Geste::Parti, ms(t, 110));
+        regarde(&mut m, ms(t, 120));
+        assert_eq!(vars(&m, "pos"), 0.5);
+    }
+
+    #[test]
+    fn molette_et_listes() {
+        let j = serde_json::json!([
+            n(1, "bouton", serde_json::json!({ "b": ["droite", 10] })), n(2, "bouton", serde_json::json!({ "b": ["droite", 9] })),
+            n(3, "rang", serde_json::json!({ "n": 3 })), n(4, "parmi", serde_json::json!({ "v1": 10, "v2": 20, "v3": 30 })), n(5, "lire", serde_json::json!({ "var": "choix" })),
+            n(6, "l_ajoute", serde_json::json!({ "liste": "vus" })), n(7, "l_lit", serde_json::json!({ "liste": "vus", "x": 20 })), n(8, "lire", serde_json::json!({ "var": "combien" })),
+            n(9, "aiguille", serde_json::json!({})), n(10, "l_retire", serde_json::json!({ "liste": "vus" })), n(11, "lire", serde_json::json!({ "var": "retire" })), n(12, "lire", serde_json::json!({ "var": "contient" })),
+        ]);
+        let (mut m, t) = moteur(bp(j, serde_json::json!([
+            l(1, "go", 3, "plus"), l(2, "go", 3, "moins"), l(3, "r", 4, "i"), l(4, "r", 5, "v"), l(3, "go", 6, "go"), l(4, "r", 6, "v"), l(7, "n", 8, "v"), l(7, "la", 12, "v"),
+            // Revenu à la place 1 : retire le plus ancien.
+            l(6, "go", 9, "go"), l(3, "r", 9, "i"), l(9, "1", 10, "go"), l(10, "v", 11, "v"),
+        ])));
+        let mut x = 0;
+        let mut tourne = |m: &mut Moteur, b: u16| {
+            x += 100;
+            m.bouton((Cote::Droite, b), true, ms(t, x));
+            regarde(m, ms(t, x + 20));
+            m.bouton((Cote::Droite, b), false, ms(t, x + 40));
+            regarde(m, ms(t, x + 60));
+            regarde(m, ms(t, x + 80));
+            (vars(m, "choix"), vars(m, "combien"))
+        };
+        assert_eq!([10, 10].map(|b| tourne(&mut m, b)), [(20.0, 1.0), (30.0, 2.0)]);
+        assert_eq!(vars(&m, "contient"), 1.0);
+        assert_eq!(tourne(&mut m, 10), (10.0, 2.0), "revient au début ; un ajouté, un retiré");
+        assert_eq!((vars(&m, "retire"), vars(&m, "contient")), (20.0, 0.0));
+        assert_eq!(tourne(&mut m, 9), (30.0, 3.0), "avant la première, la dernière");
+        assert_eq!(m.observation["listes"]["vus"], serde_json::json!([30.0, 10.0, 30.0]));
     }
 
     #[test]

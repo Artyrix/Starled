@@ -15,6 +15,26 @@ export const DETAILS = {
     "Un métronome. La première action part dès qu'‹Actif› devient vrai, puis une toutes les ‹Secondes›. Quand ‹Actif› est faux, il s'arrête et repart de zéro la fois suivante."],
   lancement: ["Leaves once when Starled starts, when you switch the blueprint on, or when you click ‹Relancer›. Mostly used with ‹Changer une variable› to set a starting value.",
     "Part une fois au lancement de Starled, quand tu actives le blueprint, ou quand tu cliques sur ‹Relancer›. Sert surtout avec ‹Changer une variable› pour donner une valeur de départ."],
+  axe: ["Click ‹Apprendre›, then move what you want to use: stick, twist, base slider. ‹Position› goes from 0 to 1 and suits an opacity or a color mix. ‹Depuis le centre› goes from −1 to 1, with 0 in the middle: use it for the stick, whose resting place is the center. ‹Zone morte› ignores small movements around it. If the joystick is unplugged, the axis reads as centered. *Since 0.11.0.*",
+    "Clique sur ‹Apprendre›, puis bouge ce que tu veux utiliser : manche, torsion, curseur de la base. ‹Position› va de 0 à 1 et convient à une opacité ou à un mélange de couleurs. ‹Depuis le centre› va de −1 à 1, avec 0 au milieu : prends-la pour le manche, qui revient toujours au centre. ‹Zone morte› ignore les petits mouvements autour. Joystick débranché : l'axe est vu au centre. *Depuis la 0.11.0.*"],
+  chapeau: ["For the right hat on the grip, marked 40. Pushed diagonally, it gives two directions at once. The left hat, marked 30, sends plain buttons (30 pressed, 31 left, 32 up, 33 right, 34 down): use ‹Bouton du joystick› for it, as {{lien:snake}} does. *Since 0.11.0.*",
+    "Pour le chapeau de droite de la poignée, marqué 40. Poussé en diagonale, il donne deux directions à la fois. Celui de gauche, marqué 30, envoie de simples boutons (30 appuyé, 31 gauche, 32 haut, 33 droite, 34 bas) : prends ‹Bouton du joystick› pour lui, comme dans {{lien:snake}}. *Depuis la 0.11.0.*"],
+  cran: ["The rotary selector at the bottom right of the base always sits on one of four notches. ‹Cran› gives its number at any time, including right after startup. ‹Change› leaves when you turn it. Connect ‹Cran› to ‹Place› on a list block to give each notch its own color or speed. To switch whole sets of effects, {{lien:notches}} is simpler. *Since 0.11.0.*",
+    "Le sélecteur en bas à droite de la base est toujours sur un de ses quatre crans. ‹Cran› donne son numéro à tout moment, même juste après le démarrage. ‹Change› part quand tu le tournes. Relie ‹Cran› à ‹Place› sur un bloc de liste pour donner à chaque cran sa couleur ou sa vitesse. Pour changer tout un ensemble d'effets, {{lien:notches}} est plus simple. *Depuis la 0.11.0.*"],
+  rang: ["The wheel at the bottom left of the base has no position of its own: each notch is one short press of button 9 or 10. This block does the counting. Connect one button to ‹Suivant›, the other to ‹Précédent›, and use ‹Place› with a list. ‹Repartir au début› decides what happens after the last place. *Since 0.11.0.*",
+    "La molette en bas à gauche de la base n'a pas de position à elle : chaque cran est un court appui sur le bouton 9 ou 10. Ce bloc compte à sa place. Relie un bouton à ‹Suivant›, l'autre à ‹Précédent›, et sers-toi de ‹Place› avec une liste. ‹Repartir au début› décide de ce qui se passe après la dernière. *Depuis la 0.11.0.*"],
+  aiguille: ["Like ‹Si… sinon›, with eight ways out instead of two. The action leaves by the output whose number is on ‹Place›; outside 1 to 8, nothing leaves. *Since 0.11.0.*",
+    "Comme ‹Si… sinon›, avec huit sorties au lieu de deux. L'action part par la sortie dont le numéro est sur ‹Place› ; en dehors de 1 à 8, rien ne part. *Depuis la 0.11.0.*"],
+  parmi: ["Eight numbers in a row, and ‹Place› picks one. Below 1 it gives the first, above 8 the last. Each line can also receive a wire. *Since 0.11.0.*",
+    "Huit nombres rangés, et ‹Place› en choisit un. En dessous de 1 il donne le premier, au-dessus de 8 le dernier. Chaque ligne peut aussi recevoir un fil. *Depuis la 0.11.0.*"],
+  parmi_c: ["The same with colors. Connected to ‹Sélecteur à crans›, it gives one color per notch. With ‹Position de la LED›, it can even give one color per LED. *Since 0.11.0.*",
+    "La même chose avec des couleurs. Relié à ‹Sélecteur à crans›, il donne une couleur par cran. Avec ‹Position de la LED›, il peut même donner une couleur par LED. *Depuis la 0.11.0.*"],
+  l_ajoute: ["A real list, that grows as you add to it. Every block with the same name works on the same list, inside this blueprint. Beyond 200 numbers, additions are ignored. Like variables, lists start empty each time Starled starts. *Since 0.11.0.*",
+    "Une vraie liste, qui grandit à mesure que tu y ajoutes. Tous les blocs qui portent le même nom travaillent sur la même liste, dans ce blueprint. Au-delà de 200 nombres, les ajouts sont ignorés. Comme les variables, les listes sont vides à chaque démarrage. *Depuis la 0.11.0.*"],
+  l_retire: ["Takes away the first number, the last one, or everything. Adding at the end and removing the first keeps only the latest events. The action goes on even if the list was already empty. *Since 0.11.0.*",
+    "Enlève le premier nombre, le dernier, ou tout. Ajouter à la fin et retirer le premier permet de ne garder que les derniers évènements. L'action continue même si la liste était déjà vide. *Depuis la 0.11.0.*"],
+  l_lit: ["Three answers at once: the number at ‹Place› (the first is 1, and 0 comes out if there is nothing there), how many there are, and whether ‹Nombre cherché› is somewhere in the list. Worked out LED by LED, ‹Contient› can draw a whole shape: this is how {{lien:snake}} shows the snake. *Since 0.11.0.*",
+    "Trois réponses à la fois : le nombre à cette ‹Place› (le premier est 1, et il sort 0 s'il n'y a rien), combien il y en a, et si le ‹Nombre cherché› est quelque part dans la liste. Calculé LED par LED, ‹Contient› peut dessiner toute une forme : c'est ainsi que {{lien:snake}} montre le serpent. *Depuis la 0.11.0.*"],
   etat: ["The most used block. Connect it to ‹Actif› on ‹Allumer› or ‹Animer› and the light stays on for as long as the state lasts. All states are listed in {{lien:signals}}.",
     "Le bloc le plus utilisé. Relie-le à ‹Actif› sur ‹Allumer› ou ‹Animer› : la lumière reste tant que l'état dure. Tous les états sont dans {{lien:signals}}."],
   encours: ["Tells you whether another effect or blueprint is lighting LEDs right now. Its red output is a condition; ‹Commence› and ‹Finit› are actions. ‹Délai› keeps it true for a few seconds after the end: useful with short flashes, so that you have time to press a button. An effect that is hidden by another one with a higher priority still counts as playing; one that is switched off does not.",
@@ -111,6 +131,12 @@ export const RECETTES = {
     "Un bouton, deux positions : ‹Bascule› retient celle où tu es et garde l'ambiance allumée. **D'abord :** apprends ton bouton."],
   "Feu de camp": ["‹Vacillement› gives each LED its own random number, which chooses both its color and its strength. **Try:** blue and white for a cold fire.",
     "‹Vacillement› donne à chaque LED son propre nombre au hasard, qui choisit sa couleur et sa force. **À essayer :** du bleu et du blanc pour un feu froid."],
+  "Une couleur par cran": ["The rotary selector gives a number from 1 to 4, and the list turns it into a color. Nothing else is needed. **Try:** replace ‹Couleur dans une liste› with ‹Nombre dans une liste› and drive the speed of an ‹Onde›.",
+    "Le sélecteur donne un nombre de 1 à 4, et la liste en fait une couleur. Il n'en faut pas plus. **À essayer :** remplace ‹Couleur dans une liste› par ‹Nombre dans une liste› et pilote la vitesse d'une ‹Onde›."],
+  "Curseur de luminosité": ["The slider position goes straight to ‹Opacité›: it dims the light by hand. **First:** click ‹Apprendre› on the first block and move the slider. **Try:** connect it to ‹Dosage› on ‹Mélanger› to slide from one color to another.",
+    "La position du curseur va droit dans ‹Opacité› : il tamise la lumière à la main. **D'abord :** clique sur ‹Apprendre› dans le premier bloc et bouge le curseur. **À essayer :** relie-le au ‹Dosage› de ‹Mélanger› pour glisser d'une couleur à une autre."],
+  "Molette de couleurs": ["The wheel only sends presses, so ‹Avancer dans une liste› remembers where you are. **Try:** untick ‹Repartir au début›, or change the number of places.",
+    "La molette n'envoie que des appuis : ‹Avancer dans une liste› retient donc où tu en es. **À essayer :** décoche ‹Repartir au début›, ou change le nombre de places."],
 };
 
 /* Pages : [identifiant, [nom de page, titre, texte] en anglais, puis en français]. */
@@ -129,10 +155,12 @@ Starled lights your Thrustmaster SOL-R joysticks with what happens to your ship 
 | Make a first effect, in two minutes | {{lien:effect}} |
 | Make a first script with blocks | {{lien:blueprint}} |
 | React only if a button is held or another effect is playing | {{lien:conditions}} |
+| Change mood by turning a selector on the base | {{lien:notches}} |
 | Know what a block does | {{lien:blocks}} |
 | Start from a working example | {{lien:recipes}} |
 | See everything the game can report | {{lien:signals}} |
 | Fix a problem | {{lien:help}} |
+| See how far blueprints can go | {{lien:snake}} |
 
 ## The idea in three sentences
 
@@ -155,10 +183,12 @@ Starled éclaire tes joysticks Thrustmaster SOL-R avec ce qui arrive à ton vais
 | Faire un premier effet, en deux minutes | {{lien:effect}} |
 | Faire un premier script avec des blocs | {{lien:blueprint}} |
 | Réagir seulement si un bouton est tenu ou si un autre effet joue | {{lien:conditions}} |
+| Changer d'ambiance en tournant un sélecteur de la base | {{lien:notches}} |
 | Savoir à quoi sert un bloc | {{lien:blocks}} |
 | Partir d'un exemple qui marche | {{lien:recipes}} |
 | Voir tout ce que le jeu peut annoncer | {{lien:signals}} |
 | Régler un problème | {{lien:help}} |
+| Voir jusqu'où vont les blueprints | {{lien:snake}} |
 
 ## L'idée en trois phrases
 
@@ -596,6 +626,89 @@ Remplace le premier bloc pour partir d'autre chose : ‹Évènement du jeu› po
 | Jusqu'à 2 secondes après un effet | ‹Effet en cours› avec ‹Délai› à 2 |
 | Tenu plus d'une seconde | ‹Tenu› → ‹Chronomètre› → ‹Comparer› |`]],
 
+["notches", ["Axes-notches-presets", "Axes, notches and presets", `*Since Starled 0.11.0.*
+
+Everything that moves on your joysticks can act on the LEDs. The game still receives all of it: Starled only listens.
+
+## One mood per notch
+
+A **preset** remembers which effects and blueprints are on, and the brightness. Combat, cruise, stealth: turn the selector on the base and everything follows.
+
+{{image:presets}}
+
+1. In ‹Effets› and ‹Blueprints›, tick what you want to see.
+2. Open ‹Presets› and click ‹Nouveau preset›. It copies what is on.
+3. Give it a name, click ‹Apprendre›, then turn the selector to the notch you want.
+4. Adjust its list and brightness on the right. Repeat for the other notches.
+
+At startup, Starled reads the position of the selector and applies the matching preset. An effect created later is left alone by older presets until you tick or untick it there.
+
+## With the wheel
+
+The wheel at the bottom left of the base sends one press per notch. With at least two presets, teach it to ‹Suivant› and ‹Précédent› at the bottom of the list: it goes through your presets in order. Any other button works too.
+
+## Which number is what
+
+| On the joystick | What Starled sees |
+|---|---|
+| Rotary selector of the base | buttons 20 to 23, one of them always held |
+| Wheel of the base | button 9 or 10 at each notch, 11 when pressed |
+| Slider of the base | an axis |
+| Stick, twist | axes |
+| Left hat of the grip (30) | buttons: 30 pressed, 31 left, 32 up, 33 right, 34 down |
+| Right hat of the grip (40) | the ‹Chapeau› block |
+
+This is the right-handed layout, from the Thrustmaster manual. ‹Apprendre› saves you from looking up any of it.
+
+## In a blueprint
+
+- ‹Axe du joystick› gives a position: brightness, color, speed.
+- ‹Sélecteur à crans› with ‹Couleur dans une liste›: one color per notch.
+- ‹Avancer dans une liste› for the wheel, which has no position of its own.
+
+Three examples do exactly that in {{lien:recipes}}.`],
+ ["Axes-crans-presets", "Axes, crans et presets", `*Depuis Starled 0.11.0.*
+
+Tout ce qui bouge sur tes joysticks peut agir sur les LED. Le jeu reçoit toujours tout : Starled ne fait qu'écouter.
+
+## Une ambiance par cran
+
+Un **preset** retient quels effets et quels blueprints sont allumés, et la luminosité. Combat, croisière, discret : tourne le sélecteur de la base et tout suit.
+
+{{image:presets}}
+
+1. Dans ‹Effets› et ‹Blueprints›, coche ce que tu veux voir.
+2. Ouvre ‹Presets› et clique sur ‹Nouveau preset›. Il copie ce qui est allumé.
+3. Donne-lui un nom, clique sur ‹Apprendre›, puis tourne le sélecteur sur le cran voulu.
+4. Ajuste sa liste et sa luminosité à droite. Recommence pour les autres crans.
+
+Au démarrage, Starled lit la position du sélecteur et applique le bon preset. Un effet créé plus tard n'est pas touché par les presets plus anciens, tant que tu ne l'y coches ou décoches pas.
+
+## Avec la molette
+
+La molette en bas à gauche de la base fait un appui à chaque cran. Dès que tu as deux presets, apprends-la à ‹Suivant› et ‹Précédent›, en bas de la liste : elle les parcourt dans l'ordre. N'importe quel autre bouton marche aussi.
+
+## Quel numéro pour quoi
+
+| Sur le joystick | Ce que voit Starled |
+|---|---|
+| Sélecteur de la base | boutons 20 à 23, dont un toujours enfoncé |
+| Molette de la base | bouton 9 ou 10 à chaque cran, 11 quand on appuie |
+| Curseur de la base | un axe |
+| Manche, torsion | des axes |
+| Chapeau gauche de la poignée (30) | des boutons : 30 appuyé, 31 gauche, 32 haut, 33 droite, 34 bas |
+| Chapeau droit de la poignée (40) | le bloc ‹Chapeau› |
+
+C'est la disposition pour droitier, d'après le manuel Thrustmaster. ‹Apprendre› t'évite d'avoir à chercher tout ça.
+
+## Dans un blueprint
+
+- ‹Axe du joystick› donne une position : luminosité, couleur, vitesse.
+- ‹Sélecteur à crans› avec ‹Couleur dans une liste› : une couleur par cran.
+- ‹Avancer dans une liste› pour la molette, qui n'a pas de position à elle.
+
+Trois exemples font exactement ça dans {{lien:recipes}}.`]],
+
 ["wires", ["Wires-and-controls", "Wires and controls", `{{guide:fils}}
 
 ## Actions or values?
@@ -852,14 +965,139 @@ Le rapport contient les dernières lignes du journal, sans ton nom d'utilisateur
 ## Des couleurs restent après avoir quitté
 
 Débranche le joystick et rebranche-le : elles ne sont pas gardées dedans.`]],
+
+["snake", ["The-Snake", "The Snake?!", `*What if you could play Snake on your joysticks?*
+
+![](images/snake.gif)
+
+**This is a proof of concept.** Nobody needs Snake in a cockpit. But if blocks and wires can run a whole game, with a board, rules, a score and a game over, they can certainly run the lighting you have in mind.
+
+Starled contains nothing made for it. No hidden game, no code: the blueprint is all there is. 166 blocks, 18 of which are comments.
+
+## Get it
+
+**[⬇ The-Snake.led](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake.led)** (right-click, *Save link as…*) · [version française](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake-FR.led)
+
+1. You need Starled **0.11.0** or later: the snake lives in the new list blocks. If [the latest version](https://github.com/Artyrix/Starled/releases/latest) is still 0.10.0, this one is on its way.
+2. In Starled, open ‹Blueprints› and drop the file on the canvas.
+3. Press the left hat of the **right** grip, the one marked 30.
+
+No joystick? Click ‹Lancer› on the *Joystick button* blocks: the game runs just as well on the drawing.
+
+## Play
+
+| Left hat, right grip | |
+|---|---|
+| Press | new game |
+| Left, right | steer |
+| Up, down | change row |
+
+White is the head, green the body, red the food. You leave on the right and come back on the left. The snake speeds up as it grows, and the ring turns gold when you beat your record.
+
+> The game still receives these buttons. Play in the menu or on the ground, and untick the blueprint before you fly: it covers your other effects.
+
+## How it works
+
+{{image:snake-idea}}
+
+**The board.** Both bases side by side make 2 rows of 14 cells, numbered from 1 to 28. With two rows, one rule had to change: up and down switch row, then the snake goes on straight.
+
+**The snake is a list** of cell numbers, tail first. This is the whole trick:
+
+| What happens | What the blueprint does |
+|---|---|
+| Move | ‹Ajouter à une liste› puts the next cell at the end, ‹Retirer d'une liste› takes the first one away |
+| Eat | add, but remove nothing: the snake is one cell longer |
+| Crash | ‹Lire une liste› says the next cell is already in the list |
+
+**The clock.** ‹Toutes les…› gives the beat. ‹Changer d'échelle› turns the length of the list into a pause, from 0.42 to 0.17 seconds.
+
+**The screen.** The same blocks are worked out again for each LED. ‹Position de la LED› tells it which cell it is, then it asks: am I the head? In the list? The food? Each answer picks a color.
+
+{{image:snake-screen}}
+
+**The dice.** There is no dice block. So the food takes ‹Vacillement›, a light that flickers, multiplies it by a large number and keeps what comes after the decimal point.
+
+The blueprint itself says all this, section by section, in its notes. Open it and scroll down.
+
+## Does it hold up?
+
+Before it was published, robots played 100 games in the real engine: 9,120 steps, compared one by one, LED by LED, with a Snake written separately. Not one difference, and nine full boards.
+
+## Your turn
+
+Change the colors, the speed, the buttons. Then try something else: a reaction game, a stopwatch, a dogfight score. {{lien:recipes}} is a gentler start, and a \`.led\` file is easy to share.`],
+ ["Le-Snake", "The Snake?!", `*Et si on jouait à Snake sur les joysticks ?*
+
+![](images/snake.gif)
+
+**C'est une preuve de concept.** Personne n'a besoin d'un Snake dans son cockpit. Mais si des blocs et des fils savent faire tourner un jeu entier, avec un plateau, des règles, un score et un game over, ils sauront faire l'éclairage que tu as en tête.
+
+Starled ne contient rien de prévu pour ça. Pas de jeu caché, pas de code : tout est dans le blueprint. 166 blocs, dont 18 commentaires.
+
+## Le récupérer
+
+**[⬇ The-Snake-FR.led](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake-FR.led)** (clic droit, *Enregistrer la cible du lien sous…*) · [English version](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake.led)
+
+1. Il faut Starled **0.11.0** ou plus récent : le serpent vit dans les nouveaux blocs de liste. Si [la dernière version](https://github.com/Artyrix/Starled/releases/latest) est encore la 0.10.0, elle arrive.
+2. Dans Starled, ouvre ‹Blueprints› et lâche le fichier sur le plan.
+3. Appuie sur le chapeau gauche de la poignée **droite**, celui marqué 30.
+
+Pas de joystick ? Clique sur ‹Lancer› dans les blocs *Bouton du joystick* : le jeu tourne tout aussi bien sur le dessin.
+
+## Jouer
+
+| Chapeau gauche, poignée droite | |
+|---|---|
+| Appuyer | nouvelle partie |
+| Gauche, droite | diriger |
+| Haut, bas | changer de ligne |
+
+Blanc : la tête. Vert : le corps. Rouge : la pomme. On sort à droite, on revient à gauche. Le serpent accélère en grandissant, et l'anneau devient doré quand tu bats ton record.
+
+> Le jeu reçoit toujours ces boutons. Joue dans un menu ou au sol, et décoche le blueprint avant de voler : il couvre tes autres effets.
+
+## Comment ça marche
+
+{{image:snake-idea}}
+
+**Le plateau.** Les deux bases côte à côte font 2 lignes de 14 cases, numérotées de 1 à 28. Avec deux lignes, il a fallu changer une règle : haut et bas changent de ligne, puis le serpent continue tout droit.
+
+**Le serpent est une liste** de numéros de cases, la queue d'abord. Toute l'astuce est là :
+
+| Ce qui arrive | Ce que fait le blueprint |
+|---|---|
+| Avancer | ‹Ajouter à une liste› met la case suivante à la fin, ‹Retirer d'une liste› enlève la première |
+| Manger | ajouter, sans rien retirer : le serpent a une case de plus |
+| Se cogner | ‹Lire une liste› dit que la case suivante est déjà dans la liste |
+
+**L'horloge.** ‹Toutes les…› donne le rythme. ‹Changer d'échelle› transforme la longueur de la liste en pause, de 0,42 à 0,17 seconde.
+
+**L'écran.** Les mêmes blocs sont recalculés pour chaque LED. ‹Position de la LED› lui dit quelle case elle est, puis elle se demande : suis-je la tête ? Dans la liste ? La pomme ? Chaque réponse choisit une couleur.
+
+{{image:snake-screen}}
+
+**Le dé.** Il n'y a pas de bloc « dé ». Alors la pomme prend ‹Vacillement›, une lumière qui tremble, la multiplie par un grand nombre et garde ce qu'il y a après la virgule.
+
+Le blueprint lui-même raconte tout ça, section par section, dans ses notes. Ouvre-le et descends.
+
+## Est-ce que ça tient ?
+
+Avant de le publier, des robots ont joué 100 parties dans le vrai moteur : 9 120 pas, comparés un par un, LED par LED, à un Snake écrit à part. Pas une différence, et neuf plateaux remplis.
+
+## À toi
+
+Change les couleurs, la vitesse, les boutons. Puis essaie autre chose : un jeu de réflexes, un chronomètre, un score de dogfight. {{lien:recipes}} est un départ plus doux, et un fichier \`.led\` se partage facilement.`]],
 ];
 
 /* Présentation des familles de blocs. */
 export const FAMILLES = {
   "Évènements": ["Blocks-Events", "Blocs-Evenements", "Where scripts start. They send **actions** (white wires) when something happens. The *Fire* button on each one lets you start it by hand.", "Là où commencent les scripts. Ils envoient des **actions** (fils blancs) quand quelque chose arrive. Leur bouton *Lancer* permet de les faire partir à la main."],
+  "Joystick": ["Blocks-Joystick", "Blocs-Joystick", "What your hands do: buttons, stick, sliders, hat, rotary selector. Starled only listens, the game still receives everything.", "Ce que font tes mains : boutons, manche, curseurs, chapeau, sélecteur à crans. Starled ne fait qu'écouter, le jeu reçoit toujours tout."],
   "Jeu": ["Blocks-Game", "Blocs-Jeu", "What the game says right now. Select one while testing to force its value.", "Ce que dit le jeu en ce moment. Choisis-en un pendant un test pour lui imposer une valeur."],
   "Logique": ["Blocks-Logic", "Blocs-Logique", "To combine conditions and choose between two values.", "Pour combiner des conditions et choisir entre deux valeurs."],
   "Déroulé": ["Blocks-Flow", "Blocs-Deroule", "To guide actions: choose, wait, repeat, count.", "Pour guider les actions : choisir, attendre, répéter, compter."],
+  "Listes": ["Blocks-Lists", "Blocs-Listes", "To choose among several values, or remember a series of them. A place is counted from 1.", "Pour choisir entre plusieurs valeurs, ou en retenir toute une série. Les places se comptent à partir de 1."],
   "Nombres": ["Blocks-Numbers", "Blocs-Nombres", "To transform values before sending them to a color or a speed.", "Pour transformer des valeurs avant de les envoyer à une couleur ou une vitesse."],
   "Temps": ["Blocks-Time", "Blocs-Temps", "What moves by itself: this is where animation comes from.", "Ce qui bouge tout seul : c'est de là que vient l'animation."],
   "Couleurs": ["Blocks-Colors", "Blocs-Couleurs", "To make a color. Everything here goes to the yellow input of an LED block.", "Pour fabriquer une couleur. Tout ce qui est ici va vers l'entrée jaune d'un bloc LED."],

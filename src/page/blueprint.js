@@ -1,6 +1,6 @@
 /* Éditeur de blueprints. Le moteur (src/blueprint.rs) décrit les blocs ; ici on les dessine et on les relie. */
-const FAM={'Évènements':'#e0564c','Jeu':'#4aa8e8','Logique':'#b07ff0','Déroulé':'#c3ccd2','Nombres':'#6fc552','Temps':'#3fc4b4','Couleurs':'#e8b23c','LED':'#f07fb4','Divers':'#7d93a1'};
-const MEMOIRE=['repeter','bascule','jouer','lire'],classe=t=>t=='c'?'c3':t;
+const FAM={'Évènements':'#e0564c','Joystick':'#ef8d4a','Jeu':'#4aa8e8','Logique':'#b07ff0','Déroulé':'#c3ccd2','Listes':'#a9c23f','Nombres':'#6fc552','Temps':'#3fc4b4','Couleurs':'#e8b23c','LED':'#f07fb4','Divers':'#7d93a1'};
+const MEMOIRE=['repeter','bascule','jouer','lire','rang','l_retire'],classe=t=>t=='c'?'c3':t;
 let bp=null,bpSeul=true,bpForces={},bpSel=new Set(),bpFil=null,bpVue={},bpPresse=null,bpEls={},bpJeu=null;
 const genreDe=t=>C.genres.find(g=>g.id==t),nd=i=>bp.noeuds.find(n=>n.id==i);
 const vaut=(n,k)=>{if(k in n.p)return n.p[k];const g=genreDe(n.t),d=(g.reglages.find(r=>r[0]==k)||g.entrees.find(r=>r[0]==k))[3];return k=='zones'?JSON.parse(d):d};
@@ -10,14 +10,14 @@ const bpLibre=n=>{n=n.slice(0,34);let x=n,i=2;while(cfg.blueprints.some(b=>b.nom
 
 /* ---------- Lien avec l'outil ---------- */
 const bpSuivre=()=>{if(bp)poster('/suivre',{id:bp.id,seul:enTest||bpSeul&&Date.now()-actif<90000,test:enTest,forces:bpForces}).catch(()=>{})};
-function bpQuitter(){apprBp=null;bpForces={};poster('/suivre',null).catch(()=>{})}
+function bpQuitter(){apprBp=apprAxe=null;bpForces={};poster('/suivre',null).catch(()=>{})}
 const bpLancer=async(n,s)=>{await garder();await poster('/suivre',{id:bp.id,seul:enTest||bpSeul,test:enTest,forces:bpForces});poster('/lancer',[bp.id,[n.id,s]])};
 function bpRetrouver(){bp=cfg.blueprints.find(b=>bp&&b.id==bp.id)||cfg.blueprints[0]||null;bpFil=null;bpSel=new Set(bp?bp.noeuds.filter(n=>bpSel.has(n.id)).map(n=>n.id):[])}
 function bpChange(){enreg();bpDessine()}
 
 /* ---------- Page ---------- */
 function bpOuvrir(){cfg.blueprints||=[];if(!cfg.blueprints.includes(bp))bpRetrouver();const neuf=bp&&!bpVue[bp.id];bpListe();bpDessine();bpBarre();bpInfo();if(neuf)bpCadrer();bpSuivre()}
-function bpChoisir(b){apprBp=null;bp=b;bpSel.clear();bpFil=null;bpForces={};if(b&&!b.actif&&!F.relie)bpSeul=true;bpOuvrir()}
+function bpChoisir(b){apprBp=apprAxe=null;bp=b;bpSel.clear();bpFil=null;bpForces={};if(b&&!b.actif&&!F.relie)bpSeul=true;bpOuvrir()}
 function bpListe(){$('bps').replaceChildren(...cfg.blueprints.map(b=>el('div',{className:'r'+(b==bp?' sel':'')+(b.actif?'':' off'),tabIndex:0,onclick(){bpChoisir(b);bpTiroir(false)},onkeydown(e){if(e.key=='Enter'){bpChoisir(b);bpTiroir(false)}}},
    el('input',{type:'checkbox',checked:b.actif,ariaLabel:'Activer '+b.nom,onclick(e){e.stopPropagation();b.actif=e.target.checked;enreg();bpListe()}}),el('span',{textContent:b.nom,title:b.nom}))))}
 /* La liste, rangée derrière un bouton : la place va au plan et aux joysticks. */
@@ -35,17 +35,18 @@ function bpInfo(){const I=$('bpinfo');if(!bp){I.replaceChildren();return}
   h.push(el('label',{className:'l',title:'Éteint les autres effets pour ne voir que ce blueprint'},el('input',{type:'checkbox',checked:enTest||bpSeul,disabled:enTest,onchange(e){bpSeul=e.target.checked;bpSuivre()}}),'Voir seulement ce blueprint'));
   h.push(el('div',{},el('div',{className:'l',textContent:'Priorité face aux effets',style:'color:var(--g);margin-bottom:4px'}),curseur(bp.priorite,0,100,1,v=>v,v=>bp.priorite=v)));
   if(g){h.push(tit(g.nom),el('p',{textContent:g.aide}),el('p',{className:'gex',textContent:'Exemple : '+T(EXEMPLES[g.id])}));
-    if(g.famille=='Jeu'){const f=bpForces[u.id],pose=v=>{v==null?delete bpForces[u.id]:bpForces[u.id]=v;bpSuivre();bpInfo();$('noeuds').querySelector(`[data-id="${u.id}"]`)?.classList.toggle('force',v!=null)};
-      h.push(el('p',{textContent:enTest?'Pendant le test, cette valeur bouge toute seule. Tu peux la fixer :':'Pour essayer sans le jeu :'}));
-      const nb=u.t=='valeur'||u.t=='mesure';
+    if(g.famille=='Jeu'||u.t=='axe'){const f=bpForces[u.id],pose=v=>{v==null?delete bpForces[u.id]:bpForces[u.id]=v;bpSuivre();bpInfo();$('noeuds').querySelector(`[data-id="${u.id}"]`)?.classList.toggle('force',v!=null)};
+      h.push(el('p',{textContent:enTest?'Pendant le test, cette valeur bouge toute seule. Tu peux la fixer :':u.t=='axe'?'Pour essayer sans bouger le joystick :':'Pour essayer sans le jeu :'}));
+      const nb=['valeur','mesure','axe'].includes(u.t);
       h.push(el('div',{className:'l'},el('button',{textContent:'Vraie valeur',className:'z'+(f==null?' on':''),onclick(){pose(null)}}),
         ...(nb?[el('button',{textContent:'Imposer',className:'z'+(f!=null?' on':''),onclick(){pose(f??.5)}})]:[[1,'Vrai'],[0,'Faux']].map(([v,t])=>el('button',{textContent:t,className:'z'+(f===v?' on':''),onclick(){pose(v)}})))));
-      if(nb&&f!=null){const o=el('output',{textContent:f.toFixed(2).replace('.',VIRG),style:'width:40px'});h.push(el('div',{className:'cur'},el('input',{type:'range',min:0,max:u.t=='valeur'?1:15,step:.01,value:f,ariaLabel:'Valeur imposée',oninput(e){bpForces[u.id]=+e.target.value;o.textContent=(+e.target.value).toFixed(2).replace('.',VIRG);bpSuivre()}}),o))}}}
+      if(nb&&f!=null){const o=el('output',{textContent:f.toFixed(2).replace('.',VIRG),style:'width:40px'});h.push(el('div',{className:'cur'},el('input',{type:'range',min:0,max:u.t=='mesure'?15:1,step:.01,value:f,ariaLabel:'Valeur imposée',oninput(e){bpForces[u.id]=+e.target.value;o.textContent=(+e.target.value).toFixed(2).replace('.',VIRG);bpSuivre()}}),o))}}}
   else if(bpSel.size>1)h.push(el('p',{textContent:bpSel.size+' blocs choisis.'}));
   if(bpSel.size)h.push(el('div',{className:'l'},el('button',{textContent:'Dupliquer',className:'z',title:'Ctrl+D',onclick(){bpCopier();bpColler()}}),el('button',{textContent:'Supprimer',className:'z',title:'Suppr',onclick:bpEffacer})));
   h.push(el('div',{id:'bpvars'}));I.replaceChildren(...h);bpVars()}
-function bpVars(){const D=$('bpvars'),v=Object.entries(F.bp?.id==bp?.id&&F.bp?.vars||{});if(!D)return;const t=JSON.stringify(v);if(D.dataset.t==t)return;D.dataset.t=t;
-  D.replaceChildren(...(v.length?[tit('Variables'),el('dl',{},...v.slice(0,10).flatMap(([k,x])=>[el('dt',{textContent:k}),el('dd',{textContent:+x.toFixed(3)})]))]:[]))}
+function bpVars(){const D=$('bpvars'),o=F.bp?.id==bp?.id&&F.bp||{},court=x=>(''+ +x.toFixed(3)).replace('.',VIRG);if(!D)return;
+  const v=Object.entries(o.vars||{}).map(([k,x])=>[k,court(x)]),l=Object.entries(o.listes||{}).map(([k,x])=>[k,x.length>12?'… '+x.slice(-12).map(court).join(' · '):x.map(court).join(' · ')||T('vide')]),t=JSON.stringify([v,l]);if(D.dataset.t==t)return;D.dataset.t=t;
+  D.replaceChildren(...[['Variables',v,10],['Listes',l,4]].flatMap(([n,x,max])=>x.length?[tit(n),el('dl',{},...x.slice(0,max).flatMap(([k,y])=>[el('dt',{textContent:k}),el('dd',{textContent:y})]))]:[]))}
 
 /* ---------- Dessin ---------- */
 function bpDessine(){const N=$('noeuds'),T=$('toile');T.querySelector('.depart')?.remove();bpAide();
@@ -68,16 +69,17 @@ function bpBloc(n){const g=genreDe(n.t),lie=(e,s)=>bp.liens.some(l=>s?l.de[0]==n
     else if(sorte=='effet')c=S([opt('',v&&!nomEffet(v)?'Effet supprimé':'Choisir…'),...choixEffets(bp)]);
     else if(sorte=='couleur')c=puce(k);
     else if(sorte=='zones')c=el('button',{textContent:nomZones(v),title:'Choisir les LED',onclick(e){bpZones(e.currentTarget,n)}});
-    else if(sorte=='bouton')c=el('button',{textContent:v?(v[0]=='gauche'?'Gauche ':'Droite ')+v[1]+' (changer)':'Apprendre',onclick(e){const b=e.currentTarget;b.textContent=T('Appuie sur le joystick…');b.classList.add('on');apprBp=x=>maj(k,x,1)}});
+    else if(sorte=='bouton')c=el('button',{textContent:v?nomBouton(...v)+' '+T('(changer)'):'Apprendre',onclick(e){const b=e.currentTarget;b.textContent=T('Appuie sur le joystick…');b.classList.add('on');apprAxe=null;apprBp=x=>maj(k,x,1)}});
+    else if(sorte=='axe')c=el('button',{textContent:v?T(v[0]=='gauche'?'Gauche':'Droite')+' · '+T(AXV[v[1]])+' '+T('(changer)'):'Apprendre',onclick(e){const b=e.currentTarget;b.textContent=T('Bouge l’axe voulu…');b.classList.add('on');apprBp=null;apprAxe={base:{...F.axes},f:x=>maj(k,x,1)}}});
     else if(sorte=='coche')c=el('input',{type:'checkbox',checked:+v>0,onchange(e){maj(k,e.target.checked?1:0)}});
     else if(sorte=='entier')c=el('input',{type:'number',step:1,value:v,oninput(e){maj(k,Math.round(+e.target.value)||0)}});
-    else if(sorte=='note'){c=el('textarea',{value:T(v),rows:Math.max(2,Math.ceil(T(v).length/26)),maxLength:400,ariaLabel:'Note',oninput(e){maj(k,e.target.value)}})}
-    else c=el('input',{type:'text',value:v,maxLength:30,ariaLabel:nom||g.nom,...(sorte=='var'?{list:'vars'}:{}),onchange(e){maj(k,e.target.value.trim()||'compteur',sorte=='var')}});
+    else if(sorte=='note'){const h=t=>Math.max(2,t.split('\n').reduce((s,l)=>s+Math.max(1,Math.ceil(l.length/29)),0));c=el('textarea',{value:T(v),rows:h(T(v)),maxLength:400,ariaLabel:'Note',oninput(e){maj(k,e.target.value);c.rows=h(c.value)}})}
+    else c=el('input',{type:'text',value:v,maxLength:30,ariaLabel:nom||g.nom,...(sorte=='var'?{list:'vars'}:{}),onchange(e){maj(k,e.target.value.trim()||(sorte=='liste'?'liste':'compteur'),sorte=='var')}});
     return nom?el('label',{},nom,c):c};
   const ent=g.entrees.map(p=>{const f=lie(p[0],0),v=f||p[2]=='x'?null:vaut(n,p[0]);
     return el('div',{className:'pe'},pin(p,0),p[1],...(f||p[2]=='x'?[]:[p[2]=='c'?puce(p[0],p[3]===''):p[2]=='b'?el('input',{type:'checkbox',checked:+v>.5,ariaLabel:p[1]||g.nom,onchange(e){maj(p[0],e.target.checked?1:0)}}):el('input',{type:'number',step:'any',value:+v,ariaLabel:p[1]||g.nom,oninput(e){const x=e.target.valueAsNumber;if(isFinite(x)){maj(p[0],x);if(n.t=='lire')bpRegler(n,x,e.target)}},onchange(e){if(!isFinite(e.target.valueAsNumber))e.target.value=+vaut(n,p[0])}})]))});
   const sor=g.sorties.map(p=>{const va=p[2]=='n'?el('span',{className:'va'}):p[2]=='c'?el('span',{className:'va co'}):null,i=pin(p,1);bpEls[n.id+'.'+p[0]]={va,i,t:p[2]};return el('div',{className:'pso'},...(va?[va]:[]),p[1],i)});
-  const premier=g.famille=='Évènements'&&g.sorties.find(s=>s[2]=='x');
+  const premier=['Évènements','Joystick'].includes(g.famille)&&g.sorties.find(s=>s[2]=='x');
   return el('div',{className:'nd'+(bpSel.has(n.id)?' sel':'')+(n.id in bpForces?' force':''),'data-id':n.id,style:`left:${n.x}px;top:${n.y}px;--fa:${FAM[g.famille]}`},
     el('h3',{},g.nom,...(premier?[el('button',{textContent:'Lancer',title:'Faire partir cette action maintenant',onclick(){bpLancer(n,premier[0])}})]:[])),
     ...(g.reglages.length?[el('div',{className:'rg'},...g.reglages.filter(r=>r[2]!='borne').map(reg),...(n.t=='lire'?[bpCurseur(n)]:[]))]:[]),
@@ -132,7 +134,7 @@ function bpColler(){if(!bpPresse||bp.noeuds.length+bpPresse.noeuds.length>300)re
   bp.noeuds.push(...c.noeuds);bp.liens.push(...c.liens);bpSel=new Set(c.noeuds.map(n=>n.id));bpPresse.noeuds.forEach(n=>{n.x+=30;n.y+=30});bpChange();bpInfo()}
 function bpCadrer(){if(!bp)return;const T=$('toile'),v=vueDe(),r=[...$('noeuds').children].map(e=>[e.offsetLeft,e.offsetTop,e.offsetLeft+e.offsetWidth,e.offsetTop+e.offsetHeight]);if(!r.length)return;
   const a=Math.min(...r.map(x=>x[0])),b=Math.min(...r.map(x=>x[1])),c=Math.max(...r.map(x=>x[2])),d=Math.max(...r.map(x=>x[3])),W=T.clientWidth-50,H=T.clientHeight-100;
-  v.z=Math.max(.3,Math.min(1.4,W/(c-a),H/(d-b)));v.x=25+(W-(c-a)*v.z)/2-a*v.z;v.y=58+(H-(d-b)*v.z)/2-b*v.z;bpPlace()}
+  v.z=Math.max(.1,Math.min(1.4,W/(c-a),H/(d-b)));v.x=25+(W-(c-a)*v.z)/2-a*v.z;v.y=58+(H-(d-b)*v.z)/2-b*v.z;bpPlace()}
 /* Menu des blocs ; depuis un fil lâché dans le vide, seulement ceux qui s'y branchent. */
 function bpMenu(x,y,ou,fil){document.querySelector('.pop')?.remove();const q=el('input',{type:'text',placeholder:'Chercher un bloc',ariaLabel:'Chercher un bloc'}),L=el('div',{className:'gr3'}),P=el('div',{className:'pop menu',role:'dialog'},q,L);let k=0,l=[];
   const simple=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -163,7 +165,7 @@ function bpInit(){const T=$('toile');let espace=false;
   $('bptire').onpointerdown=e=>{const x=e.clientX,w=D.offsetWidth;let v=w;e.target.setPointerCapture(e.pointerId);e.target.onpointermove=m=>{v=large(w+x-m.clientX)};e.target.onpointerup=e.target.onpointercancel=()=>{e.target.onpointermove=null;if(v!=w){localStorage.bpLarge=v;bpCadrer()}}};
   $('bptire').ondblclick=()=>{delete localStorage.bpLarge;$('Blueprints').style.removeProperty('--dr');bpCadrer()};
   T.oncontextmenu=e=>e.preventDefault();
-  T.onwheel=e=>{if(!bp||e.target.closest('#bptiroir'))return;e.preventDefault();const v=vueDe(),r=T.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,z=Math.max(.3,Math.min(2.5,v.z*Math.exp(-Math.sign(e.deltaY)*.12)));v.x=x-(x-v.x)*z/v.z;v.y=y-(y-v.y)*z/v.z;v.z=z;bpPlace()};
+  T.onwheel=e=>{if(!bp||e.target.closest('#bptiroir'))return;e.preventDefault();const v=vueDe(),r=T.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,z=Math.max(.1,Math.min(2.5,v.z*Math.exp(-Math.sign(e.deltaY)*.12)));v.x=x-(x-v.x)*z/v.z;v.y=y-(y-v.y)*z/v.z;v.z=z;bpPlace()};
   T.onpointerdown=e=>{if(!bp||e.target.closest('#bpbarre,.depart,#bptiroir'))return;const pi=e.target.closest('.pin'),bl=e.target.closest('.nd');
     if(e.button==1||e.button==2||espace)return voler(e);if(e.button)return;
     if(pi)return tirer(e,pi);if(e.target.closest('input,select,button,textarea'))return;

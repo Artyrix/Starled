@@ -4,7 +4,7 @@
 
 Where scripts start. They send **actions** (white wires) when something happens. The *Fire* button on each one lets you start it by hand.
 
-[Game event](#game-event) · [State change](#state-change) · [Condition flips](#condition-flips) · [Joystick button](#joystick-button) · [Every…](#every) · [On start](#on-start)
+[Game event](#game-event) · [State change](#state-change) · [Condition flips](#condition-flips) · [Every…](#every) · [On start](#on-start)
 
 ## Game event
 
@@ -65,28 +65,6 @@ Same idea, but with any condition you build yourself. Connect a yes/no wire to *
 |---|---|
 | Becomes true | Action |
 | Becomes false | Action |
-
----
-
-## Joystick button
-
-![Joystick button](images/en/block-bouton.png)
-
-**Click Learn, then press the button you want. The tool watches it, it never presses it for you.**
-
-Click **Learn**, then press the button on the joystick. **Pressed** and **Released** are actions; **Held** stays true as long as your finger is on the button, so it can be used as a condition. The game still receives the button as usual.
-
-> Example: Change the cockpit mood with a spare joystick button.
-
-**Settings on the block**
-
-- the button to watch
-
-| Outputs | Kind |
-|---|---|
-| Pressed | Action |
-| Released | Action |
-| Held | Yes or no |
 
 ---
 

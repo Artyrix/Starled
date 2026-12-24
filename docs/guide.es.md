@@ -9,6 +9,7 @@ Starled lee lo que Star Citizen comunica sobre tu nave y elige el color de los 2
 
 - **Efectos**: Una regla sencilla: cuando pasa algo, reproduce una animación en ciertos LED. Hay unos 70 listos.
 - **Blueprints**: Tu propia lógica, con bloques unidos por cables. Para todo lo que un efecto sencillo no puede hacer.
+- **Presets**: Ambientes listos: gira el selector de la base para pasar de uno a otro.
 - **Animaciones**: Tus animaciones, pintadas paso a paso, LED por LED.
 - **Fabricantes**: Los colores de cada marca de nave. Cambian solos cuando cambias de nave.
 - **Prueba**: Una nave simulada para probarlo todo sin abrir el juego.
@@ -61,6 +62,19 @@ Con un evento, las condiciones cuentan en el instante en que ocurre. Con un esta
 
 Para un si no, usa un blueprint: «Botón del joystick» lanza la acción, «Efecto en marcha» da la condición y «Si… si no» elige lo que sigue.
 
+## Ejes, muescas y presets
+
+Todo lo que se mueve en tus joysticks puede actuar sobre los LED: la palanca, los deslizadores, la seta, el selector giratorio y la rueda.
+
+1. Un ambiente por muesca: en «Presets», haz clic en «Nuevo preset», luego en «Aprender» y gira el selector de la base.
+2. Marca lo que enciende este preset y ajusta su brillo. Repite para las otras muescas.
+3. La rueda, en cambio, pulsa una vez por muesca. Enséñala abajo a la izquierda: pasa al preset siguiente o anterior.
+4. En un blueprint, «Eje del joystick» da una posición de 0 a 1. Conéctala a una opacidad, un color o una velocidad.
+5. «Selector giratorio» conectado a «Color de una lista» da un color por muesca.
+6. Para la rueda, añade dos bloques «Botón del joystick» y conéctalos a «Siguiente» y «Anterior» de «Avanzar en una lista».
+
+Al iniciar, Starled lee la posición del selector: el preset correcto se aplica solo.
+
 ## Cables y gestos
 
 Un blueprint se lee de izquierda a derecha: lo que pasa, lo que haces con ello y luego los LED. Una toma solo se conecta con otra del mismo tipo.
@@ -80,7 +94,7 @@ Rojo y verde van juntos: verdadero vale 1, falso vale 0, y un número por encima
 
 ## Todos los bloques
 
-**Eventos**: Evento del juego, Estado que cambia, Condición que cambia, Botón del joystick, Cada…, Al iniciar
+**Eventos**: Evento del juego, Estado que cambia, Condición que cambia, Cada…, Al iniciar
 
 ### Evento del juego
 
@@ -109,15 +123,6 @@ Sale en el instante en que la condición pasa a ser verdadera, o vuelve a ser fa
 - **Entradas**: Condición (sí o no)
 - **Salidas**: Pasa a verdadera (acción), Pasa a falsa (acción)
 
-### Botón del joystick
-
-Haz clic en Aprender y pulsa el botón que quieras. La herramienta lo observa, nunca pulsa por ti.
-
-*Ejemplo: Cambiar el ambiente de la cabina con un botón libre del joystick.*
-
-- **Entradas**: –
-- **Salidas**: Pulsado (acción), Soltado (acción), Mantenido (sí o no)
-
 ### Cada…
 
 Sale a intervalos regulares mientras «Activo» sea verdadero.
@@ -135,6 +140,44 @@ Sale una vez, cuando el blueprint se pone en marcha.
 
 - **Entradas**: –
 - **Salidas**: Acción
+
+**Joystick**: Botón del joystick, Eje del joystick, Seta direccional, Selector giratorio
+
+### Botón del joystick
+
+Haz clic en Aprender y pulsa el botón que quieras. La herramienta lo observa, nunca pulsa por ti.
+
+*Ejemplo: Cambiar el ambiente de la cabina con un botón libre del joystick.*
+
+- **Entradas**: –
+- **Salidas**: Pulsado (acción), Soltado (acción), Mantenido (sí o no)
+
+### Eje del joystick
+
+Palanca, giro, deslizador… Haz clic en Aprender y muévelo. «Posición» va de 0 a 1, «Desde el centro» de −1 a 1.
+
+*Ejemplo: El deslizador de la base ajusta el brillo del anillo.*
+
+- **Entradas**: Zona muerta (un número)
+- **Salidas**: Posición (un número), Desde el centro (un número)
+
+### Seta direccional
+
+La seta derecha de la empuñadura (40): una acción por dirección y una condición mientras se mantiene. La izquierda (30) envía botones: usa «Botón del joystick».
+
+*Ejemplo: La luz va hacia el lado al que empujas la seta.*
+
+- **Entradas**: –
+- **Salidas**: Arriba (acción), Derecha (acción), Abajo (acción), Izquierda (acción), Arriba mantenido (sí o no), Derecha mantenida (sí o no), Abajo mantenido (sí o no), Izquierda mantenida (sí o no)
+
+### Selector giratorio
+
+El selector de la base (botones 20 a 23). Da su posición, de 1 a 4, aunque no se haya movido desde el inicio.
+
+*Ejemplo: Un color de anillo distinto en cada muesca.*
+
+- **Entradas**: –
+- **Salidas**: Cambia (acción), Muesca (un número)
 
 **Juego**: Estado del juego, Efecto en marcha, Valor del juego, Medida, Fabricante, Nombre de la nave
 
@@ -330,6 +373,71 @@ Suma (o resta, si es negativo) y se queda entre los dos límites.
 
 - **Entradas**: Acción, Sumar (un número), Mínimo (un número), Máximo (un número)
 - **Salidas**: Acción
+
+**Listas**: Avanzar en una lista, Derivar, Número de una lista, Color de una lista, Añadir a una lista, Quitar de una lista, Leer una lista
+
+### Avanzar en una lista
+
+Para una rueda que pulsa una vez por muesca: recuerda dónde estás, de 1 al número de puestos.
+
+*Ejemplo: Recorrer tus colores favoritos con la rueda.*
+
+- **Entradas**: Siguiente (acción), Anterior (acción), Volver a 1 (acción), Número de puestos (un número)
+- **Salidas**: Cambia (acción), Puesto (un número)
+
+### Derivar
+
+Envía la acción a la salida que lleva este número.
+
+*Ejemplo: Una animación distinta para cada muesca del selector.*
+
+- **Entradas**: Acción, Puesto (un número)
+- **Salidas**: 1 (acción), 2 (acción), 3 (acción), 4 (acción), 5 (acción), 6 (acción), 7 (acción), 8 (acción)
+
+### Número de una lista
+
+Da el número guardado en ese puesto.
+
+*Ejemplo: Lento, medio, rápido: una velocidad de onda por muesca.*
+
+- **Entradas**: Puesto (un número), 1 (un número), 2 (un número), 3 (un número), 4 (un número), 5 (un número), 6 (un número), 7 (un número), 8 (un número)
+- **Salidas**: Un número
+
+### Color de una lista
+
+Da el color guardado en ese puesto.
+
+*Ejemplo: Azul en crucero, rojo en combate, verde en minería.*
+
+- **Entradas**: Puesto (un número), 1 (un color), 2 (un color), 3 (un color), 4 (un color), 5 (un color), 6 (un color), 7 (un color), 8 (un color)
+- **Salidas**: Un color
+
+### Añadir a una lista
+
+Guarda un número en una lista que crece, hasta 200 números.
+
+*Ejemplo: Recordar los LED tocados uno tras otro.*
+
+- **Entradas**: Acción, Número (un número)
+- **Salidas**: Acción
+
+### Quitar de una lista
+
+Saca un número de la lista, o la vacía. «Quitado» conserva el último número sacado.
+
+*Ejemplo: Olvidar el más antiguo de los cinco últimos impactos.*
+
+- **Entradas**: Acción
+- **Salidas**: Acción, Quitado (un número)
+
+### Leer una lista
+
+El número en ese puesto, cuántos hay y si la lista contiene el número buscado.
+
+*Ejemplo: Encender solo los LED cuyo número está en la lista.*
+
+- **Entradas**: Puesto (un número), Número buscado (un número)
+- **Salidas**: Número (un número), Cuántos (un número), Contiene (sí o no)
 
 **Números**: Variable, Cálculo, Función, Cambiar de escala, Suavizar
 

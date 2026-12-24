@@ -1,0 +1,3179 @@
+{
+ "starled_blueprint": 1,
+ "blueprint": {
+  "id": "modele",
+  "nom": "The Snake?!",
+  "actif": true,
+  "priorite": 100,
+  "noeuds": [
+   {
+    "id": 1,
+    "t": "note",
+    "x": 0,
+    "y": 0,
+    "p": {
+     "texte": "THE SNAKE?!\n\nA complete Snake game made only of Starled blocks. No code, no trick in the app: this file is all there is.\n\nIt is a proof of concept. Read it section by section, from top to bottom: each one has its explanation on the left."
+    }
+   },
+   {
+    "id": 2,
+    "t": "note",
+    "x": 300,
+    "y": 0,
+    "p": {
+     "texte": "HOW TO PLAY\n\nUse the left hat on the RIGHT grip, the one marked 30.\n- press it: new game\n- left, right: steer\n- up, down: change row\n\nThe game still receives these buttons: play on the ground or in the menu, not in a dogfight."
+    }
+   },
+   {
+    "id": 3,
+    "t": "note",
+    "x": 600,
+    "y": 0,
+    "p": {
+     "texte": "THE BOARD\n\nBoth bases side by side make 2 rows of 14 cells: 4 buttons and 3 ring LEDs per row on each stick. Every cell has a number.\n\nTop row: 1 to 14. Bottom row: 15 to 28.\nLeave on the right, come back on the left."
+    }
+   },
+   {
+    "id": 4,
+    "t": "note",
+    "x": 900,
+    "y": 0,
+    "p": {
+     "texte": "THE IDEA\n\nThe snake is a LIST of cell numbers, tail first, head last.\n\nTo move: add the next cell at the end, remove the first one.\nTo grow: add, but remove nothing.\nTo lose: the next cell is already in the list.\n\nThat is the whole game."
+    }
+   },
+   {
+    "id": 5,
+    "t": "note",
+    "x": 0,
+    "y": 421,
+    "p": {
+     "texte": "1. THE CONTROLS\n\nOne block per direction of the hat, top to bottom: left, right, up, down. Click one to teach it another button."
+    }
+   },
+   {
+    "id": 6,
+    "t": "note",
+    "x": 0,
+    "y": 609,
+    "p": {
+     "texte": "Nothing moves here: a button only writes down what you want, and section 3 obeys on its next step.\n\nLeft and right only count during a change of row. Otherwise the snake would turn back into itself."
+    }
+   },
+   {
+    "id": 7,
+    "t": "bouton",
+    "x": 300,
+    "y": 421,
+    "p": {
+     "b": [
+      "droite",
+      31
+     ]
+    }
+   },
+   {
+    "id": 8,
+    "t": "bouton",
+    "x": 300,
+    "y": 590,
+    "p": {
+     "b": [
+      "droite",
+      33
+     ]
+    }
+   },
+   {
+    "id": 9,
+    "t": "bouton",
+    "x": 300,
+    "y": 759,
+    "p": {
+     "b": [
+      "droite",
+      32
+     ]
+    }
+   },
+   {
+    "id": 10,
+    "t": "bouton",
+    "x": 300,
+    "y": 928,
+    "p": {
+     "b": [
+      "droite",
+      34
+     ]
+    }
+   },
+   {
+    "id": 11,
+    "t": "lire",
+    "x": 600,
+    "y": 421,
+    "p": {
+     "var": "want row",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 12,
+    "t": "lire",
+    "x": 600,
+    "y": 570,
+    "p": {
+     "var": "changed row",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 13,
+    "t": "ou",
+    "x": 900,
+    "y": 421,
+    "p": {}
+   },
+   {
+    "id": 14,
+    "t": "lire",
+    "x": 600,
+    "y": 719,
+    "p": {
+     "var": "head y",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 15,
+    "t": "non",
+    "x": 900,
+    "y": 560,
+    "p": {}
+   },
+   {
+    "id": 16,
+    "t": "branche",
+    "x": 1200,
+    "y": 421,
+    "p": {}
+   },
+   {
+    "id": 17,
+    "t": "mettre",
+    "x": 1500,
+    "y": 421,
+    "p": {
+     "var": "left",
+     "v": 1
+    }
+   },
+   {
+    "id": 18,
+    "t": "branche",
+    "x": 1200,
+    "y": 530,
+    "p": {}
+   },
+   {
+    "id": 19,
+    "t": "mettre",
+    "x": 1500,
+    "y": 560,
+    "p": {
+     "var": "left",
+     "v": 0
+    }
+   },
+   {
+    "id": 20,
+    "t": "branche",
+    "x": 1200,
+    "y": 639,
+    "p": {}
+   },
+   {
+    "id": 21,
+    "t": "mettre",
+    "x": 1500,
+    "y": 699,
+    "p": {
+     "var": "want row",
+     "v": 1
+    }
+   },
+   {
+    "id": 22,
+    "t": "branche",
+    "x": 1200,
+    "y": 748,
+    "p": {}
+   },
+   {
+    "id": 23,
+    "t": "mettre",
+    "x": 1500,
+    "y": 838,
+    "p": {
+     "var": "want row",
+     "v": 1
+    }
+   },
+   {
+    "id": 24,
+    "t": "note",
+    "x": 0,
+    "y": 1177,
+    "p": {
+     "texte": "2. NEW GAME\n\nPressing the hat (button 30) runs this chain from left to right.\n\nIt empties the list, then adds cells 2, 3 and 4: a snake of three, heading right. Then it resets every variable."
+    }
+   },
+   {
+    "id": 25,
+    "t": "bouton",
+    "x": 300,
+    "y": 1177,
+    "p": {
+     "b": [
+      "droite",
+      30
+     ]
+    }
+   },
+   {
+    "id": 26,
+    "t": "l_retire",
+    "x": 600,
+    "y": 1177,
+    "p": {
+     "liste": "snake",
+     "ou": "tout"
+    }
+   },
+   {
+    "id": 27,
+    "t": "l_ajoute",
+    "x": 900,
+    "y": 1177,
+    "p": {
+     "liste": "snake",
+     "v": 2
+    }
+   },
+   {
+    "id": 28,
+    "t": "l_ajoute",
+    "x": 1200,
+    "y": 1177,
+    "p": {
+     "liste": "snake",
+     "v": 3
+    }
+   },
+   {
+    "id": 29,
+    "t": "l_ajoute",
+    "x": 1500,
+    "y": 1177,
+    "p": {
+     "liste": "snake",
+     "v": 4
+    }
+   },
+   {
+    "id": 30,
+    "t": "mettre",
+    "x": 600,
+    "y": 1341,
+    "p": {
+     "var": "head x",
+     "v": 3
+    }
+   },
+   {
+    "id": 31,
+    "t": "mettre",
+    "x": 900,
+    "y": 1351,
+    "p": {
+     "var": "head y",
+     "v": 0
+    }
+   },
+   {
+    "id": 32,
+    "t": "mettre",
+    "x": 1200,
+    "y": 1351,
+    "p": {
+     "var": "left",
+     "v": 0
+    }
+   },
+   {
+    "id": 33,
+    "t": "mettre",
+    "x": 1500,
+    "y": 1351,
+    "p": {
+     "var": "want row",
+     "v": 0
+    }
+   },
+   {
+    "id": 34,
+    "t": "mettre",
+    "x": 600,
+    "y": 1480,
+    "p": {
+     "var": "changed row",
+     "v": 0
+    }
+   },
+   {
+    "id": 35,
+    "t": "mettre",
+    "x": 900,
+    "y": 1490,
+    "p": {
+     "var": "food",
+     "v": 0
+    }
+   },
+   {
+    "id": 36,
+    "t": "mettre",
+    "x": 1200,
+    "y": 1490,
+    "p": {
+     "var": "playing",
+     "v": 1
+    }
+   },
+   {
+    "id": 37,
+    "t": "note",
+    "x": 0,
+    "y": 1709,
+    "p": {
+     "texte": "3. ONE STEP\n\nThe heart of the game: a metronome. The longer the snake, the shorter the pause, from 0.42 s down to 0.17 s."
+    }
+   },
+   {
+    "id": 38,
+    "t": "note",
+    "x": 0,
+    "y": 1897,
+    "p": {
+     "texte": "First it decides whether this step changes row. Never twice in a row: with two rows, that would be a U-turn.\n\nThen it works out the next cell: one column further, or the same column on the other row.\n\nThe remainder of a division by 14 brings column 14 back to 0."
+    }
+   },
+   {
+    "id": 39,
+    "t": "l_lit",
+    "x": 300,
+    "y": 1709,
+    "p": {
+     "liste": "snake"
+    }
+   },
+   {
+    "id": 40,
+    "t": "lire",
+    "x": 600,
+    "y": 1709,
+    "p": {
+     "var": "playing",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 41,
+    "t": "plage",
+    "x": 600,
+    "y": 1858,
+    "p": {
+     "a0": 3,
+     "a1": 28,
+     "b0": 0.42,
+     "b1": 0.17
+    }
+   },
+   {
+    "id": 42,
+    "t": "chaque",
+    "x": 900,
+    "y": 1709,
+    "p": {}
+   },
+   {
+    "id": 43,
+    "t": "lire",
+    "x": 300,
+    "y": 1883,
+    "p": {
+     "var": "want row",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 44,
+    "t": "lire",
+    "x": 300,
+    "y": 2032,
+    "p": {
+     "var": "changed row",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 45,
+    "t": "non",
+    "x": 600,
+    "y": 2047,
+    "p": {}
+   },
+   {
+    "id": 46,
+    "t": "et",
+    "x": 900,
+    "y": 1818,
+    "p": {}
+   },
+   {
+    "id": 47,
+    "t": "mettre",
+    "x": 1200,
+    "y": 1709,
+    "p": {
+     "var": "row now"
+    }
+   },
+   {
+    "id": 48,
+    "t": "lire",
+    "x": 1200,
+    "y": 1848,
+    "p": {
+     "var": "row now",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 49,
+    "t": "mettre",
+    "x": 1500,
+    "y": 1709,
+    "p": {
+     "var": "changed row"
+    }
+   },
+   {
+    "id": 50,
+    "t": "mettre",
+    "x": 1800,
+    "y": 1709,
+    "p": {
+     "var": "want row",
+     "v": 0
+    }
+   },
+   {
+    "id": 51,
+    "t": "lire",
+    "x": 1500,
+    "y": 1848,
+    "p": {
+     "var": "row now",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 52,
+    "t": "lire",
+    "x": 1500,
+    "y": 1997,
+    "p": {
+     "var": "left",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 53,
+    "t": "choisir",
+    "x": 1800,
+    "y": 1848,
+    "p": {
+     "a": -1,
+     "b": 1
+    }
+   },
+   {
+    "id": 54,
+    "t": "lire",
+    "x": 1500,
+    "y": 2146,
+    "p": {
+     "var": "head x",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 55,
+    "t": "lire",
+    "x": 1500,
+    "y": 2295,
+    "p": {
+     "var": "head x",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 56,
+    "t": "calcul",
+    "x": 2100,
+    "y": 1709,
+    "p": {
+     "op": "+"
+    }
+   },
+   {
+    "id": 57,
+    "t": "calcul",
+    "x": 2400,
+    "y": 1709,
+    "p": {
+     "b": 14,
+     "op": "%"
+    }
+   },
+   {
+    "id": 58,
+    "t": "choisir",
+    "x": 2700,
+    "y": 1709,
+    "p": {}
+   },
+   {
+    "id": 59,
+    "t": "lire",
+    "x": 1500,
+    "y": 2444,
+    "p": {
+     "var": "head y",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 60,
+    "t": "calcul",
+    "x": 1800,
+    "y": 1987,
+    "p": {
+     "op": "-"
+    }
+   },
+   {
+    "id": 61,
+    "t": "fonction",
+    "x": 2100,
+    "y": 1848,
+    "p": {
+     "op": "abs"
+    }
+   },
+   {
+    "id": 62,
+    "t": "mettre",
+    "x": 3000,
+    "y": 1709,
+    "p": {
+     "var": "head x"
+    }
+   },
+   {
+    "id": 63,
+    "t": "mettre",
+    "x": 3000,
+    "y": 1848,
+    "p": {
+     "var": "head y"
+    }
+   },
+   {
+    "id": 64,
+    "t": "lire",
+    "x": 3300,
+    "y": 1709,
+    "p": {
+     "var": "head x",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 65,
+    "t": "calcul",
+    "x": 3600,
+    "y": 1709,
+    "p": {
+     "b": 1,
+     "op": "+"
+    }
+   },
+   {
+    "id": 66,
+    "t": "lire",
+    "x": 3300,
+    "y": 1858,
+    "p": {
+     "var": "head y",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 67,
+    "t": "calcul",
+    "x": 3600,
+    "y": 1848,
+    "p": {
+     "b": 14,
+     "op": "*"
+    }
+   },
+   {
+    "id": 68,
+    "t": "calcul",
+    "x": 3900,
+    "y": 1709,
+    "p": {
+     "op": "+"
+    }
+   },
+   {
+    "id": 69,
+    "t": "mettre",
+    "x": 4200,
+    "y": 1709,
+    "p": {
+     "var": "next cell"
+    }
+   },
+   {
+    "id": 70,
+    "t": "note",
+    "x": 0,
+    "y": 2673,
+    "p": {
+     "texte": "4. EAT, OR MOVE ON\n\nIs the next cell the food?\n\nYes: the food disappears, and the tail stays. That is all it takes to grow.\n\nNo: remove the first number of the list. The tail moves on."
+    }
+   },
+   {
+    "id": 71,
+    "t": "lire",
+    "x": 300,
+    "y": 2673,
+    "p": {
+     "var": "next cell",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 72,
+    "t": "lire",
+    "x": 300,
+    "y": 2822,
+    "p": {
+     "var": "food",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 73,
+    "t": "compare",
+    "x": 600,
+    "y": 2673,
+    "p": {
+     "op": "="
+    }
+   },
+   {
+    "id": 74,
+    "t": "branche",
+    "x": 900,
+    "y": 2673,
+    "p": {}
+   },
+   {
+    "id": 75,
+    "t": "mettre",
+    "x": 1200,
+    "y": 2673,
+    "p": {
+     "var": "food",
+     "v": 0
+    }
+   },
+   {
+    "id": 76,
+    "t": "jouer",
+    "x": 1500,
+    "y": 2673,
+    "p": {
+     "anim": "flash",
+     "zones": [
+      "pouce"
+     ],
+     "s": 0.35,
+     "ordre": 3,
+     "c1": "#ffffff"
+    }
+   },
+   {
+    "id": 77,
+    "t": "l_retire",
+    "x": 1200,
+    "y": 2812,
+    "p": {
+     "liste": "snake",
+     "ou": "debut"
+    }
+   },
+   {
+    "id": 78,
+    "t": "note",
+    "x": 0,
+    "y": 3162,
+    "p": {
+     "texte": "5. CRASH, OR HEAD\n\n“Contains” looks for the next cell in the list.\n\nFound: the snake bites itself. The game stops, with an explosion.\n\nNot found: the cell joins the end of the list. It is the new head."
+    }
+   },
+   {
+    "id": 79,
+    "t": "note",
+    "x": 0,
+    "y": 3452,
+    "p": {
+     "texte": "28 cells: the board is full. You win, and I would like to see that."
+    }
+   },
+   {
+    "id": 80,
+    "t": "lire",
+    "x": 300,
+    "y": 3162,
+    "p": {
+     "var": "next cell",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 81,
+    "t": "l_lit",
+    "x": 600,
+    "y": 3162,
+    "p": {
+     "liste": "snake"
+    }
+   },
+   {
+    "id": 82,
+    "t": "branche",
+    "x": 900,
+    "y": 3162,
+    "p": {}
+   },
+   {
+    "id": 83,
+    "t": "lire",
+    "x": 1200,
+    "y": 3162,
+    "p": {
+     "var": "best",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 84,
+    "t": "l_lit",
+    "x": 1200,
+    "y": 3311,
+    "p": {
+     "liste": "snake"
+    }
+   },
+   {
+    "id": 85,
+    "t": "calcul",
+    "x": 1500,
+    "y": 3162,
+    "p": {
+     "op": "max"
+    }
+   },
+   {
+    "id": 86,
+    "t": "mettre",
+    "x": 1800,
+    "y": 3162,
+    "p": {
+     "var": "best"
+    }
+   },
+   {
+    "id": 87,
+    "t": "mettre",
+    "x": 2100,
+    "y": 3162,
+    "p": {
+     "var": "playing",
+     "v": 0
+    }
+   },
+   {
+    "id": 88,
+    "t": "jouer",
+    "x": 2400,
+    "y": 3162,
+    "p": {
+     "anim": "explosion",
+     "s": 1,
+     "ordre": 2,
+     "c1": "#ffffff",
+     "c2": "#ff4000",
+     "c3": "#400000"
+    }
+   },
+   {
+    "id": 89,
+    "t": "l_ajoute",
+    "x": 1200,
+    "y": 3485,
+    "p": {
+     "liste": "snake"
+    }
+   },
+   {
+    "id": 90,
+    "t": "l_lit",
+    "x": 300,
+    "y": 3311,
+    "p": {
+     "liste": "snake"
+    }
+   },
+   {
+    "id": 91,
+    "t": "compare",
+    "x": 600,
+    "y": 3336,
+    "p": {
+     "b": 27.5,
+     "op": ">"
+    }
+   },
+   {
+    "id": 92,
+    "t": "front",
+    "x": 600,
+    "y": 3475,
+    "p": {}
+   },
+   {
+    "id": 93,
+    "t": "lire",
+    "x": 1200,
+    "y": 3659,
+    "p": {
+     "var": "best",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 94,
+    "t": "l_lit",
+    "x": 1200,
+    "y": 3808,
+    "p": {
+     "liste": "snake"
+    }
+   },
+   {
+    "id": 95,
+    "t": "calcul",
+    "x": 1500,
+    "y": 3301,
+    "p": {
+     "op": "max"
+    }
+   },
+   {
+    "id": 96,
+    "t": "mettre",
+    "x": 1800,
+    "y": 3301,
+    "p": {
+     "var": "best"
+    }
+   },
+   {
+    "id": 97,
+    "t": "mettre",
+    "x": 2100,
+    "y": 3301,
+    "p": {
+     "var": "playing",
+     "v": 0
+    }
+   },
+   {
+    "id": 98,
+    "t": "jouer",
+    "x": 2400,
+    "y": 3571,
+    "p": {
+     "anim": "embrasement",
+     "s": 3,
+     "ordre": 2,
+     "c1": "#40ff40",
+     "c2": "#ffffff",
+     "c3": "#ffd000"
+    }
+   },
+   {
+    "id": 99,
+    "t": "note",
+    "x": 0,
+    "y": 4062,
+    "p": {
+     "texte": "6. THE FOOD\n\nWhile there is none, draw a cell fifty times per second until a free one comes out."
+    }
+   },
+   {
+    "id": 100,
+    "t": "note",
+    "x": 0,
+    "y": 4233,
+    "p": {
+     "texte": "Starled has no dice block. So we take a flickering light, multiply it by a large number and keep only what is after the decimal point: nobody can guess it."
+    }
+   },
+   {
+    "id": 101,
+    "t": "lire",
+    "x": 300,
+    "y": 4062,
+    "p": {
+     "var": "playing",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 102,
+    "t": "lire",
+    "x": 300,
+    "y": 4211,
+    "p": {
+     "var": "food",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 103,
+    "t": "compare",
+    "x": 600,
+    "y": 4062,
+    "p": {
+     "b": 0.5,
+     "op": "<"
+    }
+   },
+   {
+    "id": 104,
+    "t": "et",
+    "x": 900,
+    "y": 4062,
+    "p": {}
+   },
+   {
+    "id": 105,
+    "t": "chaque",
+    "x": 1200,
+    "y": 4062,
+    "p": {
+     "s": 0.02
+    }
+   },
+   {
+    "id": 106,
+    "t": "bruit",
+    "x": 300,
+    "y": 4360,
+    "p": {
+     "hz": 23,
+     "led": 0
+    }
+   },
+   {
+    "id": 107,
+    "t": "calcul",
+    "x": 600,
+    "y": 4201,
+    "p": {
+     "b": 997,
+     "op": "*"
+    }
+   },
+   {
+    "id": 108,
+    "t": "fonction",
+    "x": 900,
+    "y": 4201,
+    "p": {
+     "op": "fract"
+    }
+   },
+   {
+    "id": 109,
+    "t": "calcul",
+    "x": 1200,
+    "y": 4171,
+    "p": {
+     "b": 28,
+     "op": "*"
+    }
+   },
+   {
+    "id": 110,
+    "t": "fonction",
+    "x": 1500,
+    "y": 4062,
+    "p": {
+     "op": "bas"
+    }
+   },
+   {
+    "id": 111,
+    "t": "calcul",
+    "x": 1800,
+    "y": 4062,
+    "p": {
+     "b": 1,
+     "op": "+"
+    }
+   },
+   {
+    "id": 112,
+    "t": "mettre",
+    "x": 2100,
+    "y": 4062,
+    "p": {
+     "var": "draw"
+    }
+   },
+   {
+    "id": 113,
+    "t": "lire",
+    "x": 1800,
+    "y": 4201,
+    "p": {
+     "var": "draw",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 114,
+    "t": "l_lit",
+    "x": 2100,
+    "y": 4201,
+    "p": {
+     "liste": "snake"
+    }
+   },
+   {
+    "id": 115,
+    "t": "branche",
+    "x": 2400,
+    "y": 4062,
+    "p": {}
+   },
+   {
+    "id": 116,
+    "t": "mettre",
+    "x": 2700,
+    "y": 4062,
+    "p": {
+     "var": "food"
+    }
+   },
+   {
+    "id": 117,
+    "t": "note",
+    "x": 0,
+    "y": 4559,
+    "p": {
+     "texte": "7. THE SCREEN\n\nEverything here is worked out again for each of the 40 LEDs, on every image.\n\nEach LED asks: which cell am I? Its column comes from its position, left to right, plus 7 on the right stick."
+    }
+   },
+   {
+    "id": 118,
+    "t": "note",
+    "x": 0,
+    "y": 4815,
+    "p": {
+     "texte": "Then, in order: am I the head? White. The tail? Dark green. In the list? Green. The food? Beating red. Otherwise a deep blue.\n\nWithout a game, a slow rainbow runs across both sticks."
+    }
+   },
+   {
+    "id": 119,
+    "t": "led",
+    "x": 300,
+    "y": 4559,
+    "p": {}
+   },
+   {
+    "id": 120,
+    "t": "calcul",
+    "x": 600,
+    "y": 4559,
+    "p": {
+     "b": 6,
+     "op": "*"
+    }
+   },
+   {
+    "id": 121,
+    "t": "fonction",
+    "x": 900,
+    "y": 4559,
+    "p": {
+     "op": "arrondi"
+    }
+   },
+   {
+    "id": 122,
+    "t": "calcul",
+    "x": 600,
+    "y": 4698,
+    "p": {
+     "b": 7,
+     "op": "*"
+    }
+   },
+   {
+    "id": 123,
+    "t": "calcul",
+    "x": 1200,
+    "y": 4559,
+    "p": {
+     "op": "+"
+    }
+   },
+   {
+    "id": 124,
+    "t": "compare",
+    "x": 600,
+    "y": 4837,
+    "p": {
+     "b": 0.8,
+     "op": ">"
+    }
+   },
+   {
+    "id": 125,
+    "t": "calcul",
+    "x": 1500,
+    "y": 4559,
+    "p": {
+     "b": 1,
+     "op": "+"
+    }
+   },
+   {
+    "id": 126,
+    "t": "calcul",
+    "x": 900,
+    "y": 4678,
+    "p": {
+     "b": 14,
+     "op": "*"
+    }
+   },
+   {
+    "id": 127,
+    "t": "calcul",
+    "x": 1800,
+    "y": 4559,
+    "p": {
+     "op": "+"
+    }
+   },
+   {
+    "id": 128,
+    "t": "l_lit",
+    "x": 2100,
+    "y": 4559,
+    "p": {
+     "liste": "snake",
+     "i": 1
+    }
+   },
+   {
+    "id": 129,
+    "t": "onde",
+    "x": 1500,
+    "y": 4698,
+    "p": {
+     "hz": 2
+    }
+   },
+   {
+    "id": 130,
+    "t": "plage",
+    "x": 1800,
+    "y": 4698,
+    "p": {
+     "a0": 0,
+     "a1": 1,
+     "b0": 0.4,
+     "b1": 1
+    }
+   },
+   {
+    "id": 131,
+    "t": "intensite",
+    "x": 2100,
+    "y": 4733,
+    "p": {
+     "c": "#ff0000"
+    }
+   },
+   {
+    "id": 132,
+    "t": "lire",
+    "x": 1800,
+    "y": 4887,
+    "p": {
+     "var": "food",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 133,
+    "t": "compare",
+    "x": 2100,
+    "y": 4847,
+    "p": {
+     "op": "="
+    }
+   },
+   {
+    "id": 134,
+    "t": "choisir_c",
+    "x": 2400,
+    "y": 4559,
+    "p": {
+     "b": "#000820"
+    }
+   },
+   {
+    "id": 135,
+    "t": "choisir_c",
+    "x": 2700,
+    "y": 4559,
+    "p": {
+     "a": "#00d020"
+    }
+   },
+   {
+    "id": 136,
+    "t": "compare",
+    "x": 2400,
+    "y": 4698,
+    "p": {
+     "op": "="
+    }
+   },
+   {
+    "id": 137,
+    "t": "choisir_c",
+    "x": 3000,
+    "y": 4559,
+    "p": {
+     "a": "#005010"
+    }
+   },
+   {
+    "id": 138,
+    "t": "l_lit",
+    "x": 2400,
+    "y": 4837,
+    "p": {
+     "liste": "snake"
+    }
+   },
+   {
+    "id": 139,
+    "t": "l_lit",
+    "x": 2700,
+    "y": 4698,
+    "p": {
+     "liste": "snake"
+    }
+   },
+   {
+    "id": 140,
+    "t": "compare",
+    "x": 3000,
+    "y": 4698,
+    "p": {
+     "op": "="
+    }
+   },
+   {
+    "id": 141,
+    "t": "choisir_c",
+    "x": 3300,
+    "y": 4559,
+    "p": {
+     "a": "#ffffff"
+    }
+   },
+   {
+    "id": 142,
+    "t": "lire",
+    "x": 300,
+    "y": 4753,
+    "p": {
+     "var": "playing",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 143,
+    "t": "non",
+    "x": 600,
+    "y": 4976,
+    "p": {}
+   },
+   {
+    "id": 144,
+    "t": "chrono",
+    "x": 900,
+    "y": 4817,
+    "p": {}
+   },
+   {
+    "id": 145,
+    "t": "compare",
+    "x": 1200,
+    "y": 4698,
+    "p": {
+     "b": 3,
+     "op": ">"
+    }
+   },
+   {
+    "id": 146,
+    "t": "calcul",
+    "x": 1500,
+    "y": 4837,
+    "p": {
+     "b": 14,
+     "op": "/"
+    }
+   },
+   {
+    "id": 147,
+    "t": "onde",
+    "x": 900,
+    "y": 4906,
+    "p": {
+     "hz": 0.12,
+     "forme": "monte"
+    }
+   },
+   {
+    "id": 148,
+    "t": "calcul",
+    "x": 1800,
+    "y": 5036,
+    "p": {
+     "op": "-"
+    }
+   },
+   {
+    "id": 149,
+    "t": "teinte",
+    "x": 2100,
+    "y": 4986,
+    "p": {
+     "s": 1,
+     "v": 0.45
+    }
+   },
+   {
+    "id": 150,
+    "t": "choisir_c",
+    "x": 3600,
+    "y": 4559,
+    "p": {}
+   },
+   {
+    "id": 151,
+    "t": "allumer",
+    "x": 3900,
+    "y": 4559,
+    "p": {
+     "si": 1,
+     "o": 1,
+     "zones": [
+      "boutons_gauche",
+      "boutons_droite",
+      "led:4",
+      "led:5",
+      "led:11",
+      "led:12",
+      "led:13",
+      "led:15"
+     ],
+     "ordre": 0
+    }
+   },
+   {
+    "id": 152,
+    "t": "note",
+    "x": 0,
+    "y": 5255,
+    "p": {
+     "texte": "8. THE SCORE\n\nThumb, logo and the two sides of the ring go from blue to red as the snake grows, and turn gold once you beat your best game.\n\nBetween games they breathe: come on, one more."
+    }
+   },
+   {
+    "id": 153,
+    "t": "l_lit",
+    "x": 300,
+    "y": 5255,
+    "p": {
+     "liste": "snake"
+    }
+   },
+   {
+    "id": 154,
+    "t": "lire",
+    "x": 300,
+    "y": 5429,
+    "p": {
+     "var": "best",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 155,
+    "t": "compare",
+    "x": 600,
+    "y": 5255,
+    "p": {
+     "b": 0.5,
+     "op": ">"
+    }
+   },
+   {
+    "id": 156,
+    "t": "compare",
+    "x": 600,
+    "y": 5394,
+    "p": {
+     "op": ">"
+    }
+   },
+   {
+    "id": 157,
+    "t": "et",
+    "x": 900,
+    "y": 5255,
+    "p": {}
+   },
+   {
+    "id": 158,
+    "t": "lire",
+    "x": 900,
+    "y": 5394,
+    "p": {
+     "var": "playing",
+     "min": 0,
+     "max": 30
+    }
+   },
+   {
+    "id": 159,
+    "t": "onde",
+    "x": 900,
+    "y": 5543,
+    "p": {
+     "hz": 0.4
+    }
+   },
+   {
+    "id": 160,
+    "t": "choisir",
+    "x": 1200,
+    "y": 5255,
+    "p": {
+     "a": 0.6
+    }
+   },
+   {
+    "id": 161,
+    "t": "intensite",
+    "x": 1500,
+    "y": 5255,
+    "p": {
+     "c": "#ffb000"
+    }
+   },
+   {
+    "id": 162,
+    "t": "plage",
+    "x": 900,
+    "y": 5682,
+    "p": {
+     "a0": 3,
+     "a1": 28,
+     "b0": 0.6,
+     "b1": 0
+    }
+   },
+   {
+    "id": 163,
+    "t": "teinte",
+    "x": 1500,
+    "y": 5369,
+    "p": {
+     "s": 1
+    }
+   },
+   {
+    "id": 164,
+    "t": "choisir_c",
+    "x": 1800,
+    "y": 5255,
+    "p": {}
+   },
+   {
+    "id": 165,
+    "t": "allumer",
+    "x": 2100,
+    "y": 5255,
+    "p": {
+     "si": 1,
+     "o": 1,
+     "zones": [
+      "pouce",
+      "logo",
+      "led:6",
+      "led:14"
+     ],
+     "ordre": 0
+    }
+   },
+   {
+    "id": 166,
+    "t": "note",
+    "x": 0,
+    "y": 5871,
+    "p": {
+     "texte": "YOUR TURN\n\nTry changing something: the colors in section 7, the speeds in section 3, the buttons in section 1. “Test continuously” is not needed: the game runs as soon as the blueprint is on.\n\nSwitch it off before you fly: it covers your other effects."
+    }
+   }
+  ],
+  "liens": [
+   {
+    "de": [
+     11,
+     "r"
+    ],
+    "a": [
+     13,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     12,
+     "r"
+    ],
+    "a": [
+     13,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     14,
+     "r"
+    ],
+    "a": [
+     15,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     13,
+     "r"
+    ],
+    "a": [
+     16,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     7,
+     "go"
+    ],
+    "a": [
+     16,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     16,
+     "vrai"
+    ],
+    "a": [
+     17,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     13,
+     "r"
+    ],
+    "a": [
+     18,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     8,
+     "go"
+    ],
+    "a": [
+     18,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     18,
+     "vrai"
+    ],
+    "a": [
+     19,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     14,
+     "r"
+    ],
+    "a": [
+     20,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     9,
+     "go"
+    ],
+    "a": [
+     20,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     20,
+     "vrai"
+    ],
+    "a": [
+     21,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     15,
+     "r"
+    ],
+    "a": [
+     22,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     10,
+     "go"
+    ],
+    "a": [
+     22,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     22,
+     "vrai"
+    ],
+    "a": [
+     23,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     25,
+     "go"
+    ],
+    "a": [
+     26,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     26,
+     "go"
+    ],
+    "a": [
+     27,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     27,
+     "go"
+    ],
+    "a": [
+     28,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     28,
+     "go"
+    ],
+    "a": [
+     29,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     29,
+     "go"
+    ],
+    "a": [
+     30,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     30,
+     "go"
+    ],
+    "a": [
+     31,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     31,
+     "go"
+    ],
+    "a": [
+     32,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     32,
+     "go"
+    ],
+    "a": [
+     33,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     33,
+     "go"
+    ],
+    "a": [
+     34,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     34,
+     "go"
+    ],
+    "a": [
+     35,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     35,
+     "go"
+    ],
+    "a": [
+     36,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     39,
+     "n"
+    ],
+    "a": [
+     41,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     40,
+     "r"
+    ],
+    "a": [
+     42,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     41,
+     "r"
+    ],
+    "a": [
+     42,
+     "s"
+    ]
+   },
+   {
+    "de": [
+     44,
+     "r"
+    ],
+    "a": [
+     45,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     43,
+     "r"
+    ],
+    "a": [
+     46,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     45,
+     "r"
+    ],
+    "a": [
+     46,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     46,
+     "r"
+    ],
+    "a": [
+     47,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     48,
+     "r"
+    ],
+    "a": [
+     49,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     42,
+     "go"
+    ],
+    "a": [
+     47,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     47,
+     "go"
+    ],
+    "a": [
+     49,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     49,
+     "go"
+    ],
+    "a": [
+     50,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     52,
+     "r"
+    ],
+    "a": [
+     53,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     55,
+     "r"
+    ],
+    "a": [
+     56,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     53,
+     "r"
+    ],
+    "a": [
+     56,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     56,
+     "r"
+    ],
+    "a": [
+     57,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     51,
+     "r"
+    ],
+    "a": [
+     58,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     54,
+     "r"
+    ],
+    "a": [
+     58,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     57,
+     "r"
+    ],
+    "a": [
+     58,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     59,
+     "r"
+    ],
+    "a": [
+     60,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     51,
+     "r"
+    ],
+    "a": [
+     60,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     60,
+     "r"
+    ],
+    "a": [
+     61,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     58,
+     "r"
+    ],
+    "a": [
+     62,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     61,
+     "r"
+    ],
+    "a": [
+     63,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     64,
+     "r"
+    ],
+    "a": [
+     65,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     66,
+     "r"
+    ],
+    "a": [
+     67,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     65,
+     "r"
+    ],
+    "a": [
+     68,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     67,
+     "r"
+    ],
+    "a": [
+     68,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     68,
+     "r"
+    ],
+    "a": [
+     69,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     50,
+     "go"
+    ],
+    "a": [
+     63,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     63,
+     "go"
+    ],
+    "a": [
+     62,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     62,
+     "go"
+    ],
+    "a": [
+     69,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     71,
+     "r"
+    ],
+    "a": [
+     73,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     72,
+     "r"
+    ],
+    "a": [
+     73,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     73,
+     "r"
+    ],
+    "a": [
+     74,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     69,
+     "go"
+    ],
+    "a": [
+     74,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     74,
+     "vrai"
+    ],
+    "a": [
+     75,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     75,
+     "go"
+    ],
+    "a": [
+     76,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     74,
+     "faux"
+    ],
+    "a": [
+     77,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     80,
+     "r"
+    ],
+    "a": [
+     81,
+     "x"
+    ]
+   },
+   {
+    "de": [
+     81,
+     "la"
+    ],
+    "a": [
+     82,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     75,
+     "go"
+    ],
+    "a": [
+     82,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     77,
+     "go"
+    ],
+    "a": [
+     82,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     83,
+     "r"
+    ],
+    "a": [
+     85,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     84,
+     "n"
+    ],
+    "a": [
+     85,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     85,
+     "r"
+    ],
+    "a": [
+     86,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     82,
+     "vrai"
+    ],
+    "a": [
+     86,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     86,
+     "go"
+    ],
+    "a": [
+     87,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     87,
+     "go"
+    ],
+    "a": [
+     88,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     25,
+     "go"
+    ],
+    "a": [
+     88,
+     "stop"
+    ]
+   },
+   {
+    "de": [
+     80,
+     "r"
+    ],
+    "a": [
+     89,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     82,
+     "faux"
+    ],
+    "a": [
+     89,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     90,
+     "n"
+    ],
+    "a": [
+     91,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     91,
+     "r"
+    ],
+    "a": [
+     92,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     93,
+     "r"
+    ],
+    "a": [
+     95,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     94,
+     "n"
+    ],
+    "a": [
+     95,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     95,
+     "r"
+    ],
+    "a": [
+     96,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     92,
+     "go"
+    ],
+    "a": [
+     96,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     96,
+     "go"
+    ],
+    "a": [
+     97,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     97,
+     "go"
+    ],
+    "a": [
+     98,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     25,
+     "go"
+    ],
+    "a": [
+     98,
+     "stop"
+    ]
+   },
+   {
+    "de": [
+     102,
+     "r"
+    ],
+    "a": [
+     103,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     101,
+     "r"
+    ],
+    "a": [
+     104,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     103,
+     "r"
+    ],
+    "a": [
+     104,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     104,
+     "r"
+    ],
+    "a": [
+     105,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     106,
+     "r"
+    ],
+    "a": [
+     107,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     107,
+     "r"
+    ],
+    "a": [
+     108,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     108,
+     "r"
+    ],
+    "a": [
+     109,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     109,
+     "r"
+    ],
+    "a": [
+     110,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     110,
+     "r"
+    ],
+    "a": [
+     111,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     111,
+     "r"
+    ],
+    "a": [
+     112,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     105,
+     "go"
+    ],
+    "a": [
+     112,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     113,
+     "r"
+    ],
+    "a": [
+     114,
+     "x"
+    ]
+   },
+   {
+    "de": [
+     114,
+     "la"
+    ],
+    "a": [
+     115,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     112,
+     "go"
+    ],
+    "a": [
+     115,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     113,
+     "r"
+    ],
+    "a": [
+     116,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     115,
+     "faux"
+    ],
+    "a": [
+     116,
+     "go"
+    ]
+   },
+   {
+    "de": [
+     119,
+     "x"
+    ],
+    "a": [
+     120,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     120,
+     "r"
+    ],
+    "a": [
+     121,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     119,
+     "d"
+    ],
+    "a": [
+     122,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     121,
+     "r"
+    ],
+    "a": [
+     123,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     122,
+     "r"
+    ],
+    "a": [
+     123,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     119,
+     "y"
+    ],
+    "a": [
+     124,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     123,
+     "r"
+    ],
+    "a": [
+     125,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     124,
+     "r"
+    ],
+    "a": [
+     126,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     125,
+     "r"
+    ],
+    "a": [
+     127,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     126,
+     "r"
+    ],
+    "a": [
+     127,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     127,
+     "r"
+    ],
+    "a": [
+     128,
+     "x"
+    ]
+   },
+   {
+    "de": [
+     129,
+     "r"
+    ],
+    "a": [
+     130,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     130,
+     "r"
+    ],
+    "a": [
+     131,
+     "k"
+    ]
+   },
+   {
+    "de": [
+     127,
+     "r"
+    ],
+    "a": [
+     133,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     132,
+     "r"
+    ],
+    "a": [
+     133,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     133,
+     "r"
+    ],
+    "a": [
+     134,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     131,
+     "r"
+    ],
+    "a": [
+     134,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     128,
+     "la"
+    ],
+    "a": [
+     135,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     134,
+     "r"
+    ],
+    "a": [
+     135,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     127,
+     "r"
+    ],
+    "a": [
+     136,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     128,
+     "r"
+    ],
+    "a": [
+     136,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     136,
+     "r"
+    ],
+    "a": [
+     137,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     135,
+     "r"
+    ],
+    "a": [
+     137,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     138,
+     "n"
+    ],
+    "a": [
+     139,
+     "i"
+    ]
+   },
+   {
+    "de": [
+     127,
+     "r"
+    ],
+    "a": [
+     140,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     139,
+     "r"
+    ],
+    "a": [
+     140,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     140,
+     "r"
+    ],
+    "a": [
+     141,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     137,
+     "r"
+    ],
+    "a": [
+     141,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     142,
+     "r"
+    ],
+    "a": [
+     143,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     143,
+     "r"
+    ],
+    "a": [
+     144,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     144,
+     "r"
+    ],
+    "a": [
+     145,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     123,
+     "r"
+    ],
+    "a": [
+     146,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     146,
+     "r"
+    ],
+    "a": [
+     148,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     147,
+     "r"
+    ],
+    "a": [
+     148,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     148,
+     "r"
+    ],
+    "a": [
+     149,
+     "h"
+    ]
+   },
+   {
+    "de": [
+     145,
+     "r"
+    ],
+    "a": [
+     150,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     149,
+     "r"
+    ],
+    "a": [
+     150,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     141,
+     "r"
+    ],
+    "a": [
+     150,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     150,
+     "r"
+    ],
+    "a": [
+     151,
+     "c"
+    ]
+   },
+   {
+    "de": [
+     154,
+     "r"
+    ],
+    "a": [
+     155,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     153,
+     "n"
+    ],
+    "a": [
+     156,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     154,
+     "r"
+    ],
+    "a": [
+     156,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     155,
+     "r"
+    ],
+    "a": [
+     157,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     156,
+     "r"
+    ],
+    "a": [
+     157,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     158,
+     "r"
+    ],
+    "a": [
+     160,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     159,
+     "r"
+    ],
+    "a": [
+     160,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     160,
+     "r"
+    ],
+    "a": [
+     161,
+     "k"
+    ]
+   },
+   {
+    "de": [
+     153,
+     "n"
+    ],
+    "a": [
+     162,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     162,
+     "r"
+    ],
+    "a": [
+     163,
+     "h"
+    ]
+   },
+   {
+    "de": [
+     160,
+     "r"
+    ],
+    "a": [
+     163,
+     "v"
+    ]
+   },
+   {
+    "de": [
+     157,
+     "r"
+    ],
+    "a": [
+     164,
+     "si"
+    ]
+   },
+   {
+    "de": [
+     161,
+     "r"
+    ],
+    "a": [
+     164,
+     "a"
+    ]
+   },
+   {
+    "de": [
+     163,
+     "r"
+    ],
+    "a": [
+     164,
+     "b"
+    ]
+   },
+   {
+    "de": [
+     164,
+     "r"
+    ],
+    "a": [
+     165,
+     "c"
+    ]
+   }
+  ]
+ },
+ "animations": []
+}

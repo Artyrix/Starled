@@ -3,7 +3,10 @@
 //! L'interface des LED (MI_01) n'a pas de pilote à l'origine. `autoriser` lui associe WinUSB, le
 //! pilote générique fourni et signé par Microsoft ; `defaire` le retire. Le joystick lui-même
 //! (MI_00) n'est jamais touché.
-use crate::usb::Cote;
+use crate::{
+    entrees::{part, Geste, AXES, CHAPEAU},
+    usb::Cote,
+};
 use std::{
     env, ffi::OsString, fs, io,
     mem::{size_of, zeroed},
@@ -238,8 +241,25 @@ impl Port {
     }
 }
 
-/// Lit les boutons d'un stick jusqu'à ce qu'il parte, ou que `f` rende faux.
-pub fn boutons(cote: Cote, f: &mut dyn FnMut(u16, bool) -> bool) -> bool {
+/// Valeur brute d'un axe, entre ses bornes. Des bornes de 0 à -1 veulent dire « tous les bits à 1 ».
+fn position(c: &HIDP_VALUE_CAPS, v: u32) -> f32 {
+    let (min, mut max) = (c.LogicalMin as i64, c.LogicalMax as i64);
+    if max <= min {
+        max = (1i64 << c.BitSize.clamp(1, 32)) - 1;
+    }
+    let v = if min < 0 && c.BitSize < 32 && v >> (c.BitSize.max(1) - 1) & 1 == 1 { v as i64 - (1i64 << c.BitSize) } else { v as i64 };
+    part(v, min, max)
+}
+
+/// Chapeau HID : huit directions dans le sens des aiguilles depuis le haut, hors bornes au repos.
+fn directions(c: &HIDP_VALUE_CAPS, v: u32) -> [bool; 4] {
+    let (v, nb) = (v as i64 - c.LogicalMin as i64, c.LogicalMax as i64 - c.LogicalMin as i64 + 1);
+    let d = if !(0..nb).contains(&v) { None } else if nb == 4 { Some(v * 2) } else { Some(v) };
+    [[7, 0, 1], [1, 2, 3], [3, 4, 5], [5, 6, 7]].map(|l| d.is_some_and(|d| l.contains(&d)))
+}
+
+/// Lit un stick jusqu'à ce qu'il parte, ou que `f` rende faux.
+pub fn gestes(cote: Cote, f: &mut dyn FnMut(Geste) -> bool) -> bool {
     let Some(p) = chemin_hid(cote) else { return true };
     // SAFETY: poignées vérifiées, tampons aux tailles données par HidP_GetCaps.
     unsafe {
@@ -252,23 +272,56 @@ pub fn boutons(cote: Cote, f: &mut dyn FnMut(u16, bool) -> bool) -> bool {
         let mut suite = true;
         if HidD_GetPreparsedData(h, &mut d) {
             if HidP_GetCaps(d, &mut c) == HIDP_STATUS_SUCCESS {
+                let mut valeurs = vec![HIDP_VALUE_CAPS::default(); c.NumberInputValueCaps as usize];
+                let mut nb = c.NumberInputValueCaps;
+                if nb == 0 || HidP_GetValueCaps(HidP_Input, valeurs.as_mut_ptr(), &mut nb, d) != HIDP_STATUS_SUCCESS {
+                    nb = 0;
+                }
+                valeurs.truncate(nb as usize);
                 let mut b = vec![0u8; c.InputReportByteLength as usize];
                 let max = HidP_MaxUsageListLength(HidP_Input, 9, d) as usize;
                 let mut avant: Vec<u16> = Vec::new();
+                let mut axes = [-1.0f32; AXES];
+                let mut chapeau = [false; 4];
+                // L'état de départ, si le joystick sait le donner ; sinon il viendra au premier geste.
+                b[0] = valeurs.first().map_or(0, |v| v.ReportID);
+                let mut premier = HidD_GetInputReport(h, b.as_mut_ptr().cast(), b.len() as u32);
+                let mut n = b.len() as u32;
                 loop {
-                    let mut n = 0;
-                    if ReadFile(h, b.as_mut_ptr(), b.len() as u32, &mut n, null_mut()) == 0 {
+                    if !premier && ReadFile(h, b.as_mut_ptr(), b.len() as u32, &mut n, null_mut()) == 0 {
                         break;
                     }
                     let mut l = vec![0u16; max];
                     let mut k = max as u32;
+                    let deja = std::mem::take(&mut premier);
                     if HidP_GetUsages(HidP_Input, 9, 0, l.as_mut_ptr(), &mut k, d, b.as_mut_ptr(), n) != HIDP_STATUS_SUCCESS {
                         continue; // autre rapport, sans boutons
                     }
                     l.truncate(k as usize);
-                    let change = avant.iter().filter(|n| !l.contains(n)).map(|n| (*n, false)).chain(l.iter().filter(|n| !avant.contains(n)).map(|n| (*n, true)));
-                    suite = change.collect::<Vec<_>>().into_iter().all(|(n, oui)| f(n, oui));
+                    let mut g: Vec<Geste> = avant.iter().filter(|n| !l.contains(n)).map(|n| Geste::Bouton(*n, false)).collect();
+                    g.extend(l.iter().filter(|n| !avant.contains(n)).map(|n| if deja { Geste::Deja(*n) } else { Geste::Bouton(*n, true) }));
                     avant = l;
+                    for c in valeurs.iter().filter(|c| c.UsagePage == 1) {
+                        let (de, a) = if c.IsRange { (c.Anonymous.Range.UsageMin, c.Anonymous.Range.UsageMax) } else { (c.Anonymous.NotRange.Usage, c.Anonymous.NotRange.Usage) };
+                        // 0x30 à 0x37 : X, Y, Z, rotations, curseurs ; 0x39 : chapeau.
+                        for u in (de.max(0x30)..=a.min(0x39)).filter(|u| *u != 0x38) {
+                            let mut v = 0u32;
+                            if HidP_GetUsageValue(HidP_Input, 1, c.LinkCollection, u, &mut v, d, b.as_ptr(), n) != HIDP_STATUS_SUCCESS {
+                                continue;
+                            }
+                            if u == 0x39 {
+                                let neuf = directions(c, v);
+                                g.extend((0..4).filter(|i| neuf[*i] != chapeau[*i]).map(|i| Geste::Bouton(CHAPEAU + i as u16, neuf[i])));
+                                chapeau = neuf;
+                            } else {
+                                let (i, p) = ((u - 0x30) as usize, position(c, v));
+                                if std::mem::replace(&mut axes[i], p) != p {
+                                    g.push(Geste::Axe(i as u8, p));
+                                }
+                            }
+                        }
+                    }
+                    suite = g.into_iter().all(&mut *f);
                     if !suite {
                         break;
                     }
@@ -277,7 +330,7 @@ pub fn boutons(cote: Cote, f: &mut dyn FnMut(u16, bool) -> bool) -> bool {
             HidD_FreePreparsedData(d);
         }
         CloseHandle(h);
-        suite
+        suite && f(Geste::Parti)
     }
 }
 
@@ -509,7 +562,7 @@ fn retirer() -> Result<(), String> {
 }
 
 /// Pas encore de joystick virtuel sous Windows : il faudrait un pilote à part, comme vJoy.
-pub fn boucle_virtuelle(_: &std::sync::Mutex<crate::virtuel::Etat>, _: tokio::sync::mpsc::UnboundedSender<(crate::entrees::Bouton, bool)>) {}
+pub fn boucle_virtuelle(_: &std::sync::Mutex<crate::virtuel::Etat>, _: tokio::sync::mpsc::UnboundedSender<(Cote, Geste)>) {}
 
 pub async fn attendre_arret() {
     if tokio::signal::ctrl_c().await.is_err() {
@@ -520,6 +573,18 @@ pub async fn attendre_arret() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn axes_et_chapeau() {
+        let c = |min, max, bits| HIDP_VALUE_CAPS { LogicalMin: min, LogicalMax: max, BitSize: bits, ..Default::default() };
+        assert_eq!([0, 32_768, 65_535].map(|v| position(&c(0, 65_535, 16), v)), [0.0, 0.5, 1.0]);
+        assert_eq!(position(&c(0, -1, 16), 65_535), 1.0);
+        assert_eq!([0x81, 0, 127].map(|v| position(&c(-127, 127, 8), v)), [0.0, 0.5, 1.0]);
+        assert_eq!(directions(&c(0, 7, 4), 1), [true, true, false, false]);
+        assert_eq!(directions(&c(0, 7, 4), 15), [false; 4]);
+        assert_eq!(directions(&c(1, 8, 4), 7), [false, false, false, true]);
+        assert_eq!(directions(&c(1, 4, 4), 3), [false, false, true, false]);
+    }
 
     #[test]
     fn lecture_guid() {
