@@ -11,10 +11,6 @@
 Shields, hull, weapons, quantum travel, alerts: the joysticks light up with what happens in game,
 in the colours of your ship's manufacturer. And with blueprints, you can script your own effects.
 
-[![Watch the presentation video](docs/captures/video-en.jpg)](https://github.com/Artyrix/Starled/releases/download/presentation-video/Starled-presentation-EN.mp4)
-
-<sub>Presentation video (66 s, with sound). Contains fast flashing lights.</sub>
-
 ![A flight: boarding, power-up, missile, weapon fire, shield and hull hits](docs/captures/flight.gif)
 
 </div>
