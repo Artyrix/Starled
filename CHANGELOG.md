@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 (2026-12-24)
+
+- **One light code for every ship**: steady means normal, moving means something is going on, blinking means danger. Each phase has its
+  own colour: red in combat, white for boost, cyan for NAV, blue for quantum, violet for stealth, green when landed.
+- **Boost is a gauge**: the buttons empty with the reserve, from white to orange to red.
+- **New state, *In combat***: worked out from your shots, hits and missiles, it ends after ten quiet seconds.
+- Manufacturers keep their logo, cruise tint, shield colour and start-up. Effects you had changed are left as they are.
+
 ## 0.11.0 (2026-12-24)
 
 - **Presets**: remember which effects and blueprints are on, and the brightness. Link one to each notch of the selector on
