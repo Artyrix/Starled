@@ -11,6 +11,10 @@
 Boucliers, coque, armes, quantum, alertes : les joysticks s'allument selon ce qui se passe en jeu,
 aux couleurs du constructeur de ton vaisseau. Et avec les blueprints, tu écris tes propres effets.
 
+[![Voir la vidéo de présentation](docs/captures/video-fr.jpg)](https://github.com/Artyrix/Starled/releases/download/presentation-video/Starled-presentation-FR.mp4)
+
+<sub>Vidéo de présentation (66 s, avec le son). Contient des clignotements rapides.</sub>
+
 ![Un vol : montée à bord, allumage, missile, tir, impacts](docs/captures/flight.gif)
 
 </div>
