@@ -976,9 +976,9 @@ Starled contains nothing made for it. No hidden game, no code: the blueprint is 
 
 ## Get it
 
-**[⬇ The-Snake.led](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake.led)** (right-click, *Save link as…*) · [version française](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake-FR.led)
+**[⬇ The-Snake.led](https://github.com/Artyrix/Starled/releases/download/v0.11.0/The-Snake.led)** · [version française](https://github.com/Artyrix/Starled/releases/download/v0.11.0/The-Snake-FR.led)
 
-1. You need Starled **0.11.0** or later: the snake lives in the new list blocks. If [the latest version](https://github.com/Artyrix/Starled/releases/latest) is still 0.10.0, this one is on its way.
+1. You need Starled **0.11.0** or later: the snake lives in the new list blocks. [Get the latest version](https://github.com/Artyrix/Starled/releases/latest).
 2. In Starled, open ‹Blueprints› and drop the file on the canvas.
 3. Press the left hat of the **right** grip, the one marked 30.
 
@@ -1037,9 +1037,9 @@ Starled ne contient rien de prévu pour ça. Pas de jeu caché, pas de code : to
 
 ## Le récupérer
 
-**[⬇ The-Snake-FR.led](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake-FR.led)** (clic droit, *Enregistrer la cible du lien sous…*) · [English version](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake.led)
+**[⬇ The-Snake-FR.led](https://github.com/Artyrix/Starled/releases/download/v0.11.0/The-Snake-FR.led)** · [English version](https://github.com/Artyrix/Starled/releases/download/v0.11.0/The-Snake.led)
 
-1. Il faut Starled **0.11.0** ou plus récent : le serpent vit dans les nouveaux blocs de liste. Si [la dernière version](https://github.com/Artyrix/Starled/releases/latest) est encore la 0.10.0, elle arrive.
+1. Il faut Starled **0.11.0** ou plus récent : le serpent vit dans les nouveaux blocs de liste. [Télécharger la dernière version](https://github.com/Artyrix/Starled/releases/latest).
 2. Dans Starled, ouvre ‹Blueprints› et lâche le fichier sur le plan.
 3. Appuie sur le chapeau gauche de la poignée **droite**, celui marqué 30.
 

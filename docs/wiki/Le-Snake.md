@@ -12,9 +12,9 @@ Starled ne contient rien de prévu pour ça. Pas de jeu caché, pas de code : to
 
 ## Le récupérer
 
-**[⬇ The-Snake-FR.led](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake-FR.led)** (clic droit, *Enregistrer la cible du lien sous…*) · [English version](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake.led)
+**[⬇ The-Snake-FR.led](https://github.com/Artyrix/Starled/releases/download/v0.11.0/The-Snake-FR.led)** · [English version](https://github.com/Artyrix/Starled/releases/download/v0.11.0/The-Snake.led)
 
-1. Il faut Starled **0.11.0** ou plus récent : le serpent vit dans les nouveaux blocs de liste. Si [la dernière version](https://github.com/Artyrix/Starled/releases/latest) est encore la 0.10.0, elle arrive.
+1. Il faut Starled **0.11.0** ou plus récent : le serpent vit dans les nouveaux blocs de liste. [Télécharger la dernière version](https://github.com/Artyrix/Starled/releases/latest).
 2. Dans Starled, ouvre **Blueprints** et lâche le fichier sur le plan.
 3. Appuie sur le chapeau gauche de la poignée **droite**, celui marqué 30.
 

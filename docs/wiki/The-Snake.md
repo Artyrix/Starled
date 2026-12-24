@@ -12,9 +12,9 @@ Starled contains nothing made for it. No hidden game, no code: the blueprint is 
 
 ## Get it
 
-**[⬇ The-Snake.led](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake.led)** (right-click, *Save link as…*) · [version française](https://raw.githubusercontent.com/wiki/Artyrix/Starled/files/The-Snake-FR.led)
+**[⬇ The-Snake.led](https://github.com/Artyrix/Starled/releases/download/v0.11.0/The-Snake.led)** · [version française](https://github.com/Artyrix/Starled/releases/download/v0.11.0/The-Snake-FR.led)
 
-1. You need Starled **0.11.0** or later: the snake lives in the new list blocks. If [the latest version](https://github.com/Artyrix/Starled/releases/latest) is still 0.10.0, this one is on its way.
+1. You need Starled **0.11.0** or later: the snake lives in the new list blocks. [Get the latest version](https://github.com/Artyrix/Starled/releases/latest).
 2. In Starled, open **Blueprints** and drop the file on the canvas.
 3. Press the left hat of the **right** grip, the one marked 30.
 
