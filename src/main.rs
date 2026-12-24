@@ -330,7 +330,7 @@ async fn suivre(page: Option<&str>, moteur: bool) -> Result<(), String> {
                 Ordre::Essai(Some(e)) => m.essayer(e.regle, Instant::now()),
                 Ordre::Etat(tx) => {
                     let sticks: Vec<_> = (0..2)
-                        .map(|k| serde_json::json!({ "branche": systeme::branche(COTES[k]), "erreur": cibles[k].erreur.lock().unwrap().clone() }))
+                        .map(|k| serde_json::json!({ "branche": systeme::branche(COTES[k]), "erreur": cibles[k].erreur.lock().unwrap().clone(), "alim": cibles[k].alim.lock().unwrap().clone() }))
                         .collect();
                     let uni = {
                         let e = unique.lock().unwrap();
@@ -433,6 +433,7 @@ async fn suivre(page: Option<&str>, moteur: bool) -> Result<(), String> {
                 "g": h(&img[0]), "d": h(&img[1]), "etats": e, "bouton": dernier, "relie": relie, "simu": simu.is_some(),
                 "vaisseau": m.s.vaisseau, "marque": m.marque(), "usine": rendus, "unique": virt, "erreur": if panne.is_empty() { &erreur } else { &panne }, "bp": m.observation,
                 "sticks": cibles.each_ref().map(|c| c.erreur.lock().unwrap().clone()),
+                "alim": cibles.each_ref().map(|c| c.alim.lock().unwrap().clone()),
             }).to_string();
             ftx.send_if_modified(|v| { let n = *v != t; if n { *v = t } n });
         }

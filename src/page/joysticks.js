@@ -8,7 +8,7 @@ function jyAutoriser(){jyDit2='Le système te demande ton accord…';jyCle='';fe
 function joysticks(){const G=$('j1'),K=$('j2'),u=F.unique;if(!F.g)return;
   const ligne=(ok,t,d,...b)=>el('div',{className:'t'},el('span',{},el('i',{className:'pt '+ok}),t),el('span',{textContent:d,style:'color:var(--g)'}),...b);
   G.replaceChildren(el('h2',{textContent:'LED des joysticks'}),
-    ...[['SOL-R gauche',0],['SOL-R droit',1]].map(([n,i])=>{const e=F.sticks[i],abs=/non branché/.test(e||'');return ligne(F.usine||abs?'':e?'ko':'ok',n,F.usine?'Éclairage d’usine':abs?'Pas branché':e||'Pilotées par Starled',...(/autoriser/.test(e||'')?[el('button',{textContent:'Autoriser',onclick:jyAutoriser})]:[]))}),
+    ...[['SOL-R gauche',0],['SOL-R droit',1]].map(([n,i])=>{const e=F.sticks[i],al=F.alim[i],abs=/non branché/.test(e||'');return ligne(F.usine||abs?'':e?'ko':al?'':'ok',n,F.usine?'Éclairage d’usine':abs?'Pas branché':e||al||'Pilotées par Starled',...(/autoriser/.test(e||'')?[el('button',{textContent:'Autoriser',onclick:jyAutoriser})]:[]))}),
     el('h2',{textContent:'Configuration d’usine',style:'margin-top:26px'}),
     el('p',{textContent:F.usine?'Starled ne touche plus aux joysticks. Si des couleurs sont restées, débranche-les puis rebranche-les : elles ne sont pas gardées en mémoire.':'Starled lâche les LED et redémarre les joysticks. Tes effets et tes réglages sont gardés, tu peux reprendre quand tu veux. Fais-le hors d’une partie : le jeu peut les perdre un instant.'}),
     el('div',{className:'l'},el('button',{className:F.usine?'on':'',textContent:F.usine?'Reprendre les LED':'Remettre les joysticks d’usine',onclick:async e=>{
@@ -35,7 +35,7 @@ function joysticks(){const G=$('j1'),K=$('j2'),u=F.unique;if(!F.g)return;
 /* Redessine seulement si l'état change ; les jauges bougent à part. */
 function jyFlux(){const u=F.unique;if(vue!='Joysticks')return;
   if(jyApprend!=null&&u)for(const[k,a]of u.appareils.entries())for(const x in a.valeurs||{}){const r=jyRepere?.[k]?.[x];if(r!=null&&Math.abs(a.valeurs[x]-r)>.3){const n=clone(u.sources);n[jyApprend]={cle:a.cle,axe:+x,inverse:false};jyApprend=null;jyRegle({axes:n});break}if(jyApprend==null)break}
-  const c=JSON.stringify([F.sticks,F.usine,u&&[u.actif,u.en_marche,u.erreur,u.interdits,u.sources,u.appareils.map(a=>[a.cle,!!a.valeurs])],jyApprend,jyDit,jyDit2]);
+  const c=JSON.stringify([F.sticks,F.alim,F.usine,u&&[u.actif,u.en_marche,u.erreur,u.interdits,u.sources,u.appareils.map(a=>[a.cle,!!a.valeurs])],jyApprend,jyDit,jyDit2]);
   if(c!=jyCle&&!$('j2').contains(document.activeElement?.closest('select'))){jyCle=c;joysticks()}
   if(u)u.sortie.forEach((v,i)=>{const b=$('jy'+i);if(b)b.style.width=v*100+'%'})}
 const jySuivre=()=>fetch('/virtuel',{method:'POST',headers:H}).catch(()=>{});

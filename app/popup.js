@@ -25,6 +25,7 @@ function bouton(texte, f, classe = "") {
 function stick(nom, s, usine) {
   if (!s.branche) return ligne("", nom, "Pas branché");
   if (usine) return ligne("", nom, "Rendu à son éclairage d'usine", bouton("Reprendre", () => S.reprendre()));
+  if (!s.erreur && s.alim) return ligne("at", nom, s.alim);
   if (!s.erreur) return ligne("ok", nom, "Reconnu, LED pilotées");
   return ligne("ko", nom, s.erreur, /autoriser/.test(s.erreur) ? bouton("Autoriser", () => S.autoriser()) : null);
 }
@@ -51,6 +52,27 @@ function dessiner(e) {
   $("m").replaceChildren(...l);
 }
 
+/** Bandeau de mise à jour : proposée, en téléchargement, ou l'erreur et un nouvel essai. */
+function bandeau(v) {
+  const t = {
+    dispo: `Starled ${v.version} est disponible`,
+    cherche: "Recherche d'une mise à jour…",
+    "a-jour": "Starled est à jour",
+    charge: `Téléchargement : ${v.part} %`,
+    installe: "Installation, Starled va redémarrer…",
+    erreur: v.erreur,
+  }[v.etat];
+  $("maj").hidden = !t;
+  if (!t) return;
+  const s = document.createElement("span");
+  s.textContent = s.title = t;
+  $("maj").style.setProperty("--n", v.etat === "charge" ? v.part : 0);
+  const l = [s];
+  if (v.etat === "dispo") l.push(bouton("Voir", () => S.maj("nouveautes")), bouton("Mettre à jour", () => S.maj(), "go"));
+  if (v.etat === "erreur") l.push(bouton("Réessayer", () => S.maj()));
+  $("maj").replaceChildren(...l);
+}
+
 $("x").onclick = () => S.cacher();
 $("q").onclick = () => S.quitter();
 $("dem").onchange = async (e) => {
@@ -62,8 +84,11 @@ $("dem").onchange = async (e) => {
 };
 addEventListener("keydown", (e) => e.key === "Escape" && S.cacher());
 S.suivre(dessiner);
+S.suivreMaj(bandeau);
 S.etat().then((x) => {
   dessiner(x.etat);
+  bandeau(x.maj);
+  $("v").textContent = x.version;
   $("auto").hidden = x.demarrage === null;
   $("dem").checked = !!x.demarrage;
 });

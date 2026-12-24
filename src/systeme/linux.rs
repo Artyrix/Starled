@@ -35,16 +35,31 @@ fn lire(p: PathBuf) -> String {
     fs::read_to_string(p).unwrap_or_default().trim().to_owned()
 }
 
-fn chemin(cote: Cote) -> Option<String> {
-    for e in fs::read_dir("/sys/bus/usb/devices").ok()?.flatten() {
-        let p = e.path();
-        if lire(p.join("idVendor")) == "044f" && lire(p.join("idProduct")) == cote.pid() {
-            let bus: u32 = lire(p.join("busnum")).parse().ok()?;
-            let dev: u32 = lire(p.join("devnum")).parse().ok()?;
-            return Some(format!("/dev/bus/usb/{bus:03}/{dev:03}"));
-        }
+/// Dossier du stick dans sysfs, comme « 5-1 », ou « 1-3.2 » derrière un hub.
+fn sysfs(cote: Cote) -> Option<PathBuf> {
+    fs::read_dir("/sys/bus/usb/devices").ok()?.flatten().map(|e| e.path()).find(|p| lire(p.join("idVendor")) == "044f" && lire(p.join("idProduct")) == cote.pid())
+}
+
+/// Le stick ne donne pas sa tension : on ne voit que les branchements qui ne peuvent pas lui
+/// fournir ses 500 mA, et les surcharges que le port signale.
+pub fn alimentation(cote: Cote) -> Option<&'static str> {
+    let p = sysfs(cote)?;
+    if lire(p.join("port/over_current_count")).parse::<u32>().is_ok_and(|n| n > 0) {
+        return Some("le port USB a signalé une surcharge");
     }
-    None
+    let hub = p.with_file_name(p.file_name()?.to_str()?.rsplit_once('.')?.0);
+    hub_sans_courant(&lire(hub.join("bmAttributes"))).then_some("branché sur un hub sans alimentation")
+}
+
+/// Bit 6 de bmAttributes : le hub a sa propre alimentation.
+fn hub_sans_courant(attributs: &str) -> bool {
+    u8::from_str_radix(attributs, 16).is_ok_and(|a| a & 0x40 == 0)
+}
+
+fn chemin(cote: Cote) -> Option<String> {
+    let p = sysfs(cote)?;
+    let n = |f| lire(p.join(f)).parse::<u32>().ok();
+    Some(format!("/dev/bus/usb/{:03}/{:03}", n("busnum")?, n("devnum")?))
 }
 
 pub fn branche(cote: Cote) -> bool {
@@ -77,14 +92,15 @@ impl Port {
         self.transfert(EP_OUT, &mut p.to_vec(), 500).map(|_| ())
     }
 
-    /// Une réponse du stick, si elle arrive dans les 5 ms.
-    pub fn lire(&self, b: &mut [u8]) -> io::Result<usize> {
-        self.transfert(EP_IN, b, 5)
-    }
-
-    pub fn debloquer(&self, e: &io::Error) {
-        if e.raw_os_error() == Some(libc::EPIPE) {
-            let mut ep = EP_OUT;
+    /// Bloqué, le stick attend qu'on lise ses erreurs ; il repart une fois ses deux canaux remis à zéro.
+    pub fn debloquer(&self) {
+        let mut b = [0u8; 64];
+        for _ in 0..16 {
+            if !matches!(self.transfert(EP_IN, &mut b, 20), Ok(n) if n > 0) {
+                break;
+            }
+        }
+        for mut ep in [EP_OUT, EP_IN] {
             // SAFETY: descripteur valide, argument = pointeur vers un u32 vivant.
             unsafe { libc::ioctl(self.0.as_raw_fd(), USBDEVFS_CLEAR_HALT, &mut ep) };
         }
@@ -205,6 +221,12 @@ mod tests {
     #[test]
     fn taille_ioctl() {
         assert_eq!(std::mem::size_of::<Transfert>(), 24);
+    }
+
+    #[test]
+    fn hubs() {
+        assert!(hub_sans_courant("a0") && hub_sans_courant("80"));
+        assert!(!hub_sans_courant("e0") && !hub_sans_courant("c0") && !hub_sans_courant(""));
     }
 
     #[test]

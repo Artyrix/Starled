@@ -7,6 +7,7 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { createInterface } = require("node:readline");
 const { preparer, panneauDemande, auDemarrage, reglerDemarrage, envSysteme } = require("./installe");
+const maj = require("./maj");
 
 if (process.env.STARLED_PROFIL) app.setPath("userData", process.env.STARLED_PROFIL);
 else app.setPath("userData", join(app.getPath("appData"), "starled", "application"));
@@ -16,7 +17,7 @@ if (WIN) app.setAppUserModelId("io.github.artyrix.starled");
 
 const IMAGES = join(__dirname, "images");
 const TITRE = "Starled : état";
-const TAILLE = { width: 360, height: 448 };
+const TAILLE = { width: 360, height: 496 };
 const MOTEUR = app.isPackaged ? join(process.resourcesPath, `starled-moteur${WIN ? ".exe" : ""}`) : join(__dirname, "..", "target", "release", "starled");
 const webPreferences = { preload: join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false };
 
@@ -63,6 +64,32 @@ async function regarder() {
     etat = null;
   }
   montrerEtat();
+  maj.annoncer(!!etat?.jeu);
+}
+
+/* ---------- Mise à jour ---------- */
+let etatMaj = "";
+function montrerMaj(v) {
+  for (const w of [panneau, editeur]) if (w && !w.isDestroyed()) w.webContents.send("maj", v);
+  if (v.etat !== etatMaj) image = "";
+  etatMaj = v.etat;
+  montrerEtat();
+}
+
+/** Les lignes du menu de l'icône. */
+function menuMaj() {
+  if (!maj.possible()) return [];
+  const v = maj.vue();
+  const ligne = {
+    dispo: { label: `Installer Starled ${v.version}`, click: () => (montrerPanneau(), maj.mettreAJour()) },
+    charge: { label: "Téléchargement…", enabled: false },
+    installe: { label: "Installation…", enabled: false },
+  }[v.etat] ?? { label: "Chercher une mise à jour", click: () => (montrerPanneau(), maj.chercher(true)) };
+  return [
+    { type: "separator" },
+    ligne,
+    { label: "Chercher toute seule", type: "checkbox", checked: maj.automatique(), click: (m) => maj.reglerAutomatique(m.checked) },
+  ];
 }
 
 /* ---------- Barre des tâches ---------- */
@@ -88,6 +115,7 @@ function montrerEtat() {
         { type: "separator" },
         { label: "Voir l'état", click: () => montrerPanneau() },
         { label: "Ouvrir l'éditeur", click: () => ouvrirEditeur() },
+        ...menuMaj(),
         { type: "separator" },
         { label: "Quitter Starled", click: () => app.quit() },
       ]),
@@ -240,7 +268,8 @@ function appels() {
     else if (quoi === "agrandir") w.isMaximized() ? w.unmaximize() : w.maximize();
     else if (quoi === "fermer") w.close();
   });
-  ipcMain.handle("etat", async () => ({ etat, demarrage: await auDemarrage(), version: app.getVersion() }));
+  ipcMain.handle("etat", async () => ({ etat, demarrage: await auDemarrage(), version: app.getVersion(), maj: maj.vue() }));
+  ipcMain.handle("maj", (_e, quoi) => (quoi === "nouveautes" ? void maj.nouveautes() : void maj.mettreAJour()));
   ipcMain.handle("editeur", (_e, vue) => ouvrirEditeur(["Effets", "Blueprints", "Animations", "Constructeurs", "Test", "Joysticks", "Réglages"].includes(vue) ? vue : ""));
   ipcMain.handle("demarrage", (_e, oui) => reglerDemarrage(!!oui));
   ipcMain.handle("cacher", () => cacher());
@@ -273,6 +302,7 @@ function demarrer() {
     if (!WIN) await attendreBarre();
     creerTray();
     if (!WIN) setInterval(() => void garderTray(), 20000);
+    maj.demarrer(montrerMaj, montrerPanneau);
     if (panneauDemande()) {
       if (panneau.webContents.isLoading()) panneau.webContents.once("did-finish-load", montrerPanneau);
       else montrerPanneau();

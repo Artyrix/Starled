@@ -70,6 +70,9 @@ function installee() {
   }
 }
 
+/** Cette copie est-elle tenue par le service de la session ? */
+const sousService = async () => existsSync(UNITE) && (await systemctl("show", "-p", "MainPID", "--value", SERVICE)) === String(process.pid);
+
 /** Windows : le registre de l'utilisateur ; activé à la première ouverture après l'installation. */
 const WIN = process.platform === "win32";
 const ENTREE = { name: "Starled", args: ["--session"] };
@@ -189,4 +192,4 @@ function panneauDemande() {
   return oui;
 }
 
-module.exports = { preparer, panneauDemande, auDemarrage, reglerDemarrage, envSysteme };
+module.exports = { preparer, panneauDemande, auDemarrage, reglerDemarrage, envSysteme, installee, sousService };

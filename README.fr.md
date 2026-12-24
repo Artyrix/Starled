@@ -84,7 +84,9 @@ joystick virtuel, toujours le même, quel que soit le port des vrais. Il recopie
 ## Installation
 
 Il faut une ou deux bases SOL-R, Star Citizen 5.0 ou plus récent avec la télémétrie activée, et Linux (x86-64) ou
-Windows 10/11 (64 bits). Pas encore de téléchargement tout prêt : `./build.sh` fabrique les deux versions dans `builds/v<version>/`.
+Windows 10/11 (64 bits).
+
+**[Télécharger la dernière version](https://github.com/Artyrix/Starled/releases/latest)**, pour Linux ou Windows.
 
 **Linux** : ouvre `Starled-<version>-x86_64.AppImage`. Elle se copie dans `~/.local/share/starled`, s'ajoute au menu et au
 bureau, et démarre avec la session. Si le panneau dit que les LED sont à autoriser, clique sur *Autoriser* : le système
@@ -97,7 +99,12 @@ L'installateur n'est pas signé, SmartScreen peut donc prévenir.
 
 Colle ensuite la phrase secrète affichée dans le jeu (Options > Comms, FOIP, VR) dans *Réglages*.
 
-Pour compiler, sous Linux : Rust, Node.js, `curl`, `unzip`, et pour la version Windows `mingw64-gcc`, Wine, `xvfb-run` et
+**Mises à jour** : Starled cherche une nouvelle version sur GitHub toutes les six heures et la propose ; rien ne s'installe
+avant que tu cliques sur *Mettre à jour*. Il télécharge alors le fichier, vérifie son empreinte SHA-256, se remplace et
+redémarre, avec tes réglages. Windows demande ton accord. Aucune notification pendant une partie, et la recherche se coupe
+dans le menu de l'icône (*Chercher toute seule*). À part cette demande à GitHub, Starled n'envoie rien.
+
+Pour compiler (`./build.sh`, les deux versions vont dans `builds/v<version>/`), sous Linux : Rust, Node.js, `curl`, `unzip`, et pour la version Windows `mingw64-gcc`, Wine, `xvfb-run` et
 `rustup target add x86_64-pc-windows-gnu`.
 
 Le moteur marche aussi seul, avec sa page dans le navigateur : `starled-<version> ouvrir` (ou `test`, `demo`, `sticks`, `autoriser`).

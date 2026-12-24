@@ -86,7 +86,7 @@ virtual joystick that never changes, whatever port the real ones use. It copies 
 
 ## Installation
 
-There is no ready-made download yet: `./build.sh` makes both packages in `builds/v<version>/`.
+**[Download the latest version](https://github.com/Artyrix/Starled/releases/latest)**, for Linux or Windows.
 
 **Linux**: open `Starled-<version>-x86_64.AppImage`. It copies itself to `~/.local/share/starled`, adds itself to the menu
 and the desktop, and starts with your session. If the panel says the LEDs must be allowed, click *Autoriser*:
@@ -99,7 +99,16 @@ The installer is not signed, so SmartScreen may warn you.
 
 Then paste the telemetry passphrase shown in the game (Options > Comms, FOIP, VR) in *Réglages*.
 
+### Updates
+
+Starled looks for a new version on GitHub every six hours and offers it; nothing is installed until you click
+*Mettre à jour*. It then downloads the file, checks its SHA-256 fingerprint, replaces itself and restarts, keeping your
+settings. Windows asks for your permission first. No notification appears while the game is running, and the check can be
+switched off from the tray icon menu (*Chercher toute seule*). Apart from that request to GitHub, Starled sends nothing.
+
 ### Building
+
+`./build.sh` makes both packages in `builds/v<version>/`.
 
 You need Linux with Rust, Node.js, `curl` and `unzip`, plus `mingw64-gcc`, Wine, `xvfb-run` and
 `rustup target add x86_64-pc-windows-gnu` for the Windows version.

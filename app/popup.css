@@ -8,6 +8,9 @@ h1{font:400 16px var(--ti);letter-spacing:.14em;text-transform:uppercase;flex:1}
 button{font:13px var(--ti);color:var(--t);background:var(--h);border:1px solid var(--b);border-radius:2px;padding:7px 11px;cursor:pointer}
 button:hover{border-color:var(--ac)}:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
 #x,#q{background:none;border-color:transparent;color:var(--g)}#x{font-size:19px;line-height:1;padding:3px 9px}#x:hover,#q:hover{color:var(--t)}
+#v{color:var(--g);font-size:12px}
+#maj{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 16px;background:linear-gradient(90deg,#245469 calc(var(--n,0)*1%),transparent 0),#16313e;border-bottom:1px solid var(--b2);font-size:13px}#maj[hidden]{display:none}
+#maj span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#maj button{padding:5px 9px;font-size:12px}#maj .go{background:var(--ac);border-color:var(--ac);color:#05090c}
 main{flex:1;min-height:0;padding:6px 16px 14px;display:flex;flex-direction:column}
 .l{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--b)}
 .l i{width:9px;height:9px;border-radius:5px;background:#5d7280}.l.ok i{background:#5fe08a}.l.at i{background:#f3c04e}.l.ko i{background:#ff6a58}

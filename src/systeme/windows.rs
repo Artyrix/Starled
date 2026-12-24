@@ -149,6 +149,11 @@ fn acces(a: &Appareil) -> Option<Vec<u16>> {
     None
 }
 
+/// Windows ne dit rien d'utile sans droits : seules les déconnexions répétées sont repérées.
+pub fn alimentation(_: Cote) -> Option<&'static str> {
+    None
+}
+
 pub fn branche(cote: Cote) -> bool {
     interfaces(false).is_ok_and(|(_, v)| v.iter().any(|a| a.cote == cote))
 }
@@ -206,18 +211,19 @@ impl Port {
         if r == 0 { Err(io::Error::last_os_error()) } else { Ok(()) }
     }
 
-    /// Une réponse du stick, si elle arrive tout de suite.
-    pub fn lire(&self, b: &mut [u8]) -> io::Result<usize> {
-        let mut n = 0;
-        // SAFETY: comme pour `ecrire`.
-        let r = unsafe { WinUsb_ReadPipe(self.usb, EP_IN, b.as_mut_ptr(), b.len() as u32, &mut n, null()) };
-        if r == 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
-    }
-
-    pub fn debloquer(&self, e: &io::Error) {
-        if e.kind() != io::ErrorKind::TimedOut {
+    /// Bloqué, le stick attend qu'on lise ses erreurs ; il repart une fois ses deux canaux remis à zéro.
+    pub fn debloquer(&self) {
+        let mut b = [0u8; 64];
+        for _ in 0..16 {
+            let mut n = 0;
+            // SAFETY: tampon vivant pendant l'appel, bloquant mais limité par PIPE_TRANSFER_TIMEOUT.
+            if unsafe { WinUsb_ReadPipe(self.usb, EP_IN, b.as_mut_ptr(), b.len() as u32, &mut n, null()) } == 0 || n == 0 {
+                break;
+            }
+        }
+        for ep in [EP_OUT, EP_IN] {
             // SAFETY: poignée valide.
-            unsafe { WinUsb_ResetPipe(self.usb, EP_OUT) };
+            unsafe { WinUsb_ResetPipe(self.usb, ep) };
         }
     }
 

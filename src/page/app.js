@@ -13,7 +13,7 @@ const N='http://www.w3.org/2000/svg',svg=(t,a)=>{const e=document.createElementN
 /* SOL-R dessiné d'après photos : base vue de dessus, tête de la poignée au-dessus. */
 const Z=(()=>{const p=(a,r)=>[200+r*Math.sin(a),400-r*Math.cos(a)].map(v=>v.toFixed(1)).join(' ');
   const o={0:'M182.5 95.6A33 33 0 1 1 217.5 95.6C211 99.5 208.500 103 208.500 109V127a8.500 8.500 0 0 1-17 0V109C191.500 103 189 99.500 182.500 95.600Z',
-    3:'M179 291L200 252L205.500 261L197 279L205 274L199.500 291Z',2:'M203.500 288L211.500 268.500L223 288Z',1:'M174 295H226L230 303H170Z'};
+    1:'M179 291L200 252L205.500 261L197 279L205 274L199.500 291Z',3:'M203.500 288L211.500 268.500L223 288Z',2:'M174 295H226L230 303H170Z'};
   AN.forEach((l,i)=>{const a=(i-.5)*Math.PI/4,b=(i+.5)*Math.PI/4;o[l]='M'+p(a,73)+'A73 73 0 0 1 '+p(b,73)});
   const b={17:[47,376,5],16:[91,376,6],18:[47,418,7],19:[91,418,8],7:[309,376,17],8:[353,376,16],10:[309,418,19],9:[353,418,18]};return{o,b}})();
 function ledSvg(l,net){const b=Z.b[l];
@@ -336,6 +336,9 @@ setInterval(()=>{if(vue=='Test'){
   if(vue=='Joysticks')jySuivre();if(vue=='Animations')montrerEtape();if(vue=='Blueprints')bpSuivre();else relancer()},1000);
 /* ---------- Application du bureau ---------- */
 if(window.starled){document.body.classList.add('appli');$('quit').remove();
+  const mj=el('button',{id:'mj',hidden:true,onclick(){window.starled.maj()}});$('undo').before(mj);
+  const suivi=v=>{const t={dispo:`Mettre à jour (${v.version})`,charge:`Téléchargement : ${v.part} %`,installe:'Installation…',erreur:'Mise à jour : réessayer'}[v.etat];mj.hidden=!t;mj.textContent=t||'';mj.title=v.erreur;mj.disabled=v.etat==='charge'||v.etat==='installe'};
+  window.starled.suivreMaj(suivi);window.starled.etat().then(x=>suivi(x.maj));
   document.querySelector('header').append(el('div',{className:'fen'},...[['reduire','Réduire','M2 9h8'],['agrandir','Agrandir','M2.5 2.5h7v7h-7Z'],['fermer','Fermer (Starled reste dans la barre)','M2.5 2.5l7 7M9.500 2.500l-7 7']].map(([a,t,d])=>{const b=el('button',{className:'nu',title:t,ariaLabel:t,onclick(){window.starled.fenetre(a)}}),s=svg('svg',{viewBox:'0 0 12 12',width:12,height:12});s.append(svg('path',{d,fill:'none',stroke:'currentColor','stroke-width':1.3}));b.append(s);return b})))}
 /* ---------- Commun ---------- */
 function aller(v){if(v==vue)return tout();

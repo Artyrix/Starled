@@ -12,6 +12,7 @@ export PROTOC="$PWD/outils/protoc/bin/protoc"
 ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 nice -n 19 cargo test -j4 --release
 nice -n 19 cargo build -j4 --release
+node --test tests/maj.test.js
 # Windows, depuis Linux (mingw64-gcc et `rustup target add x86_64-pc-windows-gnu`)
 CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc nice -n 19 cargo build -j4 --release --target x86_64-pc-windows-gnu --target-dir target/win
 mkdir -p "builds/v$ver"

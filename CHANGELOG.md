@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 (2026-12-24)
+
+- **Updates from GitHub**: Starled offers new versions, then downloads, checks, installs and restarts in one click.
+  No notification during a game, and the check can be switched off from the tray icon menu.
+- **LEDs that match the editor**: the joysticks now refresh about 27 times per second instead of 4, whole image at once,
+  so fast animations look the same on the desk and on screen. A stuck LED channel recovers by itself.
+- **Power warning**: the joysticks do not report their voltage, but Starled warns when one is on an unpowered hub (Linux),
+  when its port reported an overload (Linux), or when it keeps disconnecting.
+- The three parts of the logo were mixed up in the editor.
+- First version available as a download, for Linux and Windows.
+- The status panel shows the version.
+
 ## 0.7.0 (2026-12-23)
 
 - **Desktop app** for Linux (AppImage) and Windows (installer): tray icon, status panel, editor window, start with the session.
