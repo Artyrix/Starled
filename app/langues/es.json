@@ -1149,5 +1149,11 @@
  "En combat": "En combate",
  "Sans bouclier": "Sin escudos",
  "Voyage, étincelles": "Viaje, chispas",
- "Chargement, boutons": "Pantalla de carga, botones"
+ "Chargement, boutons": "Pantalla de carga, botones",
+ "Arme prête à tirer": "Arma lista para disparar",
+ "Arme alimentée mais pas prête (vide, surchauffe…)": "Arma con energía pero no lista (vacía, sobrecalentada…)",
+ "Leurres restants": "Señuelos restantes",
+ "Brouilleurs restants": "Ruido restante",
+ "Arme pas prête": "Arma no lista",
+ "Arme à sec": "Arma vacía"
 }

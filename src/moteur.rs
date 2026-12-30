@@ -14,6 +14,8 @@ use std::{
 };
 
 const ESSAI: Duration = Duration::from_secs(4);
+/// Une arme lente n'est pas « prête » entre deux coups : il faut que ça dure.
+const BLOCAGE: Duration = Duration::from_millis(2500);
 /// Sans tir, impact ni missile pendant ce temps, le combat est fini.
 const COMBAT: Duration = Duration::from_secs(10);
 const COTES: [Cote; 2] = [Cote::Gauche, Cote::Droite];
@@ -29,6 +31,8 @@ pub struct Moteur {
     autodestruction: Option<Instant>,
     appui_compte: bool,
     derniere_arme_prete: Option<Instant>,
+    /// Depuis quand chaque arme du groupe est alimentée sans être prête.
+    bloquees: Vec<Option<Instant>>,
     combat: Option<Instant>,
     aux_commandes_vu: Option<Instant>,
     essai: Option<Essai>,
@@ -84,6 +88,7 @@ impl Moteur {
             autodestruction: None,
             appui_compte: false,
             derniere_arme_prete: None,
+            bloquees: Vec::new(),
             combat: None,
             aux_commandes_vu: None,
             essai: None,
@@ -106,6 +111,10 @@ impl Moteur {
         self.s = s.unwrap_or_default();
         if self.s.arme_prete {
             self.derniere_arme_prete = Some(t);
+        }
+        self.bloquees.resize(self.s.bloquees.len(), None);
+        for (d, b) in self.bloquees.iter_mut().zip(&self.s.bloquees) {
+            *d = if *b { d.or(Some(t)) } else { None };
         }
         if self.s.etats.contains("aux_commandes") {
             self.aux_commandes_vu = Some(t);
@@ -398,6 +407,14 @@ impl Moteur {
                     e.insert("tir");
                 }
             }
+        }
+        if self.s.arme_prete {
+            e.insert("arme_prete");
+        }
+        // En NAV et en armistice, aucune arme n'est prête : c'est normal.
+        let permis = !["mode_nav", "mode_en_cours", "armistice"].iter().any(|x| e.contains(x));
+        if permis && self.bloquees.iter().flatten().any(|d| t.duration_since(*d) >= BLOCAGE) {
+            e.insert("arme_bloquee");
         }
         // Le jeu ne dit pas qu'on se bat : on le déduit, et ça retombe après quelques secondes de calme.
         if e.contains("tir") || e.contains("alerte_missile") {
@@ -767,6 +784,64 @@ mod tests {
         assert!(e.contains("tir_minage") && !e.contains("tir"));
         m.bouton((D, 1), false, tard);
         assert!(!m.etats(tard).contains("tir_minage"));
+    }
+
+    #[test]
+    fn jauges_de_leurres() {
+        let (mut m, t) = moteur();
+        let pods = |l, b| trame(move |_, w, _| {
+            w.countermeasures = vec![Countermeasures { r#type: 1, amount: l }, Countermeasures { r#type: 2, amount: b }];
+        });
+        passer(&mut m, pods(40, 0), t);
+        assert_eq!(m.s.valeurs.get("leurres"), Some(&1.0));
+        assert!(!m.s.valeurs.contains_key("brouilleurs"), "le vaisseau n'en a pas");
+        assert_eq!(passer(&mut m, pods(10, 0), t), ["leurre"]);
+        assert_eq!(m.s.valeurs["leurres"], 0.25);
+        // Descendre puis remonter ne remet pas la jauge à plein ; réarmer, si.
+        passer(&mut m, TelemetryStreamResponse::default(), t);
+        passer(&mut m, pods(10, 0), t);
+        assert_eq!(m.s.valeurs["leurres"], 0.25);
+        passer(&mut m, pods(0, 0), t);
+        assert_eq!(m.s.valeurs["leurres"], 0.0);
+        passer(&mut m, pods(40, 0), t);
+        assert_eq!(m.s.valeurs["leurres"], 1.0);
+        // Visible même pendant une alerte missile : l'avant du groupe s'éteint, l'arrière reste.
+        let feu = |l| trame(move |v, w, _| {
+            w.countermeasures[0].amount = l;
+            v.annunciators = Some(VehicleAnnunciator { misl: 5, ..Default::default() });
+        });
+        let somme = |m: &mut Moteur| -> u32 {
+            let i = m.images(t + Duration::from_millis(100)).0;
+            leds(&["boutons_gauche".into()], &[]).iter().map(|l| i[0][l].iter().map(|v| *v as u32).sum::<u32>()).sum()
+        };
+        passer(&mut m, feu(38), t);
+        let haut = somme(&mut m);
+        passer(&mut m, feu(12), t);
+        let bas = somme(&mut m);
+        assert!(haut > bas * 2, "{haut} puis {bas}");
+    }
+
+    #[test]
+    fn arme_a_sec() {
+        let (mut m, t) = moteur();
+        let s = |x| t + Duration::from_millis(x);
+        // Deux armes dans le groupe, dont une seule se vide.
+        let f = |prete, mode| trame(move |v, w, _| {
+            v.master_mode.as_mut().unwrap().mode = mode;
+            w.weapons[0].is_powered = true;
+            w.weapons.push(WeaponState { ready_to_fire: prete, ..w.weapons[0].clone() });
+        });
+        passer(&mut m, f(true, 2), t);
+        let e = m.etats(s(5000));
+        assert!(e.contains("arme_prete") && !e.contains("arme_bloquee"));
+        passer(&mut m, f(false, 2), s(5000));
+        assert!(!m.etats(s(6000)).contains("arme_bloquee"), "entre deux coups");
+        let e = m.etats(s(7600));
+        assert!(e.contains("arme_prete") && e.contains("arme_bloquee"));
+        passer(&mut m, f(false, 1), s(7700));
+        assert!(!m.etats(s(7700)).contains("arme_bloquee"), "normal en NAV");
+        passer(&mut m, f(true, 2), s(7800));
+        assert!(!m.etats(s(7800)).contains("arme_bloquee"));
     }
 
     #[test]

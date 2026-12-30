@@ -1149,5 +1149,11 @@
  "En combat": "Im Kampf",
  "Sans bouclier": "Ohne Schilde",
  "Voyage, étincelles": "Reise, Funken",
- "Chargement, boutons": "Laden, Tasten"
+ "Chargement, boutons": "Laden, Tasten",
+ "Arme prête à tirer": "Waffe feuerbereit",
+ "Arme alimentée mais pas prête (vide, surchauffe…)": "Waffe mit Strom, aber nicht bereit (leer, überhitzt…)",
+ "Leurres restants": "Verbleibende Köder",
+ "Brouilleurs restants": "Verbleibende Störer",
+ "Arme pas prête": "Waffe nicht bereit",
+ "Arme à sec": "Waffe leer"
 }

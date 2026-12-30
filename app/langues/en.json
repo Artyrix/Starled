@@ -1149,5 +1149,11 @@
  "En combat": "In combat",
  "Sans bouclier": "No shields",
  "Voyage, étincelles": "Travel, sparks",
- "Chargement, boutons": "Loading, buttons"
+ "Chargement, boutons": "Loading, buttons",
+ "Arme prête à tirer": "Weapon ready to fire",
+ "Arme alimentée mais pas prête (vide, surchauffe…)": "Weapon powered but not ready (empty, overheated…)",
+ "Leurres restants": "Decoys left",
+ "Brouilleurs restants": "Noise left",
+ "Arme pas prête": "Weapon not ready",
+ "Arme à sec": "Weapon empty"
 }

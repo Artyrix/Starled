@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0 (2026-12-24)
+
+- **Decoy and noise gauges**: each launch shows what is left for a moment, decoys on the left buttons, noise on the right ones.
+  *Decoys left* and *Noise left* are also values for your own effects and blueprints. The game gives the count, not the capacity:
+  full is the highest count seen in that ship since Starled connected to the game.
+- **Weapon readiness**: two new states, *Weapon ready to fire* and *Weapon powered but not ready*. The second one turns the logo amber
+  when a weapon of the active group stays unavailable for 2.5 seconds outside NAV and armistice zones. The game does not say why, nor how much ammo is left.
+- **Fixed**: the quantum and loading effects of 0.13.1 did not reach people updating from 0.13.0. Effects you changed are kept.
+
 ## 0.13.1 (2026-12-24)
 
 - **Breathing means waiting**: the buttons breathe slowly on loading screens and while the quantum drive spools, the ring while it cools.

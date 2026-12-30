@@ -17,6 +17,8 @@ pub struct Simu {
     pub arme: String,
     pub groupe: u32,
     pub tir: bool,
+    /// Arme alimentée mais vide.
+    pub a_sec: bool,
     pub autodestruction: bool,
     pub missile: bool,
     pub proximite: bool,
@@ -42,7 +44,7 @@ impl Default for Simu {
         Self {
             vaisseau: false, allume: false, mode: 2, siege: 3, coque: 1.0, boucliers: [1.0; 4],
             boucliers_coupes: false, leurres: 50, brouilleurs: 50, arme: "Laser Repeater".into(),
-            groupe: 0, tir: false, autodestruction: false, missile: false, proximite: false,
+            groupe: 0, tir: false, a_sec: false, autodestruction: false, missile: false, proximite: false,
             boost: false, reserve: 1.0, train: 1, pose: false, decouple: false, hydrogene: 1.0,
             oxygene: 1.0, crime: 0, argent: 10_000, qt: 2, qt_charge: 0.0, qt_calibration: 0.0,
             qt_trajet: 0.0, classe: "AEGS_Gladius".into(), vitesse: 0.0,
@@ -110,7 +112,7 @@ impl Simu {
                 weapons: vec![WeaponState {
                     name: self.arme.clone(),
                     is_powered: marche,
-                    ready_to_fire: marche,
+                    ready_to_fire: marche && !self.a_sec,
                     contained_in_preset: true,
                 }],
                 countermeasures: vec![cm(1, self.leurres), cm(2, self.brouilleurs)],

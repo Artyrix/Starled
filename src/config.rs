@@ -177,7 +177,7 @@ fn francais() -> String {
     "fr".into()
 }
 
-const VERSION: u32 = 6;
+const VERSION: u32 = 7;
 
 fn auto() -> String {
     "auto".into()
@@ -506,6 +506,9 @@ fn regles() -> Vec<Regle> {
         ("Alertes", 94, "Réapparition", "reapparition", "", "eveil", Deux, TOUT, "ffffff", 0.0, 2000),
         ("Alertes", 90, "Autodestruction armée", "autodestruction", "rebours", "rebours", Deux, TOUT, "ff0000 180000", 0.0, 0),
         // Danger : ça clignote.
+        // Ce qu'il reste après chaque largage, lisible même pendant une alerte missile.
+        ("Combat", 83, "Leurres restants", "leurre", "leurres", "jauge", Deux, "boutons_gauche", "ff0000 ff7000 ffb000 ffb000", 0.0, 2500),
+        ("Combat", 83, "Brouilleurs restants", "brouilleur", "brouilleurs", "jauge", Deux, "boutons_droite", "ff0000 8000ff 8000ff 8000ff", 0.0, 2500),
         ("Combat", 82, "Missile en approche", "alerte_missile", "", "alterne", Deux, "boutons_gauche boutons_droite logo pouce", "ff0000 000000", 4.0, 0),
         ("Combat", 80, "Bouton appuyé", "bouton", "", "fixe", Deux, "touche", "ffffff", 0.0, 0),
         ("Combat", 78, "Tir des armes", "tir", "", "impulsion", Deux, "pouce", "ffffff 400000", 0.0, 0),
@@ -537,6 +540,7 @@ fn regles() -> Vec<Regle> {
         ("Quantum", 58, "Départ", "qt_depart", "", "balayage", Deux, TOUT, "ffffff 0030ff", 0.0, 500),
         // Attention : le logo passe à l'ambre, le dessus dit l'état de la coque.
         ("Alertes", 56, "Proximité", "alerte_proximite", "", "clignote", Deux, "logo", "ff7000 000000", 3.0, 0),
+        ("Combat", 55, "Arme pas prête", "arme_bloquee", "", "fixe", Deux, "logo", "ff7000", 0.0, 0),
         ("Alertes", 55, "Coque critique", "coque_critique", "", "clignote", Deux, "pouce", "ff0000 000000", 2.0, 0),
         ("Alertes", 54, "Hydrogène bas", "carburant_bas", "", "clignote", Deux, "logo", "ff7000 000000", 0.7, 0),
         ("Alertes", 53, "Oxygène bas", "oxygene_bas", "", "clignote", Deux, "logo pouce", "00a0ff 000000", 1.0, 0),
@@ -649,6 +653,10 @@ mod tests {
         assert_eq!(c.regles[n(&c, "Coque touchée").unwrap()].duree, 999);
         assert!(n(&c, "À moi").is_some() && n(&c, "Voyage").is_none() && n(&c, "Voyage, boutons").is_some());
         assert_eq!(c.regles.len(), regles().len() + 1);
+        // Les effets quantum de la 0.13.0, jamais remplacés par la 0.13.1.
+        assert_eq!(c.regles[n(&c, "Arrivée").unwrap()].anim, "explosion");
+        assert_eq!(c.regles[n(&c, "Refroidissement").unwrap()].anim, "respiration");
+        assert!(n(&c, "Charge, le reste s'éteint").is_none() && n(&c, "Charge, boutons").is_some());
     }
 
     #[test]

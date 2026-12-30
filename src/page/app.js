@@ -319,7 +319,7 @@ function general(){
 $('fic').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=JSON.parse(await f.text());if(!Array.isArray(n.regles)||!n.touches)throw 0;
   n.animations||=[];n.blueprints||=[];n.palettes||={};n.constructeur||='auto';n.teinte||=1.8;n.dossier_jeu=cfg.dossier_jeu;const av=cfg;cfg=n;await garder();if(sauve!=JSON.stringify(n))cfg=av;else{sel=null;an=cfg.animations[0]||null;et=0;bpRetrouver()}tout()}catch{msg='Ce fichier n’est pas une sauvegarde Starled';etat()}};
 /* ---------- Test ---------- */
-const S0=()=>({vaisseau:false,allume:false,mode:2,siege:3,coque:1,boucliers:[1,1,1,1],boucliers_coupes:false,leurres:50,brouilleurs:50,arme:'Laser Repeater',groupe:0,tir:false,autodestruction:false,missile:false,proximite:false,boost:false,reserve:1,train:1,pose:false,decouple:false,hydrogene:1,oxygene:1,crime:0,argent:10000,qt:2,qt_charge:0,qt_calibration:0,qt_trajet:0,classe:'AEGS_Gladius',vitesse:0});
+const S0=()=>({vaisseau:false,allume:false,mode:2,siege:3,coque:1,boucliers:[1,1,1,1],boucliers_coupes:false,leurres:50,brouilleurs:50,arme:'Laser Repeater',groupe:0,tir:false,a_sec:false,autodestruction:false,missile:false,proximite:false,boost:false,reserve:1,train:1,pose:false,decouple:false,hydrogene:1,oxygene:1,crime:0,argent:10000,qt:2,qt_charge:0,qt_calibration:0,qt_trajet:0,classe:'AEGS_Gladius',vitesse:0});
 let S=S0(),file=Promise.resolve(),seq=0,scene='',adT=0;
 const post=(u,b)=>file=file.then(()=>demander(u,{method:'POST',body:b})).catch(()=>{});
 const evt=i=>post('/evt',i),dodo=ms=>new Promise(r=>setTimeout(r,ms));
@@ -361,10 +361,10 @@ function test(){if(vue!='Test')return;
    Q('Vaisseau',choix(C.marques.find(m=>(CLASSES[m.code]||m.code+'_Test')==S.classe)?.code||'AEGS',C.marques.map(m=>opt(m.code,m.nom)),v=>{stop();met({classe:CLASSES[v]||v+'_Test'})}),B('Au repos, à pied',()=>met({vaisseau:false}),!v),B('Monter à bord',()=>met({vaisseau:true}),false,!v),B('Mettre en marche',()=>met({allume:true}),false,v&&!S.allume),B('Éteindre',()=>met({allume:false}),false,a),B('Descendre',()=>met({vaisseau:false}),false,v)),
    Q('Mode de vol',...[[2,'SCM'],[1,'NAV'],[3,'Furtif']].map(([m,t])=>B(t,()=>met({mode:m,vitesse:m==1?700:180}),a&&S.mode==m,a))),
    Q('Siège',...[[3,'Combat'],[5,'Missiles'],[6,'Scan'],[7,'Minage'],[11,'Récupération']].map(([m,t])=>B(t,()=>met({siege:m}),a&&S.siege==m,a))),
-   Q('Arme',tir,...[['Gatling','Gatling'],['Laser Repeater','Répéteur'],['Laser Cannon','Canon']].map(([m,t])=>B(t,()=>met({arme:m}),a&&S.arme==m,a)),B('Changer de groupe',()=>met({groupe:S.groupe+1}),false,a)),
+   Q('Arme',tir,...[['Gatling','Gatling'],['Laser Repeater','Répéteur'],['Laser Cannon','Canon']].map(([m,t])=>B(t,()=>met({arme:m}),a&&S.arme==m,a)),T('Arme à sec','a_sec'),B('Changer de groupe',()=>met({groupe:S.groupe+1}),false,a)),
    Q('Impact sur le bouclier',...['avant','arrière','gauche','droit'].map((t,i)=>B(t[0].toUpperCase()+t.slice(1)+' '+pc(S.boucliers[i]),()=>touche(i),false,a)),T('Couper','boucliers_coupes')),
    Q('Coque',B('Toucher la coque',()=>met({coque:Math.max(.05,+(S.coque-.15).toFixed(2))}),false,v),B('Tout réparer',()=>met({coque:1,boucliers:[1,1,1,1]}),false,v),el('span',{textContent:pc(S.coque),style:'color:var(--g)'})),
-   Q('Défense',T('Missile en approche','missile'),B('Leurre',()=>met({leurres:S.leurres-1}),false,a),B('Brouilleur',()=>met({brouilleurs:S.brouilleurs-1}),false,a)),
+   Q('Défense',T('Missile en approche','missile'),B('Leurre',()=>met({leurres:Math.max(0,S.leurres-5)}),false,a),B('Brouilleur',()=>met({brouilleurs:Math.max(0,S.brouilleurs-5)}),false,a)),
    Q('Vol',B('Boost',()=>met({boost:!S.boost,reserve:S.boost?1:.7}),S.boost,a),B('Train',async()=>{const s=S.train==3;met({train:s?4:2});await dodo(1800);met({train:s?1:3})},S.train==3,a),B(S.pose?'Décoller':'Se poser',()=>met({pose:!S.pose}),S.pose,a),T('Découplé','decouple')),
    Q('Quantum',B('Saut complet',()=>{const n=++seq;saut(()=>n==seq&&vue=='Test')},S.qt==3||S.qt==4,a)),
    Q('Alertes',T('Proximité','proximite'),B('Hydrogène bas',()=>met({hydrogene:S.hydrogene<.5?1:.1}),S.hydrogene<.5,a),B('Oxygène bas',()=>met({oxygene:S.oxygene<.5?1:.1}),S.oxygene<.5),B('Crimestat +1',()=>met({crime:S.crime+1})),B('Argent gagné',()=>met({argent:S.argent+500}))),

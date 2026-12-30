@@ -34,6 +34,8 @@ pub const CATALOGUE: &[(&str, char, &str)] = &[
     ("tir_minage", 'e', "Gâchette en minage"),
     ("tir_recup", 'e', "Gâchette en récupération"),
     ("en_combat", 'e', "En combat (tir, impact ou missile récent)"),
+    ("arme_prete", 'e', "Arme prête à tirer"),
+    ("arme_bloquee", 'e', "Arme alimentée mais pas prête (vide, surchauffe…)"),
     ("alerte_missile", 'e', "Missile en approche"),
     ("alerte_impact", 'e', "Alerte impact"),
     ("alerte_proximite", 'e', "Alerte proximité"),
@@ -97,6 +99,8 @@ pub const CATALOGUE: &[(&str, char, &str)] = &[
     ("hydrogene", 'v', "Hydrogène"),
     ("quantique", 'v', "Carburant quantique"),
     ("reserve_boost", 'v', "Réserve de boost"),
+    ("leurres", 'v', "Leurres restants"),
+    ("brouilleurs", 'v', "Brouilleurs restants"),
     ("vitesse", 'v', "Vitesse du vaisseau"),
     ("force_g", 'v', "Force G (sur 10 G)"),
     ("qt_charge", 'v', "Quantum : charge"),
@@ -122,12 +126,16 @@ pub struct Signaux {
     pub classe: String,
     /// Une arme du groupe actif peut tirer.
     pub arme_prete: bool,
+    /// Pour chaque arme : dans le groupe actif, alimentée, et pourtant pas prête.
+    pub bloquees: Vec<bool>,
     /// Tirs par seconde estimés d'après le nom des armes (la télémétrie ne donne pas la cadence).
     pub cadence: f32,
     pub coeur: f32,
     // Mémoire pour comparer deux trames.
     leurres: u32,
     brouilleurs: u32,
+    /// Leurres et brouilleurs au plus haut, par vaisseau : le jeu donne ce qui reste, pas la contenance.
+    pleins: HashMap<String, [u32; 2]>,
     preset: Option<u32>,
     mode: i32,
     siege: i32,
@@ -157,7 +165,7 @@ pub fn cadence(nom: &str) -> f32 {
 
 /// Lit une trame. `av` est l'état précédent, pour en déduire les évènements.
 pub fn lire(f: &TelemetryStreamResponse, av: &Signaux) -> Signaux {
-    let mut s = Signaux::default();
+    let mut s = Signaux { pleins: av.pleins.clone(), ..Default::default() };
     s.etats.insert("toujours");
     let mut si = |c: bool, id: &'static str| {
         if c {
@@ -270,6 +278,7 @@ pub fn lire(f: &TelemetryStreamResponse, av: &Signaux) -> Signaux {
     if let Some(w) = &f.weapons {
         let armes: Vec<_> = w.weapons.iter().filter(|a| a.contained_in_preset).collect();
         s.arme_prete = armes.iter().any(|a| a.ready_to_fire);
+        s.bloquees = w.weapons.iter().map(|a| a.contained_in_preset && a.is_powered && !a.ready_to_fire).collect();
         s.cadence = armes.iter().map(|a| cadence(&a.name)).fold(0.0, f32::max);
         if w.settings.as_ref().is_some_and(|x| x.gimbals_locked) {
             s.etats.insert("cardans_bloques");
@@ -298,6 +307,16 @@ pub fn lire(f: &TelemetryStreamResponse, av: &Signaux) -> Signaux {
     };
     s.vaisseau = v.name.clone();
     s.classe = v.class_name.clone();
+    if f.weapons.is_some() {
+        let reste = [s.leurres, s.brouilleurs];
+        let plein = s.pleins.entry(s.classe.clone()).or_default();
+        for (i, id) in ["leurres", "brouilleurs"].into_iter().enumerate() {
+            plein[i] = plein[i].max(reste[i]);
+            if plein[i] > 0 {
+                s.valeurs.insert(id, reste[i] as f32 / plein[i] as f32);
+            }
+        }
+    }
     let meme = av.etats.contains("aux_commandes") && !av.fini && av.classe == s.classe;
     if !meme {
         s.evts.push("monte");
