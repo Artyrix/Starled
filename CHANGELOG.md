@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.1 (2026-12-31)
+
+- Windows now warns when the Thrustmaster Hotas service (tmHInstall) may restore tmhbulk and block LED access. Starled leaves the service settings unchanged.
+- Windows prepares all SOL-R LED interfaces before restarting any of them. A failed device restart no longer skips the second stick. If a reboot is pending, restart Windows.
+- Linux functionality is unchanged.
+
 ## 0.14.0 (2026-12-24)
 
 - **Decoy and noise gauges**: each launch shows what is left for a moment, decoys on the left buttons, noise on the right ones.

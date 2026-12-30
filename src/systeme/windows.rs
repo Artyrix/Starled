@@ -1,6 +1,6 @@
 //! Windows : LED par WinUSB, boutons par HID.
 //!
-//! L'interface des LED (MI_01) n'a pas de pilote à l'origine. `autoriser` lui associe WinUSB, le
+//! L'interface des LED (MI_01) peut déjà utiliser tmhbulk. `autoriser` lui associe WinUSB, le
 //! pilote générique fourni et signé par Microsoft ; `defaire` le retire. Le joystick lui-même
 //! (MI_00) n'est jamais touché.
 use crate::{
@@ -28,6 +28,7 @@ use windows_sys::{
         System::{
             Diagnostics::ToolHelp::*,
             Registry::*,
+            Services::*,
             Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE},
         },
         UI::Shell::{IsUserAnAdmin, ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW},
@@ -431,6 +432,51 @@ fn rapport() -> PathBuf {
     env::temp_dir().join("starled-pilote.log")
 }
 
+fn service_thrustmaster_actif() -> bool {
+    // SAFETY: consultation seule, chaque poignée ouverte est fermée une fois.
+    unsafe {
+        let scm = OpenSCManagerW(null(), null(), SC_MANAGER_CONNECT);
+        if scm.is_null() {
+            return false;
+        }
+        let service = OpenServiceW(scm, large("tmHInstall").as_ptr(), SERVICE_QUERY_STATUS);
+        CloseServiceHandle(scm);
+        if service.is_null() {
+            return false;
+        }
+        let mut etat = SERVICE_STATUS::default();
+        let actif = QueryServiceStatus(service, &mut etat) != 0 && etat.dwCurrentState == SERVICE_RUNNING;
+        CloseServiceHandle(service);
+        actif
+    }
+}
+
+fn bilan(c: &str, r: &Result<(), String>, mut avis: Vec<String>) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONWARNING, MB_OK};
+    if matches!(c, "pilote-poser" | "autoriser") && service_thrustmaster_actif() {
+        avis.push("Le service Thrustmaster Hotas (tmHInstall) est actif. Il peut remplacer WinUSB par tmhbulk et bloquer les LED. Si cela arrive, arrête tmHInstall dans services.msc puis clique sur « Autoriser » dans Starled.".into());
+    }
+    // Sans nouvelle installation, conserver le dernier diagnostic de redémarrage.
+    if c == "autoriser" && avis.is_empty() {
+        return;
+    }
+    let mut lignes = vec![c.to_owned()];
+    if let Err(e) = r {
+        lignes.push(e.clone());
+    } else if avis.is_empty() {
+        lignes.push("ok".into());
+    }
+    lignes.extend(avis.iter().map(|a| format!("Attention : {a}")));
+    let _ = fs::write(rapport(), format!("{}\r\n", lignes.join("\r\n")));
+    if !avis.is_empty() {
+        // L'installateur ne montre pas la sortie de la commande.
+        let texte = lignes[1..].join("\r\n\r\n");
+        eprintln!("{texte}");
+        // SAFETY: chaînes terminées par zéro, valides pendant l'appel.
+        unsafe { MessageBoxW(null_mut(), large(&texte).as_ptr(), large("Starled — WinUSB").as_ptr(), MB_OK | MB_ICONWARNING) };
+    }
+}
+
 /// Associe WinUSB aux LED des sticks branchés. Ne demande rien si c'est déjà fait.
 pub fn autoriser() -> Result<(), String> {
     let (l, v) = interfaces(false)?;
@@ -438,6 +484,7 @@ pub fn autoriser() -> Result<(), String> {
         return Err("aucun joystick SOL-R branché".into());
     }
     if v.iter().all(|a| pilote(&l, a).eq_ignore_ascii_case("winusb") && !guids(&a.id).is_empty()) {
+        bilan("autoriser", &Ok(()), vec![]);
         return Ok(());
     }
     drop(l);
@@ -456,12 +503,13 @@ pub fn defaire() -> Result<(), String> {
 
 /// La partie qui tourne avec les droits d'administrateur.
 pub fn commande_admin(c: &str) -> Option<Result<(), String>> {
+    let mut avis = Vec::new();
     let r = match c {
-        "pilote-poser" => poser(),
+        "pilote-poser" => poser(&mut avis),
         "pilote-retirer" => retirer(),
         _ => return None,
     };
-    let _ = fs::write(rapport(), format!("{c}\r\n{}\r\n", r.as_ref().err().map_or("ok", |e| e)));
+    bilan(c, &r, avis);
     Some(r)
 }
 
@@ -469,27 +517,32 @@ fn pnputil(a: &[&str]) -> bool {
     Command::new("pnputil").args(a).creation_flags(SANS_FENETRE).status().is_ok_and(|s| s.success())
 }
 
-fn poser() -> Result<(), String> {
+fn poser(avis: &mut Vec<String>) -> Result<(), String> {
     // SAFETY: appel sans argument.
     if unsafe { IsUserAnAdmin() } == 0 {
         return Err("droits d'administrateur nécessaires".into());
     }
     let (l, v) = interfaces(false)?;
-    for a in &v {
-        if !pilote(&l, a).eq_ignore_ascii_case("winusb") {
-            associer(&l, a)?;
+    super::installation::installer(&v, |a| preparer(&l, a).map_err(|e| format!("{} : {e}", a.id)), |a| {
+        match Command::new("pnputil").args(["/restart-device", &a.id]).creation_flags(SANS_FENETRE).status() {
+            Ok(s) if s.success() => Ok(()),
+            Ok(s) => Err(format!("{} : pnputil {s}", a.id)),
+            Err(e) => Err(format!("{} : pnputil {e}", a.id)),
         }
-        if guids(&a.id).is_empty() {
-            // Liste de chaînes : terminée par deux zéros.
-            let g: Vec<u16> = large(NOTRE_GUID).into_iter().chain([0]).collect();
-            // SAFETY: données et taille en octets cohérentes.
-            let r = unsafe { RegSetKeyValueW(HKEY_LOCAL_MACHINE, cle(&a.id).as_ptr(), large("DeviceInterfaceGUIDs").as_ptr(), REG_MULTI_SZ, g.as_ptr().cast(), (g.len() * 2) as u32) };
-            if r != 0 {
-                return Err(format!("registre : {}", io::Error::from_raw_os_error(r as i32)));
-            }
-        }
-        if !pnputil(&["/restart-device", &a.id]) {
-            return Err("pilote en place : débranche puis rebranche les joysticks".into());
+    }, avis)
+}
+
+fn preparer(l: &Liste, a: &Appareil) -> Result<(), String> {
+    if !pilote(l, a).eq_ignore_ascii_case("winusb") {
+        associer(l, a)?;
+    }
+    if guids(&a.id).is_empty() {
+        // Liste de chaînes : terminée par deux zéros.
+        let g: Vec<u16> = large(NOTRE_GUID).into_iter().chain([0]).collect();
+        // SAFETY: données et taille en octets cohérentes.
+        let r = unsafe { RegSetKeyValueW(HKEY_LOCAL_MACHINE, cle(&a.id).as_ptr(), large("DeviceInterfaceGUIDs").as_ptr(), REG_MULTI_SZ, g.as_ptr().cast(), (g.len() * 2) as u32) };
+        if r != 0 {
+            return Err(format!("registre : {}", io::Error::from_raw_os_error(r as i32)));
         }
     }
     Ok(())

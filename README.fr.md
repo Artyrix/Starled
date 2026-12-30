@@ -141,10 +141,14 @@ Windows 10/11 (64 bits).
 bureau, et démarre avec la session. Si le panneau dit que les LED sont à autoriser, clique sur *Autoriser* : le système
 demande ton mot de passe une fois, pour ajouter une règle udev. `--desinstaller` retire tout.
 
-**Windows** : branche les joysticks et ouvre `Starled-Setup-<version>.exe`. L'interface des LED n'a pas de pilote sous Windows :
-l'installateur lui associe WinUSB, celui de Microsoft. Le joystick lui-même n'est pas touché, et désinstaller défait tout.
-L'installateur n'est pas signé, SmartScreen peut donc prévenir.
-**Il n'a été essayé que sous Wine, pas sur un vrai PC Windows** : l'étape du pilote surtout attend des retours.
+**Windows** : branche les joysticks et ouvre `Starled-Setup-<version>.exe`. L’installateur associe le pilote
+WinUSB de Microsoft à l’interface des LED (MI_01). Il laisse les commandes du joystick (MI_00) intactes.
+La désinstallation retire WinUSB. SmartScreen peut afficher un avertissement car l’installateur n’est pas signé.
+
+Si les LED restent inaccessibles, le service Thrustmaster Hotas (`tmHInstall`) peut avoir remis le pilote
+`tmhbulk` en quelques secondes. Pour réessayer, arrête temporairement ce service dans `services.msc`, puis
+clique sur *Autoriser* dans Starled. Starled ne modifie pas le service. Si Windows attend un redémarrage,
+redémarre le PC. Rebrancher les sticks ne suffit pas dans ce cas. Le journal est dans `%TEMP%\starled-pilote.log`.
 
 Colle ensuite la phrase secrète affichée dans le jeu (Options > Comms, FOIP, VR) dans *Réglages*.
 

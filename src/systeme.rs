@@ -11,3 +11,6 @@ pub use ici::*;
 mod uinput;
 #[cfg(target_os = "linux")]
 pub use uinput::boucle_virtuelle;
+
+#[cfg(any(windows, test))]
+mod installation;

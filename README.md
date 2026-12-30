@@ -139,10 +139,14 @@ virtual joystick that never changes, whatever port the real ones use. It copies 
 and the desktop, and starts with your session. If the panel says the LEDs must be allowed, click *Allow*:
 your system asks for your password once, to add a udev rule. `--desinstaller` removes it.
 
-**Windows**: plug the joysticks in and open `Starled-Setup-<version>.exe`. The LED interface has no driver on Windows,
-so the installer binds Microsoft's own WinUSB driver to it. The joystick itself is not touched, and uninstalling undoes it.
-The installer is not signed, so SmartScreen may warn you.
-**It has only been tested under Wine, not on a real Windows PC**: the driver step in particular needs feedback.
+**Windows**: plug in the joysticks and open `Starled-Setup-<version>.exe`. The installer binds Microsoft's
+WinUSB driver to the LED interface (MI_01) and leaves joystick controls (MI_00) alone. Uninstalling removes
+WinUSB. SmartScreen may warn you because the installer is unsigned.
+
+If the LEDs remain unreachable, the Thrustmaster Hotas service (`tmHInstall`) may have restored the
+`tmhbulk` driver within seconds. To try again, temporarily stop the service in `services.msc`, then click
+*Allow* in Starled. Starled leaves the service settings unchanged. If Windows has a pending reboot,
+restart the PC. Reconnecting the sticks alone won't clear it. See `%TEMP%\starled-pilote.log` for details.
 
 Then paste the telemetry passphrase shown in the game (Options > Comms, FOIP, VR) in *Settings*.
 
